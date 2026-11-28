@@ -1,5 +1,5 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { CommonModule } from '@angular/common';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
@@ -134,6 +134,7 @@ describe('Plan editor context lifecycle', () => {
           provide: AugmentedPlansService,
           useValue: {
             getArtefactTemplates: () => of(['Sequence']),
+            lookupCallPlanWithBindings: jest.fn(() => EMPTY),
             getPlanById: () => of({ id: 'referenced', attributes: { name: 'Referenced plan' } }),
             getArtefactType: (type: string) =>
               of({
@@ -200,17 +201,20 @@ describe('Plan editor context lifecycle', () => {
   });
 
   it.each([
-    { type: 'CallPlan', reference: 'plan', url: '/plans/source/artefacts/call/lookup/plan' },
-    { type: 'CallKeyword', reference: 'keyword', url: '/functions/lookup' },
-  ])('shows one message per $type lookup failure on double-click', ({ type, reference, url }) => {
+    { type: 'CallPlan', reference: 'plan', url: '/plans/lookup-with-bindings', key: 'callPlan' },
+    { type: 'CallKeyword', reference: 'keyword', url: '/functions/lookup-with-bindings', key: 'callFunction' },
+  ])('opens $type for the selected target and reports each failure once', ({ type, reference, url, key }) => {
     fakeAsync(() => {
       const messages: string[] = [];
+      const openFunctionEditor = jest.fn(() => of(true));
       TestBed.configureTestingModule({
         providers: [
           provideTestStepApi(),
           provideHttpClientTesting(),
-          PlansService,
+          AugmentedPlansService,
           KeywordsService,
+          CommonEntitiesUrlsService,
+          { provide: FunctionActionsService, useValue: { openFunctionEditor } },
           { provide: HTTP_INTERCEPTORS, useClass: HttpErrorInterceptor, multi: true },
           { provide: ErrorMessageHandlerService, useValue: { showError: (message: string) => messages.push(message) } },
           {
@@ -222,40 +226,60 @@ describe('Plan editor context lifecycle', () => {
               },
             },
           },
-          {
-            provide: PlanContextApiService,
-            useFactory: (plans: PlansService) => ({ ...api, lookupPlan: plans.lookupPlan.bind(plans) }),
-            deps: [PlansService],
-          },
         ],
       });
       TestBed.inject(HttpErrorLoggerService).disable();
+      jest.spyOn(TestBed.inject(AugmentedPlansService), 'getArtefactTemplates').mockReturnValue(of(['Sequence']));
+      const navigate = jest.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(PlanEditorBaseComponent);
       const source = context('source');
-      source.plan.root!.after = { steps: [{ id: 'call', _class: type }] };
+      const selector = { value: JSON.stringify({ name: { value: 'checkout', dynamic: false } }) };
+      const call = {
+        id: 'call',
+        _class: type,
+        ...(type === 'CallPlan' ? { selectionAttributes: selector } : { function: selector }),
+      };
+      source.plan.root!.after = { steps: [call] };
       fixture.componentRef.setInput('initialPlanContext', source);
       settle(fixture);
       fixture.debugElement.injector.get(TreeStateService).expandAll();
       settle(fixture);
 
-      const lookup = (): TestRequest => {
+      const lookup = (bindings: Record<string, string>): TestRequest => {
+        fixture.componentInstance.setTargetExecutionParameters(bindings);
         const element: HTMLElement = fixture.nativeElement;
         element
           .querySelector<HTMLElement>('[data-tree-node-id="call"]')!
           .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
         tick();
-        return http.expectOne((request) => request.url.endsWith(url));
+        const request = http.expectOne((req) => req.url.endsWith(url), url);
+        expect(request.request.method).toBe('POST');
+        expect(JSON.parse(request.request.body)).toEqual({ [key]: call, bindings });
+        return request;
       };
 
+      const target = { id: 'checkout-test', attributes: { name: 'Checkout on TEST' } };
+      lookup({ env: 'TEST' }).flush(target);
+      tick();
+      if (type === 'CallPlan') {
+        expect(navigate).toHaveBeenCalledWith('/plans/editor/checkout-test');
+      } else {
+        expect(openFunctionEditor).toHaveBeenCalledWith(target);
+      }
+      expect(messages).toEqual([]);
+
       const headers = { 'Content-Type': 'application/json' };
-      lookup().flush({ errorMessage: 'Lookup failed' }, { status: 500, statusText: 'Server Error', headers });
+      lookup({ env: 'STAGING' }).flush(
+        { errorMessage: 'Lookup failed' },
+        { status: 500, statusText: 'Server Error', headers },
+      );
       expect(messages.splice(0)).toEqual(['Error: Lookup failed']);
 
-      lookup().flush(null, { status: 204, statusText: 'No Content' });
+      lookup({}).flush(null, { status: 204, statusText: 'No Content' });
       expect(messages.splice(0)).toEqual([`The related ${reference} was not found`]);
 
-      lookup().flush(
+      lookup({}).flush(
         { errorName: ENTITY_ACCESS_DENIED_CODE, errorMessage: 'Access denied' },
         { status: 403, statusText: 'Forbidden', headers },
       );
@@ -268,8 +292,7 @@ describe('Plan editor context lifecycle', () => {
   });
 
   it('skips a plan lookup when the call ID or editor context is missing', fakeAsync(() => {
-    const lookupPlan = jest.fn(() => EMPTY);
-    TestBed.overrideProvider(PlanContextApiService, { useValue: { ...api, lookupPlan } });
+    const lookupPlan = TestBed.inject(AugmentedPlansService).lookupCallPlanWithBindings;
     const fixture = TestBed.createComponent(PlanEditorBaseComponent);
     const source = context('source');
     const call = { _class: 'CallPlan', id: 'call' };

@@ -19,10 +19,8 @@ import {
   AbstractArtefact,
   ArtefactRefreshNotificationService,
   ArtefactTreeNode,
-  CallFunction,
   DialogsService,
   KeywordsService,
-  NoAccessEntityError,
   PlanArtefactResolverService,
   PlanEditorService,
   PlanInteractiveSessionService,
@@ -44,7 +42,7 @@ import {
   AuthService,
   PlanReferencePolicyService,
 } from '@exense/step-core';
-import { catchError, debounceTime, EMPTY, filter, ignoreElements, map, Subject, switchMap, takeUntil } from 'rxjs';
+import { catchError, debounceTime, EMPTY, filter, map, Subject, switchMap, takeUntil } from 'rxjs';
 import { KeywordCallsComponent } from '../../../execution/components/keyword-calls/keyword-calls.component';
 import { ArtefactTreeNodeUtilsService } from '../../injectables/artefact-tree-node-utils.service';
 import { InteractiveSessionService } from '../../injectables/interactive-session.service';
@@ -282,23 +280,17 @@ export class PlanEditorBaseComponent
     }
 
     const artefact = this._treeState.getSelectedNodes()[0]?.originalArtefact;
+    const bindings = this._planEditorService.targetExecutionParameters();
     if (artefact?._class === 'CallPlan') {
       const planId = this._planEditorService.planContext()?.id;
       if (!planId || !artefact.id || !this._planReferencePolicy.canNavigateToReferencedPlan(artefact)) {
         return;
       }
 
-      this._planEditorApi
-        .lookupPlan(planId, artefact.id)
+      this._planApi
+        .lookupCallPlanWithBindings({ callPlan: artefact, bindings })
         .pipe(
-          catchError((error: unknown) => {
-            if (error instanceof NoAccessEntityError) {
-              return this._dialogsService
-                .showErrorMsg('You do not have access to the related plan')
-                .pipe(ignoreElements());
-            }
-            return EMPTY;
-          }),
+          catchError(() => EMPTY),
           switchMap((plan) =>
             plan
               ? this._router.navigateByUrl(this._commonEntitiesUrls.planEditorUrl(plan))
@@ -308,7 +300,7 @@ export class PlanEditorBaseComponent
         .subscribe();
     } else if (artefact?._class === 'CallKeyword') {
       this._keywordCallsApi
-        .lookupCallFunction(artefact as CallFunction)
+        .lookupCallFunctionWithBindings({ callFunction: artefact, bindings })
         .pipe(
           catchError(() => EMPTY),
           switchMap((keyword) =>
