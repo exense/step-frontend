@@ -10,6 +10,7 @@ import {
   input,
   output,
   Renderer2,
+  signal,
   ViewEncapsulation,
   viewChild,
 } from '@angular/core';
@@ -62,6 +63,8 @@ export class TreeNodeDraggableComponent implements AfterViewInit {
   private readonly dropPopover = viewChild(PopoverComponent);
   private readonly dropHint = contentChild(TreeNodeDropHintDirective);
   private isDropHintOpen = false;
+  private readonly hovered = signal(false);
+  readonly isDropRowHovered = this.hovered.asReadonly();
   protected readonly PopoverMode = PopoverMode;
   private _dragDataService = inject(DragDataService);
   private _treeState = inject<TreeStateService<unknown, TreeNode>>(TreeStateService);
@@ -85,10 +88,7 @@ export class TreeNodeDraggableComponent implements AfterViewInit {
     this._dragDataService.dragData$.pipe(
       tap(() => {
         this.closeDropHint();
-        const row = this.row()?.nativeElement;
-        if (row) {
-          this._renderer.removeClass(row, 'is-drop-row-hovered');
-        }
+        this.hovered.set(false);
       }),
     ),
   );
@@ -139,7 +139,7 @@ export class TreeNodeDraggableComponent implements AfterViewInit {
       'dragenter',
       () => {
         if (this._dragDataService.isDragStarted) {
-          this._renderer.addClass(row, 'is-drop-row-hovered');
+          this.hovered.set(true);
         }
       },
       { capture: true },
@@ -150,7 +150,7 @@ export class TreeNodeDraggableComponent implements AfterViewInit {
       (event: DragEvent) => {
         const nextTarget = event.relatedTarget ?? row.ownerDocument.elementFromPoint?.(event.clientX, event.clientY);
         if (!(nextTarget instanceof Node) || !row.contains(nextTarget)) {
-          this._renderer.removeClass(row, 'is-drop-row-hovered');
+          this.hovered.set(false);
         }
       },
       { capture: true },

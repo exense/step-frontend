@@ -1,5 +1,5 @@
 <step-split>
-  <step-split-area [size]="treeSize" (sizeChange)="handleTreeSizeChange($event)">
+  <step-split-area initialSize="45%" [size]="treeSize" (sizeChange)="handleTreeSizeChange($event)">
     <step-drag-drop-container
       stepDropAreaId="planTree"
       [animatedPreview]="true"
@@ -12,7 +12,10 @@
         (treeContextAction)="proceedAction($event.actionId, $event.node, $event.multipleNodes)"
       >
         <ng-container *stepTreeNodeTemplate="let node; let originalNode = originalNode">
+          @let hasDropSections = !!originalNode.dropSections?.length && !originalNode.isDropDisabled && !isReadonly();
           <step-tree-node-draggable
+            #dragRow
+            [class.has-drop-sections]="hasDropSections"
             [class.root-append-anchor]="node.id === rootAppendTarget()?.anchorId"
             [class.context-menu-open]="node.id === tree.openedMenuNodeId"
             [class.plan-section-header]="originalNode.nodeType !== undefined"
@@ -23,11 +26,9 @@
             (dropNode)="handleDropNode($event)"
           >
             <step-plan-drop-hint stepTreeNodeDropHint [node]="originalNode" />
-            <step-plan-node-drop-sections
-              [node]="originalNode"
-              [isReadonly]="isReadonly()"
-              (dropNode)="handleDropNode($event)"
-            />
+            @if (hasDropSections && dragRow.isDropRowHovered()) {
+              <step-plan-node-drop-sections [node]="originalNode" (dropNode)="handleDropNode($event)" />
+            }
           </step-tree-node-draggable>
         </ng-container>
         <ng-container *stepTreeNodeNameTemplate="let node">

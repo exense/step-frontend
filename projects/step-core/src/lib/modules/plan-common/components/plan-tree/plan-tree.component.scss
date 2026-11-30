@@ -5,7 +5,6 @@ step-plan-tree {
   height: 100%;
 
   step-tree {
-    container: plan-tree / inline-size;
     overflow: hidden;
     margin-top: 2rem;
     box-sizing: border-box;
@@ -20,6 +19,10 @@ step-plan-tree {
     display: flex;
     flex: 1;
     min-height: 0;
+
+    &.drag-in-progress > step-tree {
+      overflow: auto;
+    }
 
     > step-tree {
       display: flex;
@@ -104,10 +107,6 @@ step-plan-tree {
       }
     }
 
-    .tree-node.is-drop-row-hovered step-plan-node-drop-sections {
-      opacity: 1;
-    }
-
     &:not(.drop-disabled):not(.is-drag-in-progress) .tree-node:has(.plan-drop-section).is-drop-row-hovered {
       .node-content step-tree-node-name {
         outline: 0.1rem dashed var.$gray-400;
@@ -128,18 +127,7 @@ step-plan-tree {
       width: 100%;
     }
 
-    @container plan-tree (max-width: 40rem) {
-      .tree-node:has(.thread-section) {
-        gap: 0.4rem;
-
-        step-tree-node-name {
-          gap: 0.4rem;
-          padding-right: 0.4rem;
-        }
-      }
-    }
-
-    .tree-node:has(.plan-drop-section) {
+    &.is-drag-active.has-drop-sections .tree-node {
       .node-content {
         flex: 0 1 auto;
       }

@@ -1,6 +1,7 @@
 <div
   #row
   class="tree-node"
+  [class.is-drop-row-hovered]="isDropRowHovered()"
   [class.tree-node-selected]="_treeNode.isSelected()"
   [class.tree-node-selected-for-insert]="_treeNode.isSelectedForInsert()"
   [class.tree-node-hidden]="_treeNode.isHidden()"

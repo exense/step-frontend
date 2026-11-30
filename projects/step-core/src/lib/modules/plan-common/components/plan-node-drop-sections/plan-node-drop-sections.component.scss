@@ -5,8 +5,43 @@ step-plan-node-drop-sections {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0.4rem;
-  opacity: 0;
+  width: 0;
+
+  .plan-drop-sections {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  .section-scroll-edge {
+    position: sticky;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    width: 1.6rem;
+    color: var.$gray-500;
+    background: var.$white;
+    z-index: 1;
+
+    &.scroll-left {
+      left: 0;
+    }
+
+    &.scroll-right {
+      right: 0;
+    }
+
+    &.inactive step-icon {
+      visibility: hidden;
+    }
+
+    step-icon {
+      pointer-events: none;
+      @include core.step-icon-size(14px);
+    }
+  }
 
   .plan-drop-section {
     display: flex;
@@ -48,33 +83,6 @@ step-plan-node-drop-sections {
     &.drop-disabled {
       opacity: 0.4;
       cursor: not-allowed;
-    }
-  }
-
-  @container plan-tree (max-width: 40rem) {
-    &:has(.thread-section) {
-      gap: 0.2rem;
-
-      .plan-drop-section {
-        width: 2.8rem;
-        height: 2.8rem;
-      }
-
-      .thread-section {
-        width: auto;
-        padding-inline: 0.1rem;
-        font-size: 1rem;
-        line-height: 1;
-
-        .trigger-wrapper {
-          flex-direction: column;
-          gap: 0;
-        }
-
-        step-icon {
-          @include core.step-icon-size(14px);
-        }
-      }
     }
   }
 }
