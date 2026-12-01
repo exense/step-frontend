@@ -18,6 +18,7 @@ import {
   debounceTime,
   defer,
   distinctUntilChanged,
+  EMPTY,
   filter,
   finalize,
   fromEvent,
@@ -784,23 +785,30 @@ export class AltExecutionProgressComponent
   }
 
   private setupTreeRefresh(): void {
-    combineLatest([
-      this._refreshActivityService.isActive$(AltExecutionRefreshActivity.TREE),
-      this.execution$,
-      this.timeRangeSelection$,
-    ])
+    const refresh$ = combineLatest([this.execution$, this.timeRangeSelection$]).pipe(
+      debounceTime(200),
+      map(([execution, timeRangeSelection]) => ({ execution, timeRangeSelection })),
+    );
+    this._refreshActivityService
+      .isActive$(AltExecutionRefreshActivity.TREE)
       .pipe(
-        filter(([isActive]) => isActive),
-        map(([, execution, timeRangeSelection]) => ({ execution, timeRangeSelection })),
-        debounceTime(200),
+        switchMap((active) => (active ? refresh$ : of(undefined))),
         smartSwitchMap(
           (curr, prev) => {
             return (
+              !curr ||
               curr.execution.id !== prev?.execution?.id ||
               !this._dateUtils.areTimeRangeSelectionsEquals(curr.timeRangeSelection, prev?.timeRangeSelection)
             );
           },
-          ({ execution, timeRangeSelection }) => {
+          (request) => {
+            if (!request) {
+              this._treeLoader.cancel();
+              this._aggregatedTreeWidgetState.unload();
+              this.initialTreeLoadPending = true;
+              return EMPTY;
+            }
+            const { execution, timeRangeSelection } = request;
             const executionId = execution?.id;
             if (!this.canLoadExecutionData(executionId) || !execution) {
               return of({ aggregatedReportView: undefined, partialTreeRootNodeId: undefined });

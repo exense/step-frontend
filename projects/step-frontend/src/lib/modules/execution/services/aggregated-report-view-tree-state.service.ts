@@ -164,6 +164,13 @@ export class AggregatedReportViewTreeStateService extends TreeStateService<Aggre
     }
   }
 
+  unload(): void {
+    this.cleanup();
+    // A drilldown waits for the next load. An initialized, empty response uses undefined.
+    this.rootNode.set(null);
+    this.partialTreeRootNodeIdInternal.set(undefined);
+  }
+
   override ngOnDestroy(): void {
     super.ngOnDestroy();
     this.querySearchIndex.clear();

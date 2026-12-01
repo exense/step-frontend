@@ -447,6 +447,7 @@ export class AggregatedTreeNodeDrilldownComponent implements OnInit, OnDestroy {
           ...config,
           id: v4(),
           data,
+          partialTreeRootNodeId: this._treeStateContext.getState().partialTreeRootNodeId(),
         };
       }),
     );

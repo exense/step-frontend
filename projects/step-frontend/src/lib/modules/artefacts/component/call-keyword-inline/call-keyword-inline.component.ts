@@ -29,12 +29,12 @@ export class CallKeywordInlineComponent extends BaseInlineArtefactComponent<Keyw
 
   private inputItemsBuilder = this._itemsBuilderService
     .builder<KeywordArtefact, KeywordReportNode>()
-    .extractReportNodeItems((reportNode) => this.getReportNodeInputs(reportNode))
+    .extractReportNodeItems(() => this.reportInputItems())
     .extractArtefactItems((artefact) => this.getArtefactInputs(artefact));
 
   private outputItemsBuilder = this._itemsBuilderService
     .builder<KeywordArtefact, KeywordReportNode>()
-    .extractReportNodeItems((reportNode) => this.getReportNodeOutputs(reportNode))
+    .extractReportNodeItems(() => this.reportOutputItems())
     .extractArtefactItems(() => undefined);
 
   protected readonly inputItems = computed(() => this.inputItemsBuilder.build(this.currentContext()));
@@ -51,6 +51,9 @@ export class CallKeywordInlineComponent extends BaseInlineArtefactComponent<Keyw
   protected readonly reportNode = computed(
     () => this.currentContext()?.aggregatedInfo?.singleInstanceReportNode ?? this.currentContext()?.reportInfo,
   );
+  private readonly reportInput = computed(() => this.reportNode()?.input);
+  private readonly reportArgument = computed(() => this.reportNode()?.resolvedArtefact?.argument?.value);
+  private readonly reportOutput = computed(() => this.reportNode()?.output);
   protected readonly description = computed(() => {
     const ctx = this.currentContext();
     return ctx?.aggregatedInfo?.originalArtefact?.description ?? ctx?.reportInfo?.resolvedArtefact?.description;
@@ -70,11 +73,9 @@ export class CallKeywordInlineComponent extends BaseInlineArtefactComponent<Keyw
     return this._artefactInlineUtils.convert(inputs);
   }
 
-  private getReportNodeInputs(reportNode?: KeywordReportNode): ArtefactInlineItem[] | undefined {
-    const artefactInputs = this._dynamicValueUtils.parseJson<DynamicValueString>(
-      reportNode?.resolvedArtefact?.argument?.value,
-    );
-    const resolvedInputs = this._dynamicValueUtils.parseJson(reportNode?.input);
+  private readonly reportInputItems = computed(() => {
+    const artefactInputs = this._dynamicValueUtils.parseJson<DynamicValueString>(this.reportArgument());
+    const resolvedInputs = this._dynamicValueUtils.parseJson(this.reportInput());
     if (!resolvedInputs) {
       return undefined;
     }
@@ -88,16 +89,16 @@ export class CallKeywordInlineComponent extends BaseInlineArtefactComponent<Keyw
     });
 
     return this._artefactInlineUtils.convert(inputValues);
-  }
+  });
 
-  private getReportNodeOutputs(reportNode?: KeywordReportNode): ArtefactInlineItem[] | undefined {
-    const outputParams = this._dynamicValueUtils.parseJson(reportNode?.output);
+  private readonly reportOutputItems = computed(() => {
+    const outputParams = this._dynamicValueUtils.parseJson(this.reportOutput());
     if (!outputParams) {
       return undefined;
     }
     const outputValues: ArtefactInlineItemSource = Object.entries(outputParams).map(([key, value]) => [key, value]);
     return this._artefactInlineUtils.convert(outputValues);
-  }
+  });
 
   private getRoutingItems(reportNode?: KeywordReportNode): ArtefactInlineItem[] | undefined {
     if (!reportNode) {
