@@ -20,7 +20,7 @@ import { ActivatedRoute } from '@angular/router';
 import {
   BehaviorSubject,
   catchError,
-  debounceTime,
+  debounce,
   distinctUntilChanged,
   EMPTY,
   filter,
@@ -32,6 +32,7 @@ import {
   of,
   take,
   tap,
+  timer,
 } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -67,7 +68,7 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   private readonly valueChange$ = new BehaviorSubject<{ inputId: string; value: string } | undefined>(undefined);
   private readonly valueChangeDebounced$ = this.valueChange$.pipe(
     groupBy((value) => value?.inputId),
-    mergeMap((group) => group.pipe(debounceTime(500))),
+    mergeMap((group) => group.pipe(debounce(() => (this.stDebounceChanges() ? timer(500) : of(undefined))))),
   );
 
   private pendingChanges = new Set<string | undefined>([undefined]);
@@ -80,6 +81,7 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   readonly stEditableLabelMode = input(false);
   readonly stInline = input(false);
   readonly stDisabled = input(false);
+  readonly stDebounceChanges = input(true);
   readonly required = input(false);
   readonly stScreen = input.required<string>();
   readonly stModel = input.required<Record<string, unknown>>();
