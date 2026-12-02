@@ -1,4 +1,13 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import {
   ArtefactInfo as ArtefactInfoInternal,
@@ -96,8 +105,13 @@ export class AltExecutionLaunchDialogComponent
     const artefact = this.artefact();
     const loading = this.loading();
     const screenTemplateLoading = this.screenTemplateLoading();
+    const parametersChanging = this.customForm()?.changeInProgress() ?? true;
     const error = this.error();
-    return !!artefact && !loading && !screenTemplateLoading && !error;
+    return !!artefact && !loading && !screenTemplateLoading && !parametersChanging && !error;
+  });
+  protected readonly parametersInitialized = linkedSignal({
+    source: this.ready,
+    computation: (ready, previous) => !!previous?.value || ready,
   });
   protected readonly dashletContext: ExecutionLaunchDashletContext = {
     commands: this._commands,
