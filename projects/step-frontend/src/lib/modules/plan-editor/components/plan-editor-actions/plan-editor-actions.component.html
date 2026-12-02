@@ -174,7 +174,7 @@
       @if (_interactiveSession.hasExecutionParameters()) {
         <step-custom-forms
           #interactiveSessionCustomForm
-          [stDebounceChanges]="false"
+          [stMenuClosed]="targetExecutionParameterMenu.closed"
           [stModel]="targetExecutionParameters || {}"
           (stModelChange)="setTargetExecutionParameters($event)"
           stScreen="executionParameters"
