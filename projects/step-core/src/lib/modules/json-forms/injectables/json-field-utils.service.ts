@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { JsonFieldType } from '../types/json-field-type.enum';
-import { SchemaField, SchemaSimpleField } from '../types/json-field-schema';
+import { SchemaArrayField, SchemaField, SchemaObjectField, SchemaSimpleField } from '../types/json-field-schema';
 import { DynamicValuesUtilsService } from '../../basics/step-basics.module';
 import { DynamicValue } from '../../../client/augmented/models/dynamic-value-complex-types';
 
@@ -53,6 +53,72 @@ export class JsonFieldUtilsService {
 
     return { fieldSchema, fieldType, enumItems, tooltip };
   }
+
+  determineDynamicFieldMetaParameters(
+    fieldDescription: SchemaField = {},
+    value?: DynamicValue,
+  ): FieldMetaParameters & { fieldType: JsonFieldType } {
+    const declared = this.determineFieldMetaParameters(fieldDescription);
+    const fieldType = declared.fieldType ?? this.inferFieldType(value?.value);
+    let fieldSchema: SchemaField | undefined;
+
+    if (fieldType === JsonFieldType.OBJECT) {
+      const { properties, required } = fieldDescription as Partial<SchemaObjectField>;
+      if (required?.length || (properties && Object.keys(properties).length)) {
+        fieldSchema = { type: 'object', properties: properties ?? {}, required };
+      }
+    } else if (fieldType === JsonFieldType.ARRAY) {
+      fieldSchema = declared.fieldSchema ?? (fieldDescription as SchemaArrayField).items;
+    }
+
+    return { ...declared, fieldType, fieldSchema };
+  }
+
+  private inferFieldType(value: DynamicValue['value']): JsonFieldType {
+    if (Array.isArray(value)) {
+      return JsonFieldType.ARRAY;
+    }
+    if (value !== null && typeof value === 'object') {
+      return JsonFieldType.OBJECT;
+    }
+    if (typeof value === 'number') {
+      return JsonFieldType.NUMBER;
+    }
+    if (typeof value === 'boolean') {
+      return JsonFieldType.BOOLEAN;
+    }
+    return JsonFieldType.STRING;
+  }
+
+  readonly areDynamicValuesEqual = (left?: DynamicValue | null, right?: DynamicValue | null): boolean => {
+    if (
+      left?.dynamic !== right?.dynamic ||
+      left?.expression !== right?.expression ||
+      left?.expressionType !== right?.expressionType
+    ) {
+      return false;
+    }
+
+    const leftValue = left?.value;
+    const rightValue = right?.value;
+    if (leftValue === rightValue) {
+      return true;
+    }
+    if (Array.isArray(leftValue) || Array.isArray(rightValue)) {
+      return (
+        Array.isArray(leftValue) &&
+        Array.isArray(rightValue) &&
+        this.areArraysEqual(leftValue, rightValue, this.areDynamicValuesEqual)
+      );
+    }
+    return (
+      !!leftValue &&
+      !!rightValue &&
+      typeof leftValue === 'object' &&
+      typeof rightValue === 'object' &&
+      this.areObjectsEqual(leftValue, rightValue, this.areDynamicValuesEqual)
+    );
+  };
 
   areObjectsEqual<T>(
     objectA?: Record<string, T> | null,
