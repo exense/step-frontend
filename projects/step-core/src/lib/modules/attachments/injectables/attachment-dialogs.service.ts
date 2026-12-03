@@ -20,7 +20,7 @@ export class AttachmentDialogsService {
   private _attachmentUtils = inject(AttachmentUtilsService);
 
   showDetails(data: AttachmentMeta): void {
-    const type = this._attachmentUtils.determineAttachmentType(data);
+    const type = this._attachmentUtils.determineAttachmentType(data, { forDialog: true });
     if (this.shouldConfirmDownload(data, type)) {
       this.showDownloadConfirmation(data);
       return;

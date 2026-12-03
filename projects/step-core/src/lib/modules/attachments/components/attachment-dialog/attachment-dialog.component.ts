@@ -19,12 +19,7 @@ import { AttachmentUtilsService } from '../../injectables/attachment-utils.servi
 import { AttachmentType } from '../../types/attachment-type.enum';
 import { FILE_TYPES, StepBasicsModule } from '../../../basics/step-basics.module';
 import { AttachmentUrlPipe } from '../../pipes/attachment-url.pipe';
-import {
-  AttachmentMeta,
-  AugmentedResourcesService,
-  StreamingAttachmentMeta,
-  UserService,
-} from '../../../../client/step-client-module';
+import { AttachmentMeta, StreamingAttachmentMeta, UserService } from '../../../../client/step-client-module';
 
 import { AceMode, RichEditorComponent } from '../../../rich-editor';
 import { FormBuilder } from '@angular/forms';
@@ -63,7 +58,6 @@ const IMAGE_ZOOM_PADDING_PX = 16;
 export class AttachmentDialogComponent implements OnInit {
   private _auth = inject(AuthService);
   private _destroyRef = inject(DestroyRef);
-  private _resourceService = inject(AugmentedResourcesService);
   private _attachmentUtils = inject(AttachmentUtilsService);
   private _userService = inject(UserService);
   private _httpClient = inject(HttpClient);
@@ -129,7 +123,7 @@ export class AttachmentDialogComponent implements OnInit {
   protected readonly isTextContentLoading = signal(false);
   protected readonly isTextContentLoaded = signal(false);
   protected readonly textContent = signal('');
-  protected readonly attachmentType = this._attachmentUtils.determineAttachmentType(this._data);
+  protected readonly attachmentType = this._attachmentUtils.determineAttachmentType(this._data, { forDialog: true });
   protected readonly isHtmlAttachment = this.matchesAttachmentType(FILE_TYPES.HTML, FILE_TYPES.HTM);
   protected readonly isXmlAttachment = this.matchesAttachmentType(FILE_TYPES.XML, FILE_TYPES.XML_TEXT);
   protected readonly isMarkdownAttachment = this.matchesAttachmentType(FILE_TYPES.MD, FILE_TYPES.MARKDOWN);
@@ -258,8 +252,8 @@ export class AttachmentDialogComponent implements OnInit {
       return;
     }
     this.isTextContentLoading.set(true);
-    this._resourceService
-      .getResourceContentAsText(this._data.id!)
+    this._httpClient
+      .get(this._attachmentUtils.getDownloadAttachmentUrl(this._data, true), { responseType: 'text' })
       .pipe(
         takeUntilDestroyed(this._destroyRef),
         finalize(() => this.isTextContentLoading.set(false)),
