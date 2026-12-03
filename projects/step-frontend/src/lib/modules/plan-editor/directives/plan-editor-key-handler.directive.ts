@@ -1,4 +1,4 @@
-import { Directive, forwardRef, HostListener, inject } from '@angular/core';
+import { Directive, forwardRef, HostListener, inject, DOCUMENT } from '@angular/core';
 import {
   AuthService,
   PlanArtefactResolverService,
@@ -6,7 +6,6 @@ import {
   PlanInteractiveSessionService,
   TreeFocusStateService,
 } from '@exense/step-core';
-import { DOCUMENT } from '@angular/common';
 
 @Directive({
   selector: '[stepPlanEditorKeyHandler]',
@@ -16,6 +15,7 @@ import { DOCUMENT } from '@angular/common';
       useExisting: forwardRef(() => PlanEditorKeyHandlerDirective),
     },
   ],
+  standalone: false,
 })
 export class PlanEditorKeyHandlerDirective implements TreeFocusStateService {
   private _authService = inject(AuthService);
@@ -35,8 +35,12 @@ export class PlanEditorKeyHandlerDirective implements TreeFocusStateService {
   handleKeyboardEvent(event: KeyboardEvent): void {
     const isCtrl = event.metaKey || event.ctrlKey;
 
-    // If text selection exits, ignore this handler for ctrl+c & ctrl+v shortcuts, to prevent native event cancellation
-    const hasTextSelection = !!this._document.defaultView?.getSelection()?.toString();
+    // If an input element is focused, always defer to the browser's native copy/paste behaviour
+    const activeElement = this._document.activeElement;
+    const isInputFocused =
+      activeElement instanceof HTMLInputElement ||
+      activeElement instanceof HTMLTextAreaElement ||
+      (activeElement instanceof HTMLElement && activeElement.isContentEditable);
 
     if (isCtrl && event.shiftKey) {
       if (this.checkKey(event, true, ['Up', 'ArrowUp'], 'plan-write')) {
@@ -51,7 +55,7 @@ export class PlanEditorKeyHandlerDirective implements TreeFocusStateService {
         return;
       }
 
-      if (!hasTextSelection && this.checkKey(event, true, ['v', 'V'], 'plan-write')) {
+      if (!isInputFocused && this.checkKey(event, true, ['v', 'V'], 'plan-write')) {
         event.preventDefault();
         this._planEditorService.pasteAfter();
         return;
@@ -95,13 +99,13 @@ export class PlanEditorKeyHandlerDirective implements TreeFocusStateService {
         return;
       }
 
-      if (!hasTextSelection && this.checkKey(event, true, 'c', 'plan-write')) {
+      if (!isInputFocused && this.checkKey(event, true, 'c', 'plan-write')) {
         event.preventDefault();
         this._planEditorService.copy();
         return;
       }
 
-      if (!hasTextSelection && this.checkKey(event, true, 'v', 'plan-write')) {
+      if (!isInputFocused && this.checkKey(event, true, 'v', 'plan-write')) {
         event.preventDefault();
         this._planEditorService.paste();
         return;
@@ -119,7 +123,7 @@ export class PlanEditorKeyHandlerDirective implements TreeFocusStateService {
         return;
       }
 
-      if (this.checkKey(event, true, 'Enter', 'plan-interactive')) {
+      if (this.checkKey(event, true, 'Enter', 'interactive')) {
         event.preventDefault();
         this._planInteractiveSession?.execute();
         return;

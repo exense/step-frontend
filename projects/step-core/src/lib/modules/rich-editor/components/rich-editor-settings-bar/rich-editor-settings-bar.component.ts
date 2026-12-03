@@ -14,35 +14,16 @@ const ALL_MODES: Record<AceMode, string> = Object.keys(AceMode).reduce(
 
 @Component({
   selector: 'step-rich-editor-settings-bar',
-  standalone: true,
   imports: [StepBasicsModule],
   templateUrl: './rich-editor-settings-bar.component.html',
   styleUrl: './rich-editor-settings-bar.component.scss',
 })
 export class RichEditorSettingsBarComponent {
-  /** @Input() **/
-  allowedModes = input<AceMode[] | undefined>(undefined);
-
-  /** @Input() **/
-  predefinedMode = input<AceMode | undefined>(undefined);
-
-  /** @Input() **/
-  showAutoFormatBtn = input(false);
-
-  /** @Input() **/
-  showSaveBtn = input(false);
-
-  /** @Input() **/
-  saveBtnTooltip = input('Save');
-
-  /** @Output() **/
-  modeChanged = output<AceMode>();
-
-  /** @Output() **/
-  save = output();
-
-  /** @Output() **/
-  autoFormat = output();
+  readonly allowedModes = input<AceMode[] | undefined>(undefined);
+  readonly predefinedMode = input<AceMode | undefined>(undefined);
+  readonly showAutoFormatBtn = input(false);
+  readonly modeChanged = output<AceMode>();
+  readonly autoFormat = output();
 
   protected displayModes = computed<KeyValue<AceMode, string>[]>(() => {
     const predefinedMode = this.predefinedMode();
@@ -57,13 +38,10 @@ export class RichEditorSettingsBarComponent {
 
   protected selectedMode = model(AceMode.TEXT);
 
-  private effectAllowedModesReady = effect(
-    () => {
-      const initialMode = this.displayModes()[0]?.key ?? AceMode.TEXT;
-      this.selectedMode.set(initialMode);
-    },
-    { allowSignalWrites: true },
-  );
+  private effectAllowedModesReady = effect(() => {
+    const initialMode = this.displayModes()[0]?.key ?? AceMode.TEXT;
+    this.selectedMode.set(initialMode);
+  });
 
   private effectModeChanged = effect(() => this.modeChanged.emit(this.selectedMode()));
 }

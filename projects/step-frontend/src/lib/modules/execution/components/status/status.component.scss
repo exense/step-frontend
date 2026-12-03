@@ -6,13 +6,32 @@
     background: $color;
     color: #fff;
   }
-
-  .step-icon-#{$status} {
-    color: $color;
-  }
 }
 
 step-status {
+  .status-ABORTING,
+  .status-INITIALIZING,
+  .status-IMPORTING,
+  .status-EXPORTING,
+  .status-RUNNING,
+  .status-ESTIMATING,
+  .status-PROVISIONING,
+  .status-DEPROVISIONING,
+  .status-FORCING_ABORT {
+    step-icon {
+      animation: rotate-icon 4s linear infinite;
+    }
+  }
+
+  @keyframes rotate-icon {
+    0% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
   .status {
     @include core.status-shape();
   }

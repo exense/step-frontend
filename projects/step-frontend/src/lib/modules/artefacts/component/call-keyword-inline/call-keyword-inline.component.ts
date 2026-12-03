@@ -1,76 +1,122 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
-  AggregatedArtefactInfo,
   ArtefactInlineItem,
+  ArtefactInlineItemsBuilderService,
+  ArtefactInlineItemSource,
+  ArtefactInlineItemUtilsService,
   BaseInlineArtefactComponent,
   DynamicValueString,
+  DynamicValuesUtilsService,
 } from '@exense/step-core';
-import { Observable, of } from 'rxjs';
 import { KeywordArtefact } from '../../types/keyword.artefact';
 import { KeywordReportNode } from '../../types/keyword.report-node';
+import { hasAltExecutionReportDetail } from '../../../execution/shared/alt-execution-report-details';
 
 @Component({
   selector: 'step-call-keyword-inline',
   templateUrl: './call-keyword-inline.component.html',
   styleUrl: './call-keyword-inline.component.scss',
+  host: {
+    class: 'execution-report-node-inline-details',
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class CallKeywordInlineComponent extends BaseInlineArtefactComponent<KeywordArtefact, KeywordReportNode> {
-  protected getReportNodeItems(info?: KeywordReportNode, isVertical?: boolean): ArtefactInlineItem[] | undefined {
-    let inputParams: Record<string, string> | undefined;
-    let outputParams: Record<string, string> | undefined;
-    try {
-      inputParams = info?.input ? JSON.parse(info.input) : undefined;
-    } catch {
-      inputParams = undefined;
-    }
-    try {
-      outputParams = info?.output ? JSON.parse(info.output) : undefined;
-    } catch {
-      outputParams = undefined;
-    }
+  private _artefactInlineUtils = inject(ArtefactInlineItemUtilsService);
+  private _dynamicValueUtils = inject(DynamicValuesUtilsService);
+  private _itemsBuilderService = inject(ArtefactInlineItemsBuilderService);
 
-    const items: [string, string | undefined][] = [];
+  private inputItemsBuilder = this._itemsBuilderService
+    .builder<KeywordArtefact, KeywordReportNode>()
+    .extractReportNodeItems((reportNode) => this.getReportNodeInputs(reportNode))
+    .extractArtefactItems((artefact) => this.getArtefactInputs(artefact));
 
-    if (inputParams) {
-      if (isVertical) {
-        items.push(['Inputs', undefined]);
-      }
-      const inputs: [string, string | undefined][] = Object.entries(inputParams).map(([key, value]) => [key, value]);
-      items.push(...inputs);
+  private outputItemsBuilder = this._itemsBuilderService
+    .builder<KeywordArtefact, KeywordReportNode>()
+    .extractReportNodeItems((reportNode) => this.getReportNodeOutputs(reportNode))
+    .extractArtefactItems(() => undefined);
+
+  protected readonly inputItems = computed(() => this.inputItemsBuilder.build(this.currentContext()));
+
+  protected readonly outputItems = computed(() => this.outputItemsBuilder.build(this.currentContext()));
+  protected readonly details = computed(() => this.currentContext()?.details);
+  protected readonly showFullInputsOutputs = computed(() =>
+    hasAltExecutionReportDetail(this.details(), 'fullInputsOutputs'),
+  );
+  protected readonly showAgentRouting = computed(() => hasAltExecutionReportDetail(this.details(), 'agentRouting'));
+  protected readonly showFullDescription = computed(() =>
+    hasAltExecutionReportDetail(this.details(), 'fullDescription'),
+  );
+  protected readonly reportNode = computed(
+    () => this.currentContext()?.aggregatedInfo?.singleInstanceReportNode ?? this.currentContext()?.reportInfo,
+  );
+  protected readonly description = computed(() => {
+    const ctx = this.currentContext();
+    return ctx?.aggregatedInfo?.originalArtefact?.description ?? ctx?.reportInfo?.resolvedArtefact?.description;
+  });
+  protected readonly hasDescription = computed(() => !!this.description());
+  protected readonly routingItems = computed(() => this.getRoutingItems(this.reportNode()));
+  protected readonly assertionErrors = computed(() => this.reportNode()?.contributingErrors ?? []);
+  protected readonly hasAssertionErrors = computed(() => !!this.assertionErrors().length);
+
+  private getArtefactInputs(artefact?: KeywordArtefact): ArtefactInlineItem[] | undefined {
+    const keywordInputs = this._dynamicValueUtils.parseJson<DynamicValueString>(artefact?.argument?.value);
+    if (!keywordInputs) {
+      return undefined;
     }
-    if (outputParams) {
-      if (isVertical) {
-        items.push(['Outputs', undefined]);
-      }
-      const outputs: [string, string | undefined][] = Object.entries(outputParams).map(([key, value]) => [key, value]);
-      items.push(...outputs);
-    }
-    return this.convert(items);
+    const inputs: ArtefactInlineItemSource = Object.entries(keywordInputs).map(([label, value]) => [label, value]);
+
+    return this._artefactInlineUtils.convert(inputs);
   }
 
-  protected getArtefactItems(
-    info?: AggregatedArtefactInfo<KeywordArtefact>,
-    isVertical: boolean = false,
-    isResolved: boolean = false,
-  ): Observable<ArtefactInlineItem[] | undefined> {
-    const keywordArgument = info?.originalArtefact?.argument;
-    let keywordInputs: Record<string, DynamicValueString> | undefined = undefined;
-
-    try {
-      keywordInputs = !!keywordArgument?.value ? JSON.parse(keywordArgument.value) : {};
-    } catch (err) {}
-    if (!keywordInputs) {
-      return of(undefined);
+  private getReportNodeInputs(reportNode?: KeywordReportNode): ArtefactInlineItem[] | undefined {
+    const artefactInputs = this._dynamicValueUtils.parseJson<DynamicValueString>(
+      reportNode?.resolvedArtefact?.argument?.value,
+    );
+    const resolvedInputs = this._dynamicValueUtils.parseJson(reportNode?.input);
+    if (!resolvedInputs) {
+      return undefined;
     }
-    const inputs: [string, DynamicValueString | undefined][] = Object.entries(keywordInputs).map(([label, value]) => [
-      label,
-      value,
-    ]);
+    const inputValues: ArtefactInlineItemSource = Object.entries(resolvedInputs).map(([label, value]) => {
+      const valueExplicitExpression = artefactInputs?.[label]?.expression;
+      return {
+        label,
+        value,
+        valueExplicitExpression,
+      };
+    });
 
-    if (isVertical && inputs.length) {
-      inputs.unshift(['Inputs', undefined]);
+    return this._artefactInlineUtils.convert(inputValues);
+  }
+
+  private getReportNodeOutputs(reportNode?: KeywordReportNode): ArtefactInlineItem[] | undefined {
+    const outputParams = this._dynamicValueUtils.parseJson(reportNode?.output);
+    if (!outputParams) {
+      return undefined;
+    }
+    const outputValues: ArtefactInlineItemSource = Object.entries(outputParams).map(([key, value]) => [key, value]);
+    return this._artefactInlineUtils.convert(outputValues);
+  }
+
+  private getRoutingItems(reportNode?: KeywordReportNode): ArtefactInlineItem[] | undefined {
+    if (!reportNode) {
+      return undefined;
     }
 
-    return of(this.convert(inputs, isResolved));
+    const items: ArtefactInlineItem[] = [];
+    if (reportNode.agentUrl) {
+      items.push({
+        label: { value: 'Agent', isResolved: true },
+        value: { value: reportNode.agentUrl, isResolved: true },
+      });
+    }
+    if (reportNode.tokenId) {
+      items.push({
+        label: { value: 'Token ID', isResolved: true },
+        value: { value: reportNode.tokenId, isResolved: true },
+      });
+    }
+    return items.length ? items : undefined;
   }
 }

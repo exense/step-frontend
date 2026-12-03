@@ -1,0 +1,18 @@
+@if (node()?.error) {
+  <section class="data-container">
+    <div class="container-title">Errors</div>
+    <div>
+      <step-report-details-error [node]="node()" />
+    </div>
+  </section>
+}
+@if (node()?.attachments; as attachments) {
+  @if (attachments.length) {
+    <section class="data-container">
+      <div class="container-title">Attachments</div>
+      <div>
+        <step-report-details-attachments [attachments]="attachments" />
+      </div>
+    </section>
+  }
+}

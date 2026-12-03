@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpClientModule } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MAT_DATE_FORMATS } from '@angular/material/core';
@@ -8,17 +8,13 @@ import { StepGeneratedClientModule } from './client/generated';
 import { AutorefreshToggleComponent } from './components/autorefresh-toggle/autorefresh-toggle.component';
 import { KeywordNameComponent } from './components/keyword-name/keyword-name.component';
 import { PlanNameComponent } from './components/plan-name/plan-name.component';
-import { PlanTreeComponent } from './components/plan-tree/plan-tree.component';
 import { PredefinedOptionsInputComponent } from './components/predefined-options-input/predefined-options-input.component';
 import { ReferenceArtefactNameComponent } from './components/reference-artefact-name/reference-artefact-name.component';
 import { ReportNodeStatusComponent } from './components/report-node-status/report-node-status.component';
 import { SettingButtonComponent } from './components/setting-button/setting-button.component';
-import { SplitAreaComponent } from './components/split-area/split-area.component';
-import { SplitGutterComponent } from './components/split-gutter/split-gutter.component';
-import { SplitComponent } from './components/split/split.component';
 import { CORE_INITIALIZER } from './core-initialiser';
 import { CapsLockDirective } from './directives/caps-lock.directive';
-import { ElementResizeDirective } from './directives/element-resize.directive';
+import { ClampFadeDirective } from './directives/clamp-fade.directive';
 import { FocusableDirective } from './directives/focusable.directive';
 import { FocusablesDirective } from './directives/focusables.directive';
 import { MaxHeightViewportHeightMinusOffsetTopDirective } from './directives/max-height-viewport-height-minus-offset-top.directive';
@@ -31,30 +27,29 @@ import {
   CustomRegistriesModule,
 } from './modules/custom-registeries/custom-registries.module';
 import { DynamicFormsModule } from './modules/dynamic-forms/dynamic-forms.module';
-import { EntitiesSelectionModule } from './modules/entities-selection/entities-selection.module';
+import { ENTITIES_SELECTION_EXPORTS } from './modules/entities-selection';
 import { EntityModule } from './modules/entity/entity.module';
 import { StepMaterialModule } from './modules/step-material/step-material.module';
 import { TableModule } from './modules/table/table.module';
-import { TreeModule } from './modules/tree/tree.module';
+import { TREE_EXPORTS } from './modules/tree';
 import { DynamicAttributePipe } from './pipes/dynamic-attribute.pipe';
 import { IsChartEmptyPipe } from './pipes/is-chart-empty.pipe';
 import { MatchingAuthenticator } from './pipes/matching-authenticator.pipe';
-import { ArtefactDetailsComponent } from './components/artefact-details/artefact-details.component';
+import { IncludesStringPipe } from './pipes/includes-string.pipe';
 import { JsonViewerModule } from './modules/json-viewer/json-viewer.module';
 import { WaitingArtefactsAdvancedComponent } from './components/waiting-artefacts-advanced/waiting-artefacts-advanced.component';
-import { ResourceInputModule } from './modules/resource-input/resource-input.module';
-import { FunctionActionsService, KeywordsCommonModule } from './modules/keywords-common/keywords-common.module';
+import { FunctionActionsService } from './modules/keywords-common';
 import { FunctionActionsImplService } from './services/function-actions-impl.service';
 import { UserSettingsButtonComponent } from './components/user-settings-button/user-settings-button.component';
-import { ResourceInputWrapperComponent } from './components/resource-input-wrapper/resource-input-wrapper.component';
 import { WizardModule } from './modules/wizard/wizards.module';
 import { SimpleOutletComponent } from './components/simple-outlet/simple-outlet.component';
 import { CronModule } from './modules/cron/cron.module';
 import { HtmlDescriptionCellComponent } from './components/html-description-cell/html-description-cell.component';
-import { ReportNodeIconComponent } from './components/report-node-icon/report-node-icon.component';
+import { ReportNodeIconComponent } from './modules/artefacts-common/components/report-node-icon/report-node-icon.component';
 import { AutomationPackageCommonModule } from './modules/automation-package-common/automation-package-common.module';
 import { LockColumnContainerComponent } from './components/lock-column-container/lock-column-container.component';
 import { LockColumnComponent } from './components/lock-column/lock-column.component';
+import { ActivationExpressionWizardDialogComponent } from './components/activation-expression-wizard-dialog/activation-expression-wizard-dialog.component';
 import { DatePickerModule } from './modules/date-picker/date-picker.module';
 import { EDITABLE_LABELS_EXPORTS } from './modules/editable-labels';
 import { CUSTOM_FORMS_EXPORTS } from './modules/custom-forms';
@@ -64,7 +59,6 @@ import { IMPORT_EXPORT_EXPORTS } from './modules/import-export';
 import { AUTH_EXPORTS } from './modules/auth';
 import { DRAG_DROP_EXPORTS } from './modules/drag-drop';
 import { BOOKMARKS_EXPORTS } from './modules/bookmarks';
-import { DashboardNavigationParamsPipe } from './pipes/dashboard-navigation-params.pipe';
 import { EXECUTION_COMMON_EXPORTS } from './modules/execution-common';
 import { RICH_EDITOR_EXPORTS } from './modules/rich-editor';
 import { MULTI_LEVEL_SELECT_EXPORTS } from './modules/multi-level-select';
@@ -74,8 +68,18 @@ import { ExtractQueryParamsPipe } from './pipes/extract-query-params.pipe';
 import { REPOSITORY_PARAMETERS_INITIALIZER } from './modules/repository-parameters';
 import { INFO_BANNER_EXPORTS } from './modules/info-banner';
 import { TAB_EXPORTS } from './modules/tabs';
-import { ArtefactInlineDetailsComponent } from './components/artefact-inline-details/artefact-inline-details.component';
 import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
+import { SPLIT_EXPORTS } from './modules/split';
+import { AUTO_SHRINK_LIST_EXPORTS } from './modules/auto-shrink-list';
+import { JSON_VIEWER_EXT_EXPORTS } from './modules/json-viewer-ext';
+import { ARTEFACTS_COMMON_EXPORTS } from './modules/artefacts-common';
+import { ATTACHMENTS_EXPORTS } from './modules/attachments';
+import { SEARCH_EXPORTS } from './modules/search';
+import { KEYWORDS_COMMON_IMPORTS } from './modules/keywords-common';
+import { RESOURCE_INPUT_IMPORTS } from './modules/resource-input';
+import { ScreenInputTypePipe } from './pipes/screen-input-type.pipe';
+import { ScreenInputOptionsPipe } from './pipes/screen-input-options.pipe';
+import { EDITABLE_GRID_LAYOUT_EXPORTS } from './modules/editable-grid-layout';
 
 @NgModule({
   declarations: [
@@ -83,17 +87,11 @@ import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
     CapsLockDirective,
     TooltipImmediateCloseDirective,
     ReportNodeStatusComponent,
-    ReportNodeIconComponent,
     AutorefreshToggleComponent,
     SettingButtonComponent,
-    PlanTreeComponent,
     IsChartEmptyPipe,
     KeywordNameComponent,
     DynamicAttributePipe,
-    SplitComponent,
-    SplitAreaComponent,
-    SplitGutterComponent,
-    ElementResizeDirective,
     TrapFocusDirective,
     FocusableDirective,
     FocusablesDirective,
@@ -102,42 +100,40 @@ import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
     ReferenceArtefactNameComponent,
     PlanNameComponent,
     PredefinedOptionsInputComponent,
-    ArtefactDetailsComponent,
     WaitingArtefactsAdvancedComponent,
     UserSettingsButtonComponent,
-    ResourceInputWrapperComponent,
     SimpleOutletComponent,
     HtmlDescriptionCellComponent,
     LockColumnContainerComponent,
     LockColumnComponent,
-    DashboardNavigationParamsPipe,
-    TestIdDirective,
+    ActivationExpressionWizardDialogComponent,
     ExtractUrlPipe,
     ExtractQueryParamsPipe,
-    ArtefactInlineDetailsComponent,
+    IncludesStringPipe,
+    ScreenInputTypePipe,
+    ScreenInputOptionsPipe,
   ],
   imports: [
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    HttpClientModule,
     StepMaterialModule,
     TableModule,
     StepBasicsModule,
     EntityModule,
-    EntitiesSelectionModule,
+    ENTITIES_SELECTION_EXPORTS,
     StepGeneratedClientModule,
     CustomRegistriesModule,
-    TreeModule,
     AngularSplitModule,
     DynamicFormsModule,
     JsonViewerModule,
-    ResourceInputModule,
-    KeywordsCommonModule,
+    RESOURCE_INPUT_IMPORTS,
+    KEYWORDS_COMMON_IMPORTS,
     AutomationPackageCommonModule,
     WizardModule,
     CronModule,
     DatePickerModule,
+    TestIdDirective,
     AUTH_EXPORTS,
     EDITABLE_LABELS_EXPORTS,
     CUSTOM_FORMS_EXPORTS,
@@ -152,39 +148,42 @@ import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
     INFO_BANNER_EXPORTS,
     TAB_EXPORTS,
     LIST_SELECTION_EXPORTS,
+    SPLIT_EXPORTS,
+    TREE_EXPORTS,
+    AUTO_SHRINK_LIST_EXPORTS,
+    JSON_VIEWER_EXT_EXPORTS,
+    ARTEFACTS_COMMON_EXPORTS,
+    ATTACHMENTS_EXPORTS,
+    SEARCH_EXPORTS,
+    EDITABLE_GRID_LAYOUT_EXPORTS,
+    ClampFadeDirective,
   ],
   exports: [
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    HttpClientModule,
     CapsLockDirective,
+    ClampFadeDirective,
     StepMaterialModule,
     JsonViewerModule,
     MatchingAuthenticator,
     TableModule,
     StepBasicsModule,
     EntityModule,
-    EntitiesSelectionModule,
+    ENTITIES_SELECTION_EXPORTS,
     StepGeneratedClientModule,
     CustomRegistriesModule,
     TooltipImmediateCloseDirective,
-    TreeModule,
     AngularSplitModule,
     WizardModule,
     ReportNodeStatusComponent,
     ReportNodeIconComponent,
-    PlanTreeComponent,
     AutorefreshToggleComponent,
     SettingButtonComponent,
     DynamicFormsModule,
     IsChartEmptyPipe,
     KeywordNameComponent,
     DynamicAttributePipe,
-    SplitComponent,
-    SplitAreaComponent,
-    SplitGutterComponent,
-    ElementResizeDirective,
     TrapFocusDirective,
     FocusableDirective,
     FocusablesDirective,
@@ -193,16 +192,15 @@ import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
     PlanNameComponent,
     PredefinedOptionsInputComponent,
     LockColumnContainerComponent,
-    ArtefactDetailsComponent,
     WaitingArtefactsAdvancedComponent,
-    ResourceInputModule,
-    KeywordsCommonModule,
+    RESOURCE_INPUT_IMPORTS,
+    KEYWORDS_COMMON_IMPORTS,
     AutomationPackageCommonModule,
     UserSettingsButtonComponent,
-    ResourceInputWrapperComponent,
     CronModule,
     HtmlDescriptionCellComponent,
     LockColumnComponent,
+    ActivationExpressionWizardDialogComponent,
     DatePickerModule,
     AUTH_EXPORTS,
     EDITABLE_LABELS_EXPORTS,
@@ -213,16 +211,23 @@ import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
     DRAG_DROP_EXPORTS,
     BOOKMARKS_EXPORTS,
     EXECUTION_COMMON_EXPORTS,
-    DashboardNavigationParamsPipe,
     RICH_EDITOR_EXPORTS,
     MULTI_LEVEL_SELECT_EXPORTS,
     TestIdDirective,
     INFO_BANNER_EXPORTS,
     TAB_EXPORTS,
     LIST_SELECTION_EXPORTS,
+    AUTO_SHRINK_LIST_EXPORTS,
+    JSON_VIEWER_EXT_EXPORTS,
+    SPLIT_EXPORTS,
+    TREE_EXPORTS,
+    ARTEFACTS_COMMON_EXPORTS,
+    ATTACHMENTS_EXPORTS,
+    SEARCH_EXPORTS,
     ExtractUrlPipe,
     ExtractQueryParamsPipe,
-    ArtefactInlineDetailsComponent,
+    IncludesStringPipe,
+    EDITABLE_GRID_LAYOUT_EXPORTS,
   ],
   providers: [
     CORE_INITIALIZER,
@@ -245,6 +250,7 @@ import { LIST_SELECTION_EXPORTS } from './modules/list-selection';
       provide: FunctionActionsService,
       useExisting: FunctionActionsImplService,
     },
+    provideHttpClient(withInterceptorsFromDi()),
   ],
 })
 export class StepCoreModule {
@@ -266,20 +272,15 @@ export * from './components/html-description-cell/html-description-cell.componen
 export { ReferenceArtefactNameComponent } from './components/reference-artefact-name/reference-artefact-name.component';
 export { KeywordNameComponent } from './components/keyword-name/keyword-name.component';
 export { PlanNameComponent } from './components/plan-name/plan-name.component';
-export * from './components/plan-tree/plan-tree.component';
 export { PredefinedOptionsInputComponent } from './components/predefined-options-input/predefined-options-input.component';
 export * from './components/report-node-status/report-node-status.component';
 export * from './components/setting-button/setting-button.component';
 export * from './components/link-button/link-button.component';
 export * from './components/user-settings-button/user-settings-button.component';
-export { SplitAreaComponent } from './components/split-area/split-area.component';
-export { SplitGutterComponent } from './components/split-gutter/split-gutter.component';
-export { SplitComponent } from './components/split/split.component';
-export * from './components/artefact-details/artefact-details.component';
-export * from './components/artefact-inline-details/artefact-inline-details.component';
-export * from './components/resource-input-wrapper/resource-input-wrapper.component';
+export * from './modules/plan-common/components/artefact-details/artefact-details.component';
+export * from './modules/plan-common/components/artefact-child-container-settings/artefact-child-container-settings.component';
 export * from './directives/caps-lock.directive';
-export { ElementResizeDirective } from './directives/element-resize.directive';
+export * from './directives/clamp-fade.directive';
 export { FocusableDirective } from './directives/focusable.directive';
 export { FocusablesDirective } from './directives/focusables.directive';
 export { MaxHeightViewportHeightMinusOffsetTopDirective } from './directives/max-height-viewport-height-minus-offset-top.directive';
@@ -293,30 +294,33 @@ export * from './modules/basics/step-basics.module';
 export * from './modules/custom-registeries/custom-registries.module';
 export * from './modules/dynamic-forms/dynamic-forms.module';
 export * from './modules/json-forms';
-export * from './modules/entities-selection/entities-selection.module';
+export * from './modules/entities-selection';
 export * from './modules/entity/entity.module';
 export * from './modules/step-icons/step-icons.module';
 export * from './modules/step-material/step-material.module';
 export * from './modules/table/table.module';
 export * from './modules/tabs';
-export * from './modules/tree/tree.module';
+export * from './modules/tree';
 export * from './modules/repository-parameters';
 export * from './modules/json-viewer/json-viewer.module';
-export * from './modules/resource-input/resource-input.module';
-export * from './modules/keywords-common/keywords-common.module';
+export * from './modules/json-viewer-ext';
+export * from './modules/resource-input';
+export * from './modules/keywords-common';
 export * from './modules/wizard/wizards.module';
 export * from './modules/automation-package-common/automation-package-common.module';
 export * from './modules/cron/cron.module';
 export * from './modules/date-picker/date-picker.module';
 export * from './modules/import-export';
 export * from './modules/plan-common';
+export * from './modules/ide-common';
 export * from './modules/routing';
 export * from './modules/auth';
 export * from './modules/is-used-by';
 export * from './pipes/dynamic-attribute.pipe';
 export * from './pipes/is-chart-empty.pipe';
 export * from './pipes/matching-authenticator.pipe';
-export * from './services/artefact-refresh-notification.service';
+export * from './pipes/includes-string.pipe';
+export * from './modules/artefacts-common';
 export * from './services/deferred-link-processor.service';
 export * from './services/execution-close-handle.service';
 export * from './services/global-progress-spinner.service';
@@ -325,21 +329,21 @@ export * from './services/invoke-run.service';
 export * from './services/link-processor.service';
 export * from './services/task-by-id-cache.service';
 export * from './services/plugin-info-registry.service';
-export * from './services/artefact.service';
-export * from './services/artefact-form-change-helper.service';
+export * from './modules/plan-common/injectables/artefact-form-change-helper.service';
 export * from './services/function-actions-impl.service';
+export * from './modules/execution-common/services/execution-view-mode.service';
 export * from './shared';
 export * from './modules/basics/types/api-token.interface';
 export * from './modules/editable-labels';
 export * from './modules/custom-forms';
 export * from './modules/scheduler-common';
 export * from './modules/execution-common';
-export * from './components/base-artefact/base-artefact.component';
-export * from './components/base-artefact/base-inline-artefact.component';
-export * from './components/base-artefact/artefact-inline-item';
+export * from './modules/attachments';
+export * from './modules/split';
 export * from './components/waiting-artefacts-advanced/waiting-artefacts-advanced.component';
-export * from './components/artefact-details/artefact-details.component';
+export * from './modules/plan-common/components/artefact-details/artefact-details.component';
 export * from './components/simple-outlet/simple-outlet.component';
+export * from './components/activation-expression-wizard-dialog/activation-expression-wizard-dialog.component';
 export * from './services/special-links.service';
 export * from './shared/special-links-strategy';
 export * from './modules/entity/pipes/cast-entity-to-plan.pipe';
@@ -347,15 +351,21 @@ export * from './modules/entity/pipes/cast-entity-to-execution.pipe';
 export * from './modules/entity/pipes/cast-entity-to-task.pipe';
 export * from './modules/bookmarks';
 export * from './services/auto-refresh-model-factory.service';
-export * from './services/artefacts-factory.service';
 export * from './services/keyword-executor.service';
-export * from './components/report-node-icon/report-node-icon.component';
+export * from './modules/artefacts-common/components/report-node-icon/report-node-icon.component';
 export * from './modules/drag-drop';
 export * from './modules/list-selection';
-export * from './pipes/dashboard-navigation-params.pipe';
 export * from './modules/rich-editor';
 export * from './modules/multi-level-select';
 export { TestIdDirective } from './directives/test-id.directive';
 export * from './modules/info-banner';
+export * from './modules/auto-shrink-list';
 export * from './pipes/extract-url.pipe';
 export * from './pipes/extract-query-params.pipe';
+export * from './modules/search';
+export * from './shared/no-access-entity-error';
+export * from './modules/editable-grid-layout';
+export * from './modules/csv';
+export * from './guards/can-leave-component.guard';
+export * from './types/can-leave-component.interface';
+export * from './modules/file-picker';

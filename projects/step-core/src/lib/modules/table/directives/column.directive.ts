@@ -9,7 +9,9 @@ import { ActionColDirective } from './action-col.directive';
 
 @Directive({
   selector:
+    // eslint-disable-next-line @angular-eslint/directive-selector
     '[matColumnDef]:not([internal]):not([stepAdditionalCol]),step-custom-columns,step-entity-column-container,step-lock-column-container',
+  standalone: false,
 })
 export class ColumnDirective {
   private _matColumnDef = inject(MatColumnDef, { self: true, optional: true });
@@ -31,13 +33,15 @@ export class ColumnDirective {
   }
 
   get columnDefinitions(): MatColumnDef[] {
-    return !this.isCustom ? [this._matColumnDef!].filter((x) => !!x) : this._customColumns!.colDef?.map((x) => x) ?? [];
+    return !this.isCustom
+      ? [this._matColumnDef!].filter((x) => !!x)
+      : (this._customColumns!.colDef?.map((x) => x) ?? []);
   }
 
   get searchColumnDefinitions(): SearchColDirective[] {
     const searchCols = !this.isCustom
       ? [this._searchColumn!].filter((x) => !!x)
-      : this._customColumns!.searchColDef?.map((x) => x) ?? [];
+      : (this._customColumns!.searchColDef?.map((x) => x) ?? []);
 
     return searchCols.filter((col) => !col.isSearchDisabled);
   }

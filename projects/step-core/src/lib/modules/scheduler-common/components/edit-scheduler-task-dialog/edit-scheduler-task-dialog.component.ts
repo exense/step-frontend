@@ -1,4 +1,14 @@
-import { Component, DestroyRef, HostListener, inject, model, OnInit, signal, viewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  inject,
+  model,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { FormBuilder, FormControl } from '@angular/forms';
 import {
@@ -28,6 +38,7 @@ import {
   distinctUntilChanged,
   finalize,
   map,
+  Observable,
   of,
   shareReplay,
   startWith,
@@ -39,6 +50,9 @@ import { JSON_FORM_EXPORTS, JsonFieldsSchema, JsonFieldUtilsService } from '../.
 import { RepositoryParametersSchemasService } from '../../../repository-parameters';
 import { LIST_SELECTION_EXPORTS, SelectAll } from '../../../list-selection';
 import { catchError } from 'rxjs/operators';
+import { AuthService, HasRightPipe } from '../../../auth';
+import { EntityRefDirective } from '../../../entity/directives/entity-ref.directive';
+import { ReloadableDirective } from '../../../routing';
 
 type EditDialogRef = MatDialogRef<EditSchedulerTaskDialogComponent, DialogRouteResult>;
 
@@ -47,6 +61,8 @@ export interface EditSchedulerTaskDialogConfig {
   disableUser?: boolean;
   hideUser?: boolean;
   plan?: Plan;
+  forbiddenPlanError?: string;
+  missingPlanReference?: boolean;
 }
 
 export interface EditSchedulerTaskDialogData {
@@ -54,84 +70,121 @@ export interface EditSchedulerTaskDialogData {
     task: ExecutiontTaskParameters;
     config?: EditSchedulerTaskDialogConfig;
   };
+  isSchedulePlan?: boolean;
 }
 
 const LOCAL_REPOSITORY_ID = 'local';
+
+type TestCases = {
+  testCasesWithIds?: KeyValue<string, string>[];
+  testCasesNamesOnly?: KeyValue<string, string>[];
+};
 
 @Component({
   selector: 'step-scheduled-task-edit-dialog',
   templateUrl: './edit-scheduler-task-dialog.component.html',
   styleUrls: ['./edit-scheduler-task-dialog.component.scss'],
-  standalone: true,
   imports: [
     SCHEDULER_COMMON_IMPORTS,
     CustomFormWrapperComponent,
     SelectPlanComponent,
     JSON_FORM_EXPORTS,
     LIST_SELECTION_EXPORTS,
+    HasRightPipe,
+    EntityRefDirective,
   ],
+  hostDirectives: [ReloadableDirective],
+  host: {
+    '(keydown.enter)': 'save()',
+  },
 })
-export class EditSchedulerTaskDialogComponent implements OnInit {
-  readonly EXCLUSION_HELP_MESSAGE =
+export class EditSchedulerTaskDialogComponent implements OnInit, AfterViewInit {
+  protected readonly EXCLUSION_HELP_MESSAGE =
     'Optionally provide CRON expression(s) for excluding time ranges. (Example: for a schedule set to run every 5 minutes, you can exclude the execution on weekends with “* * * ? * SAT-SUN” )';
 
   private _cron = inject(CronService);
   private _api = inject(AugmentedSchedulerService);
+  private readonly _auth = inject(AuthService);
   private _controllerApi = inject(AugmentedControllerService);
   private _destroyRef = inject(DestroyRef);
   private _matDialogRef = inject<EditDialogRef>(MatDialogRef);
   private _fb = inject(FormBuilder);
   private _jsonFieldUtils = inject(JsonFieldUtilsService);
   private _repositoryParamsSchemas = inject(RepositoryParametersSchemasService);
-  private _dialogData = inject<EditSchedulerTaskDialogData>(MAT_DIALOG_DATA).taskAndConfig;
+  private _dialogData = inject<EditSchedulerTaskDialogData>(MAT_DIALOG_DATA);
 
-  private task = this._dialogData.task;
-  private config = this._dialogData.config;
+  private config = this._dialogData.taskAndConfig.config;
+  protected readonly task = this._dialogData.taskAndConfig.task;
+  protected readonly isSchedulePlan = !!this._dialogData.isSchedulePlan;
 
-  private customForms = viewChild(CustomFormWrapperComponent);
+  private readonly customForms = viewChild(CustomFormWrapperComponent);
 
   protected hideUser = this.config?.hideUser;
 
-  protected showProgress = signal(false);
-  protected isNew = signal(true);
-  protected error = signal('');
+  protected readonly showProgress = signal(false);
+  protected readonly isSaving = signal(false);
+  protected readonly isScreenTemplateLoading = signal(true);
+  protected readonly isNew = signal(true);
+  protected readonly error = signal('');
 
   protected readonly EXCLUSION_ID = EXCLUSION_ID;
   protected taskForm = taskFormCreate(this._fb);
   protected cronExclusions = this.taskForm.controls.cronExclusions;
 
-  private hasExclusions$ = this.cronExclusions.valueChanges.pipe(
+  private readonly hasExclusions$ = this.cronExclusions.valueChanges.pipe(
     startWith(this.cronExclusions.value),
     map((exclusions) => !!exclusions.length),
     takeUntilDestroyed(),
   );
 
-  protected showParameters = model(false);
-  protected paramsSchema = signal<JsonFieldsSchema | undefined>(undefined);
-  protected isLocal = signal(false);
-  protected hasExclusions = toSignal(this.hasExclusions$);
+  protected readonly showParameters = model(false);
+  protected readonly paramsSchema = signal<JsonFieldsSchema | undefined>(undefined);
+  protected readonly isLocal = signal(false);
+  protected readonly hasExclusions = toSignal(this.hasExclusions$);
+  protected readonly planErrorsDictionary: Record<string, string> = {
+    required: 'Please select a plan.',
+    missingPlanReference: 'The previously selected plan no longer exists. Please select a new plan.',
+  };
 
-  private testCases$ = this.createTestCasesStream();
+  private readonly testCases$ = this.createTestCasesStream();
 
-  protected testCasesWithIds = toSignal(this.testCases$.pipe(map((testCases) => testCases.testCasesWithIds)));
+  protected readonly testCasesWithIds = toSignal(this.testCases$.pipe(map((testCases) => testCases.testCasesWithIds)));
 
-  protected testCasesNamesOnly = toSignal(this.testCases$.pipe(map((testCases) => testCases.testCasesNamesOnly)));
+  protected readonly testCasesNamesOnly = toSignal(
+    this.testCases$.pipe(map((testCases) => testCases.testCasesNamesOnly)),
+  );
 
   ngOnInit(): void {
     this.initializeTask();
   }
 
-  @HostListener('keydown.enter')
-  save(): void {
+  ngAfterViewInit(): void {
+    this.addCustomErrors();
+  }
+
+  protected save(): void {
+    if (!this._auth.hasRight('task-write') || this.isScreenTemplateLoading() || this.isSaving()) {
+      return;
+    }
+
     if (this.taskForm.invalid) {
       this.taskForm.markAllAsTouched();
       return;
     }
+
+    this.isSaving.set(true);
+    this._matDialogRef.disableClose = true;
     taskForm2Model(this.task, this.taskForm);
     this.error.set('');
     this.customForms()!
       .readyToProceed()
-      .pipe(switchMap(() => this._api.saveExecutionTask(this.task)))
+      .pipe(
+        switchMap(() => this._api.saveExecutionTask(this.task)),
+        finalize(() => {
+          this.isSaving.set(false);
+          this._matDialogRef.disableClose = false;
+        }),
+      )
       .subscribe({
         next: (task) => this._matDialogRef.close({ isSuccess: !!task }),
         error: () => {
@@ -140,7 +193,7 @@ export class EditSchedulerTaskDialogComponent implements OnInit {
       });
   }
 
-  configureCronExpression(): void {
+  protected configureCronExpression(): void {
     this._cron.configureExpression().subscribe((expression) => {
       if (expression) {
         this.taskForm.controls.cron.setValue(expression);
@@ -148,15 +201,19 @@ export class EditSchedulerTaskDialogComponent implements OnInit {
     });
   }
 
-  addCronExclusion(): void {
+  protected onScreenTemplateLoading(isLoading: boolean): void {
+    this.isScreenTemplateLoading.set(isLoading);
+  }
+
+  protected addCronExclusion(): void {
     this.taskForm.controls.cronExclusions.push(taskCronExclusionFormCreate(this._fb));
   }
 
-  removeExclusion(index: number) {
+  protected removeExclusion(index: number): void {
     this.taskForm.controls.cronExclusions.removeAt(index);
   }
 
-  configureCronExpressionForExclusion(exclusionForm: TaskCronExclusionForm): void {
+  protected configureCronExpressionForExclusion(exclusionForm: TaskCronExclusionForm): void {
     this._cron
       .configureExpression(CronEditorTab.TIME_RANGE, CronEditorTab.WEEKLY_TIME_RANGE, CronEditorTab.ANY_DAY_TIME_RANGE)
       .subscribe((expression) => {
@@ -175,7 +232,7 @@ export class EditSchedulerTaskDialogComponent implements OnInit {
     }
     taskModel2Form(this.task, this.taskForm, this._fb, this.config?.plan);
     const repositoryId = this.taskForm.controls.repositoryId.value;
-    this.isNew.set(!this.taskForm.controls.name.value);
+    this.isNew.set(!!this.isSchedulePlan || !this.taskForm.controls.name.value);
     this.isLocal.set(repositoryId === LOCAL_REPOSITORY_ID);
     this.paramsSchema.set(
       this._repositoryParamsSchemas.getSchema(repositoryId!) ?? {
@@ -186,8 +243,27 @@ export class EditSchedulerTaskDialogComponent implements OnInit {
     this.taskForm.markAsPristine();
   }
 
-  private createTestCasesStream() {
-    const getChangeStream = <T>(control: FormControl<T>) => control.valueChanges.pipe(startWith(control.value));
+  private addCustomErrors(): void {
+    const forbidden = this.config?.forbiddenPlanError;
+    const missingPlanReference = this.config?.missingPlanReference;
+    if (!forbidden && !missingPlanReference) {
+      return;
+    }
+    // FormGroup directive will invoke `updateValueAndValidity` when new form object will be assigned
+    // it will erase all custom errors.
+    // Zero timeout has been added, to put error after FormGroup's `updateValueAndValidity` invocation
+    setTimeout(() => {
+      this.taskForm.controls.plan.setErrors({
+        ...(forbidden ? { forbidden } : {}),
+        ...(missingPlanReference ? { missingPlanReference: true } : {}),
+      });
+      this.taskForm.controls.plan.markAsTouched();
+    }, 0);
+  }
+
+  private createTestCasesStream(): Observable<TestCases> {
+    const getChangeStream = <T>(control: FormControl<T>): Observable<T | null> =>
+      control.valueChanges.pipe(startWith(control.value));
 
     const repositoryID$ = getChangeStream(this.taskForm.controls.repositoryId);
     const repositoryParameters$ = getChangeStream(this.taskForm.controls.repositoryParameters).pipe(debounceTime(300));

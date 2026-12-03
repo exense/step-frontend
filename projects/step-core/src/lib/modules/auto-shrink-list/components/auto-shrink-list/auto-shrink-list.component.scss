@@ -1,0 +1,95 @@
+step-auto-shrink-list {
+  width: 100%;
+  overflow: hidden;
+
+  .visible-items,
+  .invisible-items {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .invisible-items {
+    visibility: hidden;
+    height: 0;
+  }
+
+  .item {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+    align-items: center;
+
+    & > strong,
+    & > step-auto-shrink-item-value {
+      display: block;
+      white-space: nowrap;
+      max-width: 15rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  button.more {
+    .mdc-button__label {
+      gap: 0.1rem;
+    }
+  }
+}
+
+.auto-shrink-popover-item {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  max-width: min(60rem, calc(100vw - 7rem));
+
+  & > strong,
+  & > step-auto-shrink-item-value {
+    display: block;
+    white-space: nowrap;
+    max-width: 15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & > step-auto-shrink-item-value {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.auto-shrink-all-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: calc(100vw - 4rem);
+  max-height: calc(100vh - 19rem);
+  overflow: hidden;
+
+  step-auto-shrink-all-items {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+.step-auto-shrink-popover-item-content {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: min(60rem, calc(100vw - 7rem));
+
+  & > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    flex: 1 1 100%;
+  }
+
+  & > step-auto-shrink-item-value {
+    flex: 1;
+    min-width: 0;
+  }
+}

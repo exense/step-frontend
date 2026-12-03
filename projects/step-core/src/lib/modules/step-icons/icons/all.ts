@@ -1,633 +1,701 @@
-import { Agent } from './svg/agent';
-import { ActivityHeart } from './svg/activity-heart';
-import { Automation } from './svg/automation';
-import { AgentToken } from './svg/agent-token';
-import { Announcement02 } from './svg/announcement-02';
-import { AgentTokenGroup } from './svg/agent-token-group';
-import { Crop2 } from './svg/crop-2';
-import { Bug01 } from './svg/bug-01';
-import { Azure } from './svg/azure';
-import { Cypress } from './svg/cypress';
-import { BarChartSquare01 } from './svg/bar-chart-square-01';
-import { FileCheck03 } from './svg/file-check-03';
-import { Keyword } from './svg/keyword';
-import { LogOut04 } from './svg/log-out-04';
-import { FileAttachment03 } from './svg/file-attachment-03';
-import { Packages } from './svg/packages';
-import { Passcode } from './svg/passcode';
-import { PlanSequence } from './svg/plan-sequence';
-import { PlanTestcase } from './svg/plan-testcase';
-import { PlanTestset } from './svg/plan-testset';
-import { Plan } from './svg/plan';
-import { Playwright } from './svg/playwright';
-import { PlanTestscenario } from './svg/plan-testscenario';
-import { PlanThreadgroup } from './svg/plan-threadgroup';
 import { Activity } from './svg/activity';
-import { PuzzlePiece01 } from './svg/puzzle-piece-01';
-import { Rocket } from './svg/rocket';
+import { ActivityHeart } from './svg/activity-heart';
+import { Agent } from './svg/agent';
+import { AgentProvisioning } from './svg/agent-provisioning';
+import { AgentToken } from './svg/agent-token';
+import { AgentTokenGroup } from './svg/agent-token-group';
+import { Airplay } from './svg/airplay';
 import { AlertCircle } from './svg/alert-circle';
 import { AlertOctagon } from './svg/alert-octagon';
 import { AlertTriangle } from './svg/alert-triangle';
 import { AlignCenter } from './svg/align-center';
-import { Airplay } from './svg/airplay';
 import { AlignJustify } from './svg/align-justify';
-import { Anchor } from './svg/anchor';
-import { Aperture } from './svg/aperture';
-import { AlignRight } from './svg/align-right';
-import { ArrowDownCircle } from './svg/arrow-down-circle';
-import { Archive } from './svg/archive';
 import { AlignLeft } from './svg/align-left';
-import { ArrowDownLeft } from './svg/arrow-down-left';
-import { ArrowUpCircle } from './svg/arrow-up-circle';
+import { AlignRight } from './svg/align-right';
+import { Anchor } from './svg/anchor';
+import { Announcement02 } from './svg/announcement-02';
+import { Aperture } from './svg/aperture';
+import { Archive } from './svg/archive';
 import { ArrowDown } from './svg/arrow-down';
-import { ArrowLeftCircle } from './svg/arrow-left-circle';
+import { ArrowDownCircle } from './svg/arrow-down-circle';
+import { ArrowDownLeft } from './svg/arrow-down-left';
 import { ArrowDownRight } from './svg/arrow-down-right';
-import { ArrowRightCircle } from './svg/arrow-right-circle';
-import { ArrowUpLeft } from './svg/arrow-up-left';
 import { ArrowLeft } from './svg/arrow-left';
+import { ArrowLeftCircle } from './svg/arrow-left-circle';
 import { ArrowRight } from './svg/arrow-right';
-import { AtSign } from './svg/at-sign';
-import { BarChart2 } from './svg/bar-chart-2';
-import { Award } from './svg/award';
-import { Battery } from './svg/battery';
-import { BarChart } from './svg/bar-chart';
-import { BatteryCharging } from './svg/battery-charging';
+import { ArrowRightCircle } from './svg/arrow-right-circle';
 import { ArrowUp } from './svg/arrow-up';
+import { ArrowUpCircle } from './svg/arrow-up-circle';
+import { ArrowUpLeft } from './svg/arrow-up-left';
 import { ArrowUpRight } from './svg/arrow-up-right';
-import { Bold } from './svg/bold';
-import { BellOff } from './svg/bell-off';
-import { Bluetooth } from './svg/bluetooth';
-import { Box } from './svg/box';
+import { Assert } from './svg/assert';
+import { AssertMetric } from './svg/assert-metric';
+import { AtSign } from './svg/at-sign';
+import { Automation } from './svg/automation';
+import { Award } from './svg/award';
+import { Azure } from './svg/azure';
+import { BarChart } from './svg/bar-chart';
+import { BarChart2 } from './svg/bar-chart-2';
+import { BarChartSquare01 } from './svg/bar-chart-square-01';
+import { Battery } from './svg/battery';
+import { BatteryCharging } from './svg/battery-charging';
 import { Bell } from './svg/bell';
-import { BookOpen } from './svg/book-open';
-import { Briefcase } from './svg/briefcase';
-import { Bookmark } from './svg/bookmark';
-import { Calendar } from './svg/calendar';
+import { BellOff } from './svg/bell-off';
+import { BinaryFile } from './svg/binary-file';
+import { Bluetooth } from './svg/bluetooth';
+import { Bold } from './svg/bold';
 import { Book } from './svg/book';
-import { Cast } from './svg/cast';
-import { CameraOff } from './svg/camera-off';
+import { Bookmark } from './svg/bookmark';
+import { BookOpen } from './svg/book-open';
+import { Box } from './svg/box';
+import { Briefcase } from './svg/briefcase';
+import { Bug01 } from './svg/bug-01';
+import { Calendar } from './svg/calendar';
 import { Camera } from './svg/camera';
+import { CameraOff } from './svg/camera-off';
+import { Case } from './svg/case';
+import { Cast } from './svg/cast';
 import { Check } from './svg/check';
 import { CheckCircle } from './svg/check-circle';
+import { CheckSquare } from './svg/check-square';
+import { ChevronDown } from './svg/chevron-down';
 import { ChevronLeft } from './svg/chevron-left';
 import { ChevronRight } from './svg/chevron-right';
-import { ChevronUp } from './svg/chevron-up';
+import { ChevronsDown } from './svg/chevrons-down';
 import { ChevronsLeft } from './svg/chevrons-left';
 import { ChevronsRight } from './svg/chevrons-right';
 import { ChevronsUp } from './svg/chevrons-up';
-import { ChevronsDown } from './svg/chevrons-down';
-import { Clipboard } from './svg/clipboard';
-import { CloudOff } from './svg/cloud-off';
-import { Clock } from './svg/clock';
+import { ChevronUp } from './svg/chevron-up';
 import { Chrome } from './svg/chrome';
-import { CloudDrizzle } from './svg/cloud-drizzle';
 import { Circle } from './svg/circle';
-import { CloudRain } from './svg/cloud-rain';
-import { CloudLightning } from './svg/cloud-lightning';
-import { Code } from './svg/code';
-import { CloudSnow } from './svg/cloud-snow';
-import { Codepen } from './svg/codepen';
-import { Columns } from './svg/columns';
+import { Clipboard } from './svg/clipboard';
+import { Clock } from './svg/clock';
 import { Cloud } from './svg/cloud';
-import { Command } from './svg/command';
+import { CloudDrizzle } from './svg/cloud-drizzle';
+import { CloudLightning } from './svg/cloud-lightning';
+import { CloudOff } from './svg/cloud-off';
+import { CloudRain } from './svg/cloud-rain';
+import { CloudSnow } from './svg/cloud-snow';
+import { Code } from './svg/code';
+import { Codepen } from './svg/codepen';
 import { Codesandbox } from './svg/codesandbox';
-import { CornerDownLeft } from './svg/corner-down-left';
-import { Copy } from './svg/copy';
-import { CornerDownRight } from './svg/corner-down-right';
 import { Coffee } from './svg/coffee';
+import { CollapseAll } from './svg/collapse-all';
+import { Columns } from './svg/columns';
+import { Command } from './svg/command';
+import { Compass } from './svg/compass';
+import { Copy } from './svg/copy';
+import { CornerDownLeft } from './svg/corner-down-left';
+import { CornerDownRight } from './svg/corner-down-right';
 import { CornerLeftDown } from './svg/corner-left-down';
 import { CornerLeftUp } from './svg/corner-left-up';
-import { Compass } from './svg/compass';
 import { CornerRightDown } from './svg/corner-right-down';
-import { Cpu } from './svg/cpu';
 import { CornerRightUp } from './svg/corner-right-up';
 import { CornerUpLeft } from './svg/corner-up-left';
-import { Crop } from './svg/crop';
 import { CornerUpRight } from './svg/corner-up-right';
-import { Crosshair } from './svg/crosshair';
+import { Cpu } from './svg/cpu';
 import { CreditCard } from './svg/credit-card';
+import { Crop } from './svg/crop';
+import { Crop2 } from './svg/crop-2';
+import { Crosshair } from './svg/crosshair';
+import { Cypress } from './svg/cypress';
 import { Database } from './svg/database';
-import { DivideCircle } from './svg/divide-circle';
-import { Disc } from './svg/disc';
 import { Delete } from './svg/delete';
-import { DollarSign } from './svg/dollar-sign';
+import { Disc } from './svg/disc';
 import { Divide } from './svg/divide';
-import { DownloadCloud } from './svg/download-cloud';
+import { DivideCircle } from './svg/divide-circle';
+import { DivideSquare } from './svg/divide-square';
+import { DollarSign } from './svg/dollar-sign';
 import { Download } from './svg/download';
-import { Edit2 } from './svg/edit-2';
-import { Edit } from './svg/edit';
-import { Dashboard } from './svg/dashboard';
+import { DownloadCloud } from './svg/download-cloud';
+import { DragHandle } from './svg/drag-handle';
 import { Dribbble } from './svg/dribbble';
 import { Droplet } from './svg/droplet';
+import { Edit } from './svg/edit';
+import { Edit2 } from './svg/edit-2';
 import { Edit3 } from './svg/edit-3';
+import { ExpandAll } from './svg/expand-all';
 import { ExternalLink } from './svg/external-link';
-import { EyeOff } from './svg/eye-off';
 import { Eye } from './svg/eye';
+import { EyeOff } from './svg/eye-off';
 import { Facebook } from './svg/facebook';
 import { FastForward } from './svg/fast-forward';
 import { Feather } from './svg/feather';
 import { Figma } from './svg/figma';
-import { FileMinus } from './svg/file-minus';
-import { FileText } from './svg/file-text';
-import { FilePlus } from './svg/file-plus';
-import { Filter } from './svg/filter';
-import { Film } from './svg/film';
-import { Flag } from './svg/flag';
-import { FolderPlus } from './svg/folder-plus';
-import { FolderMinus } from './svg/folder-minus';
-import { Framer } from './svg/framer';
 import { File } from './svg/file';
+import { File07 } from './svg/file-07';
+import { FileAttachment03 } from './svg/file-attachment-03';
+import { FileCheck03 } from './svg/file-check-03';
+import { FileMinus } from './svg/file-minus';
+import { FilePlus } from './svg/file-plus';
+import { FileText } from './svg/file-text';
+import { Film } from './svg/film';
+import { Filter } from './svg/filter';
+import { FilterErrors } from './svg/filter-errors';
+import { Flag } from './svg/flag';
 import { Folder } from './svg/folder';
-import { GitBranch } from './svg/git-branch';
+import { FolderMinus } from './svg/folder-minus';
+import { FolderPlus } from './svg/folder-plus';
+import { For } from './svg/for';
+import { ForEach } from './svg/for-each';
+import { Framer } from './svg/framer';
 import { Frown } from './svg/frown';
 import { Gift } from './svg/gift';
-import { GitPullRequest } from './svg/git-pull-request';
+import { GitBranch } from './svg/git-branch';
 import { GitCommit } from './svg/git-commit';
-import { GitMerge } from './svg/git-merge';
-import { Grid } from './svg/grid';
-import { Globe } from './svg/globe';
 import { Github } from './svg/github';
 import { Gitlab } from './svg/gitlab';
-import { Heart } from './svg/heart';
-import { Hash } from './svg/hash';
+import { GitMerge } from './svg/git-merge';
+import { GitPullRequest } from './svg/git-pull-request';
+import { Globe } from './svg/globe';
+import { Grid } from './svg/grid';
 import { HardDrive } from './svg/hard-drive';
+import { Hash } from './svg/hash';
+import { Headphones } from './svg/headphones';
+import { Heart } from './svg/heart';
 import { HelpCircle } from './svg/help-circle';
 import { Hexagon } from './svg/hexagon';
-import { Headphones } from './svg/headphones';
 import { Home } from './svg/home';
+import { IfControl } from './svg/if-control';
 import { Image } from './svg/image';
+import { Inbox } from './svg/inbox';
 import { Info } from './svg/info';
+import { Instagram } from './svg/instagram';
 import { Italic } from './svg/italic';
 import { Key } from './svg/key';
+import { Keyword } from './svg/keyword';
 import { Layers } from './svg/layers';
 import { Layout } from './svg/layout';
-import { Instagram } from './svg/instagram';
-import { Inbox } from './svg/inbox';
 import { LifeBuoy } from './svg/life-buoy';
-import { Link2 } from './svg/link-2';
-import { List } from './svg/list';
-import { Linkedin } from './svg/linkedin';
-import { Loader } from './svg/loader';
+import { LineChartUp01 } from './svg/line-chart-up-01';
 import { Link } from './svg/link';
-import { LogIn } from './svg/log-in';
-import { Mail } from './svg/mail';
+import { Link2 } from './svg/link-2';
+import { Linkedin } from './svg/linkedin';
+import { List } from './svg/list';
+import { Loader } from './svg/loader';
 import { Lock } from './svg/lock';
-import { Map } from './svg/map';
+import { LogIn } from './svg/log-in';
 import { LogOut } from './svg/log-out';
-import { Meh } from './svg/meh';
-import { Maximize } from './svg/maximize';
+import { LogOut04 } from './svg/log-out-04';
+import { Mail } from './svg/mail';
+import { ManagedFile } from './svg/managed-file';
+import { ManagedMaven } from './svg/managed-maven';
+import { Map } from './svg/map';
 import { MapPin } from './svg/map-pin';
-import { MessageSquare } from './svg/message-square';
-import { Menu } from './svg/menu';
+import { Maven } from './svg/maven';
+import { Maximize } from './svg/maximize';
 import { Maximize2 } from './svg/maximize-2';
+import { Meh } from './svg/meh';
+import { Menu } from './svg/menu';
 import { MessageCircle } from './svg/message-circle';
-import { MicOff } from './svg/mic-off';
-import { Minimize2 } from './svg/minimize-2';
+import { MessageSquare } from './svg/message-square';
 import { Mic } from './svg/mic';
+import { MicOff } from './svg/mic-off';
+import { Microscope } from './svg/microscope';
 import { Minimize } from './svg/minimize';
-import { Moon } from './svg/moon';
+import { Minimize2 } from './svg/minimize-2';
+import { Minus } from './svg/minus';
 import { MinusCircle } from './svg/minus-circle';
 import { MinusSquare } from './svg/minus-square';
-import { Minus } from './svg/minus';
-import { MoreVertical } from './svg/more-vertical';
-import { MoreHorizontal } from './svg/more-horizontal';
-import { Music } from './svg/music';
-import { Move } from './svg/move';
 import { Monitor } from './svg/monitor';
-import { Navigation } from './svg/navigation';
-import { Octagon } from './svg/octagon';
+import { Moon } from './svg/moon';
+import { MoreHorizontal } from './svg/more-horizontal';
+import { MoreVertical } from './svg/more-vertical';
 import { MousePointer } from './svg/mouse-pointer';
+import { Move } from './svg/move';
+import { Music } from './svg/music';
+import { Navigation } from './svg/navigation';
 import { Navigation2 } from './svg/navigation-2';
+import { Octagon } from './svg/octagon';
+import { OutOfScope } from './svg/out-of-scope';
 import { Package } from './svg/package';
-import { PenTool } from './svg/pen-tool';
+import { Packages } from './svg/packages';
 import { Paperclip } from './svg/paperclip';
-import { PauseCircle } from './svg/pause-circle';
-import { Percent } from './svg/percent';
-import { PhoneCall } from './svg/phone-call';
+import { Passcode } from './svg/passcode';
 import { Pause } from './svg/pause';
+import { PauseCircle } from './svg/pause-circle';
+import { PenTool } from './svg/pen-tool';
+import { Percent } from './svg/percent';
+import { PerformanceAssert } from './svg/performance-assert';
+import { Phone } from './svg/phone';
+import { PhoneCall } from './svg/phone-call';
 import { PhoneForwarded } from './svg/phone-forwarded';
 import { PhoneIncoming } from './svg/phone-incoming';
-import { PhoneOff } from './svg/phone-off';
 import { PhoneMissed } from './svg/phone-missed';
-import { Phone } from './svg/phone';
-import { PieChart } from './svg/pie-chart';
+import { PhoneOff } from './svg/phone-off';
 import { PhoneOutgoing } from './svg/phone-outgoing';
-import { PlayCircle } from './svg/play-circle';
+import { PieChart } from './svg/pie-chart';
+import { Plan } from './svg/plan';
+import { PlanSequence } from './svg/plan-sequence';
+import { PlanTestcase } from './svg/plan-testcase';
+import { PlanTestscenario } from './svg/plan-testscenario';
+import { PlanTestset } from './svg/plan-testset';
+import { PlanThreadgroup } from './svg/plan-threadgroup';
 import { Play } from './svg/play';
-import { PlusSquare } from './svg/plus-square';
-import { PlusCircle } from './svg/plus-circle';
+import { PlayCircle } from './svg/play-circle';
+import { PlayRefresh } from './svg/play-refresh';
+import { PlayRefreshIcon } from './svg/play-refresh-icon';
+import { Playwright } from './svg/playwright';
 import { Plus } from './svg/plus';
-import { Power } from './svg/power';
+import { PlusCircle } from './svg/plus-circle';
+import { PlusSquare } from './svg/plus-square';
 import { Pocket } from './svg/pocket';
-import { RefreshCcw } from './svg/refresh-ccw';
-import { Repeat } from './svg/repeat';
-import { Radio } from './svg/radio';
-import { DivideSquare } from './svg/divide-square';
+import { Power } from './svg/power';
 import { Printer } from './svg/printer';
-import { Rewind } from './svg/rewind';
+import { PuzzlePiece01 } from './svg/puzzle-piece-01';
+import { Radio } from './svg/radio';
+import { RefreshCcw } from './svg/refresh-ccw';
 import { RefreshCw } from './svg/refresh-cw';
-import { Rss } from './svg/rss';
+import { Repeat } from './svg/repeat';
+import { Rewind } from './svg/rewind';
+import { Rocket } from './svg/rocket';
 import { RotateCcw } from './svg/rotate-ccw';
+import { RotateCw } from './svg/rotate-cw';
+import { Routing } from './svg/routing';
+import { Rss } from './svg/rss';
 import { Save } from './svg/save';
 import { Scissors } from './svg/scissors';
-import { RotateCw } from './svg/rotate-cw';
 import { Search } from './svg/search';
-import { Server } from './svg/server';
-import { ShoppingBag } from './svg/shopping-bag';
-import { Share2 } from './svg/share-2';
+import { SearchErrors } from './svg/search-errors';
 import { Send } from './svg/send';
+import { Server } from './svg/server';
+import { SetControl } from './svg/set-control';
+import { Settings } from './svg/settings';
 import { Share } from './svg/share';
+import { Share2 } from './svg/share-2';
 import { Shield } from './svg/shield';
+import { ShieldOff } from './svg/shield-off';
+import { ShoppingBag } from './svg/shopping-bag';
 import { ShoppingCart } from './svg/shopping-cart';
 import { Shuffle } from './svg/shuffle';
 import { Sidebar } from './svg/sidebar';
-import { ShieldOff } from './svg/shield-off';
 import { SkipBack } from './svg/skip-back';
-import { Settings } from './svg/settings';
 import { SkipForward } from './svg/skip-forward';
 import { Slack } from './svg/slack';
 import { Slash } from './svg/slash';
-import { Smile } from './svg/smile';
-import { Smartphone } from './svg/smartphone';
-import { Speaker } from './svg/speaker';
-import { Star } from './svg/star';
+import { Sleep } from './svg/sleep';
 import { Sliders } from './svg/sliders';
+import { Smartphone } from './svg/smartphone';
+import { Smile } from './svg/smile';
+import { Sparkle } from './svg/sparkle';
+import { Sparkles } from './svg/sparkles';
+import { Speaker } from './svg/speaker';
 import { Square } from './svg/square';
+import { Star } from './svg/star';
+import { StepRefresh } from './svg/step-refresh';
 import { StopCircle } from './svg/stop-circle';
+import { Stopwatch } from './svg/stopwatch';
 import { Sun } from './svg/sun';
-import { Sunset } from './svg/sunset';
 import { Sunrise } from './svg/sunrise';
+import { Sunset } from './svg/sunset';
+import { Switch } from './svg/switch';
 import { Table } from './svg/table';
-import { Terminal } from './svg/terminal';
 import { Tablet } from './svg/tablet';
-import { Target } from './svg/target';
 import { Tag } from './svg/tag';
+import { Target } from './svg/target';
+import { Terminal } from './svg/terminal';
 import { Thermometer } from './svg/thermometer';
 import { ThumbsDown } from './svg/thumbs-down';
 import { ThumbsUp } from './svg/thumbs-up';
+import { ToggleLeft } from './svg/toggle-left';
 import { ToggleRight } from './svg/toggle-right';
 import { Tool } from './svg/tool';
-import { Trash2 } from './svg/trash-2';
 import { Trash } from './svg/trash';
+import { Trash2 } from './svg/trash-2';
+import { Tree } from './svg/tree';
 import { Trello } from './svg/trello';
 import { TrendingDown } from './svg/trending-down';
 import { TrendingUp } from './svg/trending-up';
 import { Triangle } from './svg/triangle';
 import { Truck } from './svg/truck';
 import { Tv } from './svg/tv';
-import { ToggleLeft } from './svg/toggle-left';
 import { Twitch } from './svg/twitch';
 import { Twitter } from './svg/twitter';
 import { Type } from './svg/type';
 import { Umbrella } from './svg/umbrella';
 import { Underline } from './svg/underline';
 import { Unlock } from './svg/unlock';
+import { UpdateTimeSelection } from './svg/update-time-selection';
+import { Upload } from './svg/upload';
 import { UploadCloud } from './svg/upload-cloud';
+import { User } from './svg/user';
+import { UserCheck } from './svg/user-check';
 import { UserMinus } from './svg/user-minus';
 import { UserPlus } from './svg/user-plus';
-import { UserCheck } from './svg/user-check';
-import { User } from './svg/user';
 import { Users } from './svg/users';
 import { UserX } from './svg/user-x';
-import { Voicemail } from './svg/voicemail';
-import { VideoOff } from './svg/video-off';
-import { Upload } from './svg/upload';
 import { Video } from './svg/video';
+import { VideoOff } from './svg/video-off';
+import { Voicemail } from './svg/voicemail';
+import { Volume } from './svg/volume';
 import { Volume1 } from './svg/volume-1';
 import { Volume2 } from './svg/volume-2';
 import { VolumeX } from './svg/volume-x';
-import { Volume } from './svg/volume';
-import { Wifi } from './svg/wifi';
+import { Wait } from './svg/wait';
 import { Watch } from './svg/watch';
+import { While } from './svg/while';
+import { Wifi } from './svg/wifi';
 import { WifiOff } from './svg/wifi-off';
-import { XCircle } from './svg/x-circle';
 import { Wind } from './svg/wind';
-import { XSquare } from './svg/x-square';
-import { XOctagon } from './svg/x-octagon';
-import { Youtube } from './svg/youtube';
 import { X } from './svg/x';
-import { ZapOff } from './svg/zap-off';
-import { CheckSquare } from './svg/check-square';
+import { XCircle } from './svg/x-circle';
+import { XOctagon } from './svg/x-octagon';
+import { XSquare } from './svg/x-square';
+import { Youtube } from './svg/youtube';
 import { Zap } from './svg/zap';
 import { ZapCircle } from './svg/zap-circle';
+import { ZapOff } from './svg/zap-off';
 import { ZoomIn } from './svg/zoom-in';
-import { ChevronDown } from './svg/chevron-down';
 import { ZoomOut } from './svg/zoom-out';
 
 export const allIcons = {
+  Activity,
   ActivityHeart,
   Agent,
-  Automation,
+  AgentProvisioning,
   AgentToken,
-  Announcement02,
   AgentTokenGroup,
-  Crop2,
-  Bug01,
-  Azure,
-  Cypress,
-  BarChartSquare01,
-  FileCheck03,
-  Keyword,
-  LogOut04,
-  FileAttachment03,
-  Packages,
-  Passcode,
-  PlanSequence,
-  PlanTestcase,
-  PlanTestset,
-  Plan,
-  Playwright,
-  PlanTestscenario,
-  PlanThreadgroup,
-  Activity,
-  PuzzlePiece01,
-  Rocket,
+  Airplay,
   AlertCircle,
   AlertOctagon,
   AlertTriangle,
   AlignCenter,
-  Airplay,
   AlignJustify,
-  Anchor,
-  Aperture,
-  AlignRight,
-  ArrowDownCircle,
-  Archive,
   AlignLeft,
-  ArrowDownLeft,
-  ArrowUpCircle,
+  AlignRight,
+  Anchor,
+  Announcement02,
+  Aperture,
+  Archive,
   ArrowDown,
-  ArrowLeftCircle,
+  ArrowDownCircle,
+  ArrowDownLeft,
   ArrowDownRight,
-  ArrowRightCircle,
-  ArrowUpLeft,
   ArrowLeft,
+  ArrowLeftCircle,
   ArrowRight,
-  AtSign,
-  BarChart2,
-  Award,
-  Battery,
-  BarChart,
-  BatteryCharging,
+  ArrowRightCircle,
   ArrowUp,
+  ArrowUpCircle,
+  ArrowUpLeft,
   ArrowUpRight,
-  Bold,
-  BellOff,
-  Bluetooth,
-  Box,
+  Assert,
+  AssertMetric,
+  AtSign,
+  Automation,
+  Award,
+  Azure,
+  BarChart,
+  BarChart2,
+  BarChartSquare01,
+  Battery,
+  BatteryCharging,
   Bell,
-  BookOpen,
-  Briefcase,
-  Bookmark,
-  Calendar,
+  BellOff,
+  BinaryFile,
+  Bluetooth,
+  Bold,
   Book,
-  Cast,
-  CameraOff,
+  Bookmark,
+  BookOpen,
+  Box,
+  Briefcase,
+  Bug01,
+  Calendar,
   Camera,
+  CameraOff,
+  Case,
+  Cast,
   Check,
   CheckCircle,
+  CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
+  ChevronsDown,
   ChevronsLeft,
   ChevronsRight,
   ChevronsUp,
-  ChevronsDown,
-  Clipboard,
-  CloudOff,
-  Clock,
+  ChevronUp,
   Chrome,
-  CloudDrizzle,
   Circle,
-  CloudRain,
-  CloudLightning,
-  Code,
-  CloudSnow,
-  Codepen,
-  Columns,
+  Clipboard,
+  Clock,
   Cloud,
-  Command,
+  CloudDrizzle,
+  CloudLightning,
+  CloudOff,
+  CloudRain,
+  CloudSnow,
+  Code,
+  Codepen,
   Codesandbox,
-  CornerDownLeft,
-  Copy,
-  CornerDownRight,
   Coffee,
+  CollapseAll,
+  Columns,
+  Command,
+  Compass,
+  Copy,
+  CornerDownLeft,
+  CornerDownRight,
   CornerLeftDown,
   CornerLeftUp,
-  Compass,
   CornerRightDown,
-  Cpu,
   CornerRightUp,
   CornerUpLeft,
-  Crop,
   CornerUpRight,
-  Crosshair,
+  Cpu,
   CreditCard,
+  Crop,
+  Crop2,
+  Crosshair,
+  Cypress,
   Database,
-  DivideCircle,
-  Disc,
   Delete,
-  DollarSign,
+  Disc,
   Divide,
-  DownloadCloud,
+  DivideCircle,
+  DivideSquare,
+  DollarSign,
   Download,
-  Edit2,
-  Edit,
-  Dashboard,
+  DownloadCloud,
+  DragHandle,
   Dribbble,
   Droplet,
+  Edit,
+  Edit2,
   Edit3,
+  ExpandAll,
   ExternalLink,
-  EyeOff,
   Eye,
+  EyeOff,
   Facebook,
   FastForward,
   Feather,
   Figma,
-  FileMinus,
-  FileText,
-  FilePlus,
-  Filter,
-  Film,
-  Flag,
-  FolderPlus,
-  FolderMinus,
-  Framer,
   File,
+  File07,
+  FileAttachment03,
+  FileCheck03,
+  FileMinus,
+  FilePlus,
+  FileText,
+  Film,
+  Filter,
+  FilterErrors,
+  Flag,
   Folder,
-  GitBranch,
+  FolderMinus,
+  FolderPlus,
+  For,
+  ForEach,
+  Framer,
   Frown,
   Gift,
-  GitPullRequest,
+  GitBranch,
   GitCommit,
-  GitMerge,
-  Grid,
-  Globe,
   Github,
   Gitlab,
-  Heart,
-  Hash,
+  GitMerge,
+  GitPullRequest,
+  Globe,
+  Grid,
   HardDrive,
+  Hash,
+  Headphones,
+  Heart,
   HelpCircle,
   Hexagon,
-  Headphones,
   Home,
+  IfControl,
   Image,
+  Inbox,
   Info,
+  Instagram,
   Italic,
   Key,
+  Keyword,
   Layers,
   Layout,
-  Instagram,
-  Inbox,
   LifeBuoy,
-  Link2,
-  List,
-  Linkedin,
-  Loader,
+  LineChartUp01,
   Link,
-  LogIn,
-  Mail,
+  Link2,
+  Linkedin,
+  List,
+  Loader,
   Lock,
-  Map,
+  LogIn,
   LogOut,
-  Meh,
-  Maximize,
+  LogOut04,
+  Mail,
+  ManagedFile,
+  ManagedMaven,
+  Map,
   MapPin,
-  MessageSquare,
-  Menu,
+  Maven,
+  Maximize,
   Maximize2,
+  Meh,
+  Menu,
   MessageCircle,
-  MicOff,
-  Minimize2,
+  MessageSquare,
   Mic,
+  MicOff,
+  Microscope,
   Minimize,
-  Moon,
+  Minimize2,
+  Minus,
   MinusCircle,
   MinusSquare,
-  Minus,
-  MoreVertical,
-  MoreHorizontal,
-  Music,
-  Move,
   Monitor,
-  Navigation,
-  Octagon,
+  Moon,
+  MoreHorizontal,
+  MoreVertical,
   MousePointer,
+  Move,
+  Music,
+  Navigation,
   Navigation2,
+  Octagon,
+  OutOfScope,
   Package,
-  PenTool,
+  Packages,
   Paperclip,
-  PauseCircle,
-  Percent,
-  PhoneCall,
+  Passcode,
   Pause,
+  PauseCircle,
+  PenTool,
+  Percent,
+  PerformanceAssert,
+  Phone,
+  PhoneCall,
   PhoneForwarded,
   PhoneIncoming,
-  PhoneOff,
   PhoneMissed,
-  Phone,
-  PieChart,
+  PhoneOff,
   PhoneOutgoing,
-  PlayCircle,
+  PieChart,
+  Plan,
+  PlanSequence,
+  PlanTestcase,
+  PlanTestscenario,
+  PlanTestset,
+  PlanThreadgroup,
   Play,
-  PlusSquare,
-  PlusCircle,
+  PlayCircle,
+  PlayRefresh,
+  PlayRefreshIcon,
+  Playwright,
   Plus,
-  Power,
+  PlusCircle,
+  PlusSquare,
   Pocket,
-  RefreshCcw,
-  Repeat,
-  Radio,
-  DivideSquare,
+  Power,
   Printer,
-  Rewind,
+  PuzzlePiece01,
+  Radio,
+  RefreshCcw,
   RefreshCw,
-  Rss,
+  Repeat,
+  Rewind,
+  Rocket,
   RotateCcw,
+  RotateCw,
+  Routing,
+  Rss,
   Save,
   Scissors,
-  RotateCw,
   Search,
-  Server,
-  ShoppingBag,
-  Share2,
+  SearchErrors,
   Send,
+  Server,
+  SetControl,
+  Settings,
   Share,
+  Share2,
   Shield,
+  ShieldOff,
+  ShoppingBag,
   ShoppingCart,
   Shuffle,
   Sidebar,
-  ShieldOff,
   SkipBack,
-  Settings,
   SkipForward,
   Slack,
   Slash,
-  Smile,
-  Smartphone,
-  Speaker,
-  Star,
+  Sleep,
   Sliders,
+  Smartphone,
+  Smile,
+  Sparkle,
+  Sparkles,
+  Speaker,
   Square,
+  Star,
+  StepRefresh,
   StopCircle,
+  Stopwatch,
   Sun,
-  Sunset,
   Sunrise,
+  Sunset,
+  Switch,
   Table,
-  Terminal,
   Tablet,
-  Target,
   Tag,
+  Target,
+  Terminal,
   Thermometer,
   ThumbsDown,
   ThumbsUp,
+  ToggleLeft,
   ToggleRight,
   Tool,
-  Trash2,
   Trash,
+  Trash2,
+  Tree,
   Trello,
   TrendingDown,
   TrendingUp,
   Triangle,
   Truck,
   Tv,
-  ToggleLeft,
   Twitch,
   Twitter,
   Type,
   Umbrella,
   Underline,
   Unlock,
+  UpdateTimeSelection,
+  Upload,
   UploadCloud,
+  User,
+  UserCheck,
   UserMinus,
   UserPlus,
-  UserCheck,
-  User,
   Users,
   UserX,
-  Voicemail,
-  VideoOff,
-  Upload,
   Video,
+  VideoOff,
+  Voicemail,
+  Volume,
   Volume1,
   Volume2,
   VolumeX,
-  Volume,
-  Wifi,
+  Wait,
   Watch,
+  While,
+  Wifi,
   WifiOff,
-  XCircle,
   Wind,
-  XSquare,
-  XOctagon,
-  Youtube,
   X,
-  ZapOff,
-  CheckSquare,
+  XCircle,
+  XOctagon,
+  XSquare,
+  Youtube,
   Zap,
   ZapCircle,
+  ZapOff,
   ZoomIn,
-  ChevronDown,
   ZoomOut,
 };

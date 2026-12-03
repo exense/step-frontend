@@ -1,13 +1,20 @@
 @mixin ts-tooltip {
   .ts-tooltip {
-    position: absolute;
-    z-index: 1000;
+    z-index: 100;
     display: block;
+    white-space: nowrap;
     margin: 0 2.4rem;
-    padding: 8px 12px;
-    background: #fffaf2d9;
-    box-shadow: 2px 2px 5px 2px #a3a3a3;
     top: 0; // this is a tricky fix. if top is not set it will make the container overflow
+    cursor: default;
+    background: #fffaf2d9;
+    padding: 8px 12px;
+    box-shadow: 2px 2px 5px 2px #a3a3a3;
+
+    .container {
+      padding: 8px 12px;
+      background: #fffaf2d9;
+      box-shadow: 2px 2px 5px 2px #a3a3a3;
+    }
 
     &.pointer {
       cursor: pointer;
@@ -59,19 +66,6 @@
         text-decoration: underline;
         cursor: pointer;
       }
-    }
-
-    .tooltip-menu {
-      position: absolute;
-      background: #fffbf5;
-      min-width: 10rem;
-      max-width: 40rem;
-      text-overflow: ellipsis;
-      overflow: hidden;
-      top: -0.4rem;
-      border: 1px solid #d1d1d1;
-      padding: 0.6rem;
-      z-index: 1000;
     }
 
     .separator {
@@ -136,5 +130,17 @@
       border-top: 2px solid;
       border-right: 2px solid;
     }
+  }
+
+  .tooltip-menu {
+    background: #fffbf5;
+    min-width: 10rem;
+    max-width: 40rem;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    top: -0.4rem;
+    border: 1px solid #d1d1d1;
+    padding: 0.8rem 1.2rem;
+    z-index: 1000;
   }
 }

@@ -9,11 +9,24 @@ export const $Parameter = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     attributes: {
       type: 'dictionary',
       contains: {
         type: 'string',
       },
+    },
+    creationDate: {
+      type: 'string',
+      format: 'date-time',
+    },
+    creationUser: {
+      type: 'string',
     },
     lastModificationDate: {
       type: 'string',

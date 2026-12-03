@@ -13,6 +13,7 @@ import { JsonRawEditorComponent } from './components/json-raw-editor/json-raw-ed
 import { ElementRefMapDirective } from './directives/element-ref-map.directive';
 import { WidthExpandersDirective } from './directives/width-expanders.directive';
 import { ModalWindowComponent } from './components/modal-window/modal-window.component';
+import { DisplayAlertComponent } from './components/display-alert/display-alert.component';
 import { FormFieldComponent } from './components/form-field/form-field.component';
 import { LabelDirective } from './directives/label.directive';
 import { PrefixDirective } from './directives/prefix.directive';
@@ -29,7 +30,6 @@ import { UploadContainerComponent } from './components/upload-container/upload-c
 import { JsonRawEditorFormattedComponent } from './components/json-raw-editor-formatted/json-raw-editor-formatted.component';
 import { LabelAddonDirective } from './directives/label-addon.directive';
 import { TimeInputComponent } from './components/time-input/time-input.component';
-import { ProjectSwitchDialogComponent } from './components/project-switch-dialog/project-switch-dialog.component';
 import { ArrayInputComponent } from './components/array-input/array-input.component';
 import { RouterModule } from '@angular/router';
 import { StringArrayInputComponent } from './components/string-array-input/string-array-input.component';
@@ -64,11 +64,55 @@ import { ControlWarningsPipe } from './pipes/control-warnings.pipe';
 import { BigNumberPipe } from './pipes/big-number.pipe';
 import { BooleanFilterComponent } from './components/boolean-filter/boolean-filter.component';
 import { StatusIconPipe } from './pipes/status-icon.pipe';
+import { SelectComponent } from './components/select/select.component';
+import { SelectExtraOptionsDirective } from './directives/select-extra-options.directive';
+import { ShortenNumberPipe } from './pipes/shorten-number.pipe';
+import { ElementResizeDirective } from './directives/element-resize.directive';
+import { DynamicInputWidthDirective } from './directives/dynamic-input-width.directive';
+import { PasswordComponent } from './components/password/password.component';
+import { OverflowTooltipDirective } from './directives/overflow-tooltip.directive';
+import { OverflowIndicatorDirective } from './directives/overflow-indicator.directive';
+import { TruncateStringPipe } from './pipes/truncate-string.pipe';
+import { StrategyClickDirective } from './directives/strategy-click.directive';
+import { ElementSizeDirective } from './directives/element-size.directive';
+import { StatusIconClassDirective } from './directives/status-icon-class.directive';
+import { DescriptionDirective } from './directives/description.directive';
+import { FilterAddonDirective } from './directives/filter-addon.directive';
+import { LongInlineTextComponent } from './components/long-inline-text/long-inline-text.component';
+import { ResourceUrlPipe } from './pipes/resource-url.pipe';
+import { NumberSeparateThousandsPipe } from './pipes/number-separate-thousands.pipe';
+import { UndraggedClickDirective } from './directives/undragged-click.directive';
+import { SkeletonPlaceholderComponent } from './components/skeleton-placeholder/skeleton-placeholder.component';
+import { ChartSkeletonComponent } from './components/chart-skeleton/chart-skeleton.component';
+import { ButtonSpinnerComponent } from './components/button-spinner/button-spinner.component';
+import { NonIdeDirective } from '../ide-common/directives/non-ide.directive';
 import { FormFieldFocusAddonDirective } from './directives/form-field-focus-addon.directive';
 import { InputFilterRegexSwitcherComponent } from './components/input-filter-regex-switcher/input-filter-regex-switcher.component';
 
 @NgModule({
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, StepMaterialModule, RouterModule, NgxMatSelectSearchModule],
+  imports: [
+    NonIdeDirective,
+    CommonModule,
+    FormsModule,
+    ReactiveFormsModule,
+    StepMaterialModule,
+    RouterModule,
+    NgxMatSelectSearchModule,
+    ElementResizeDirective,
+    OverflowTooltipDirective,
+    OverflowIndicatorDirective,
+    SelectComponent,
+    ElementSizeDirective,
+    StatusIconClassDirective,
+    FilterAddonDirective,
+    LongInlineTextComponent,
+    ResourceUrlPipe,
+    NumberSeparateThousandsPipe,
+    UndraggedClickDirective,
+    SkeletonPlaceholderComponent,
+    ChartSkeletonComponent,
+    ButtonSpinnerComponent,
+  ],
   declarations: [
     ResourceLabelComponent,
     ArrayFilterComponent,
@@ -81,8 +125,10 @@ import { InputFilterRegexSwitcherComponent } from './components/input-filter-reg
     ElementRefMapDirective,
     WidthExpandersDirective,
     ModalWindowComponent,
+    DisplayAlertComponent,
     FormFieldComponent,
     LabelDirective,
+    DescriptionDirective,
     PrefixDirective,
     SuffixDirective,
     HintDirective,
@@ -97,10 +143,10 @@ import { InputFilterRegexSwitcherComponent } from './components/input-filter-reg
     SingleItemArrayFilterComponent,
     ProgressBarComponent,
     UploadContainerComponent,
-    ProjectSwitchDialogComponent,
     TimeInputComponent,
     PerTimeUnitInputComponent,
     ArrayInputComponent,
+    PasswordComponent,
     StringArrayInputComponent,
     ArrayItemLabelPipe,
     AllowCharsDirective,
@@ -131,9 +177,15 @@ import { InputFilterRegexSwitcherComponent } from './components/input-filter-reg
     BigNumberPipe,
     BooleanFilterComponent,
     StatusIconPipe,
+    SelectExtraOptionsDirective,
+    ShortenNumberPipe,
+    DynamicInputWidthDirective,
+    TruncateStringPipe,
+    StrategyClickDirective,
     InputFilterRegexSwitcherComponent,
   ],
   exports: [
+    NonIdeDirective,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
@@ -149,9 +201,11 @@ import { InputFilterRegexSwitcherComponent } from './components/input-filter-reg
     ElementRefMapDirective,
     WidthExpandersDirective,
     ModalWindowComponent,
+    DisplayAlertComponent,
     FormFieldComponent,
     FormFieldFocusAddonDirective,
     LabelDirective,
+    DescriptionDirective,
     PrefixDirective,
     SuffixDirective,
     HintDirective,
@@ -166,10 +220,10 @@ import { InputFilterRegexSwitcherComponent } from './components/input-filter-reg
     UploadContainerComponent,
     JsonRawEditorFormattedComponent,
     LabelAddonDirective,
-    ProjectSwitchDialogComponent,
     TimeInputComponent,
     PerTimeUnitInputComponent,
     ArrayInputComponent,
+    PasswordComponent,
     StringArrayInputComponent,
     ArrayItemLabelPipe,
     AllowCharsDirective,
@@ -200,6 +254,25 @@ import { InputFilterRegexSwitcherComponent } from './components/input-filter-reg
     BigNumberPipe,
     BooleanFilterComponent,
     StatusIconPipe,
+    SelectComponent,
+    SelectExtraOptionsDirective,
+    ShortenNumberPipe,
+    ElementResizeDirective,
+    DynamicInputWidthDirective,
+    OverflowTooltipDirective,
+    OverflowIndicatorDirective,
+    TruncateStringPipe,
+    StrategyClickDirective,
+    UndraggedClickDirective,
+    ElementSizeDirective,
+    StatusIconClassDirective,
+    FilterAddonDirective,
+    LongInlineTextComponent,
+    ResourceUrlPipe,
+    NumberSeparateThousandsPipe,
+    SkeletonPlaceholderComponent,
+    ChartSkeletonComponent,
+    ButtonSpinnerComponent,
   ],
 })
 export class StepBasicsModule {}
@@ -214,14 +287,15 @@ export * from './components/input-filter/input-filter.component';
 export * from './components/resource-label/resource-label.component';
 export * from './components/json-raw-editor/json-raw-editor.component';
 export * from './components/json-raw-editor-formatted/json-raw-editor-formatted.component';
-export * from './components/project-switch-dialog/project-switch-dialog.component';
 export * from './components/modal-window/modal-window.component';
+export * from './components/display-alert/display-alert.component';
 export * from './components/form-field/form-field.component';
 export * from './components/errors-list/errors-list.component';
 export * from './components/progress-bar/progress-bar.component';
 export * from './components/upload-container/upload-container.component';
 export * from './components/status-common/status-common.component';
 export * from './components/array-input/array-input.component';
+export * from './components/password/password.component';
 export * from './components/autocomplete-input/autocomplete-input.component';
 export * from './components/alerts-container/alerts-container.component';
 export { TimeUnitDictionary } from './components/time-input/base-time-converter.component';
@@ -247,6 +321,7 @@ export * from './directives/element-ref-map.directive';
 export * from './directives/width-expanders.directive';
 export * from './directives/validate-json.directive';
 export * from './directives/label.directive';
+export * from './directives/description.directive';
 export * from './directives/prefix.directive';
 export * from './directives/suffix.directive';
 export * from './directives/hint.directive';
@@ -270,11 +345,10 @@ export * from './types/is-used-by-dialog-data';
 export * from './types/is-used-by-search-type';
 export * from './injectables/multiple-projects.service';
 export * from './injectables/generate-api-key.service';
-export * from './injectables/editor-resolver.service';
-export * from './injectables/app-config-container.service';
 export * from './injectables/file-downloader.service';
 export * from './injectables/popover-overlay.service';
 export * from './injectables/additional-initialization.service';
+export * from './injectables/error-message-handler.service';
 export * from './injectables/common-entities-urls.service';
 export * from './types/link-display-type.enum';
 export * from './injectables/is-used-by-dialog';
@@ -297,6 +371,7 @@ export * from './types/step-route-additional-config';
 export * from './directives/popover-content.directive';
 export * from './directives/trigger-popover.directive';
 export * from './directives/input-model-formatter.directive';
+export * from './directives/select-clear-value.directive';
 export * from './components/popover/popover.component';
 export * from './pipes/safe-html.pipe';
 export * from './pipes/duration.pipe';
@@ -320,4 +395,46 @@ export * from './injectables/time-converters-factory.service';
 export * from './components/simple-object-input/simple-object-input.component';
 export * from './injectables/statuses-colors.token';
 export * from './pipes/status-icon.pipe';
+export * from './pipes/shorten-number.pipe';
+export * from './components/select/select.component';
+export * from './directives/element-resize.directive';
+export * from './directives/select-extra-options.directive';
+export * from './directives/dynamic-input-width.directive';
+export * from './directives/overflow-indicator.directive';
+export * from './directives/overflow-tooltip.directive';
+export * from './pipes/truncate-string.pipe';
+export * from './injectables/array-item-label-value-default-extractor.service';
+export { SelectComponentSearchCtrlContainer } from './injectables/select-component-search-ctrl-container.service';
+export * from './injectables/dynamic-values-utils.service';
+export * from './types/reloadable';
+export * from './injectables/global-reload.service';
+export * from './directives/strategy-click.directive';
+export * from './directives/undragged-click.directive';
+export * from './injectables/click-strategy.token';
+export * from './types/click-strategy.type';
+export * from './directives/element-size.directive';
+export * from './injectables/element-size.service';
+export * from './injectables/indicator-state-factory.service';
+export * from './directives/status-icon-class.directive';
+export * from './directives/filter-addon.directive';
+export * from './types/type-info';
+export * from './types/file-types';
+export * from './injectables/file-type-utils.service';
+export * from './components/long-inline-text/long-inline-text.component';
+export * from './injectables/dialog-route-open-state.service';
+export * from './injectables/project-scope-warning.service';
+export * from './pipes/resource-url.pipe';
+export * from './utils/toggle-validators';
+export * from './utils/resource-id';
+export * from './pipes/number-separate-thousands.pipe';
+export * from './utils/smart-switch-map';
+export * from './utils/duration-switch-map';
+export * from './utils/fare-share-calculator';
+export * from './utils/combine-latest-with-track-changes';
+export * from './components/skeleton-placeholder/skeleton-placeholder.component';
+export * from '../ide-common/injectables/ide-mode.token';
+export * from './components/chart-skeleton/chart-skeleton.component';
+export * from './components/button-spinner/button-spinner.component';
+export * from './utils/signal-from-form-control';
+export * from './injectables/click-guard.service';
 export * from './injectables/filter-regex-switcher.service';

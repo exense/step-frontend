@@ -15,11 +15,13 @@ export class BookmarkService implements OnDestroy {
     switchMap(() =>
       this._bookmarksApi.getUserBookmarkTable({
         skip: 0,
-        limit: 0,
-        sort: {
-          field: 'label',
-          direction: 'ASCENDING',
-        },
+        limit: 100,
+        sort: [
+          {
+            field: 'label',
+            direction: 'ASCENDING',
+          },
+        ],
       }),
     ),
     map((table) => table.data),

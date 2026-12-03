@@ -1,16 +1,16 @@
 <mat-card appearance="outlined">
   <mat-card-header>
     <mat-card-title>
-      <div>Script Editor - Keyword: {{ keyword?.attributes?.['name'] }}</div>
-      <step-rich-editor-change-status [changeStatus]="changeStatus()" />
+      <div>Script Editor - Keyword: {{ keywordName() }}</div>
     </mat-card-title>
-    <section class="editor-buttons">
-      <step-rich-editor-settings-bar
-        [predefinedMode]="syntaxMode"
+    <section class="editor-buttons" [stepEntityRef]="$any(keyword())">
+      <step-rich-editor-change-status
+        [changeStatus]="changeStatus()"
         [showSaveBtn]="!!('kw-write' | hasRight | async)"
         saveBtnTooltip="Save this keyword"
         (save)="save()"
       />
+      <step-rich-editor-settings-bar [predefinedMode]="syntaxMode()" />
       <step-btn-group class="with-borders">
         <button
           type="button"
@@ -26,13 +26,8 @@
     </section>
   </mat-card-header>
   <mat-card-content>
-    @if (syntaxMode) {
-      <step-rich-editor
-        [ngModel]="keywordScript"
-        (ngModelChange)="handleScriptChange($event)"
-        [disabled]="!('kw-write' | hasRight | async)"
-        [syntaxMode]="syntaxMode"
-      />
+    @if (syntaxMode(); as mode) {
+      <step-rich-editor [(ngModel)]="keywordScript" [disabled]="!('kw-write' | hasRight | async)" [syntaxMode]="mode" />
     }
   </mat-card-content>
 </mat-card>

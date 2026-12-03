@@ -1,14 +1,5 @@
-.artefact-info {
-  margin-top: 1rem;
-  display: flex;
-
-  section {
-    width: 60%;
-    flex-grow: 1;
-    font-size: 14px;
-  }
-
-  mat-card {
-    flex-grow: 1;
-  }
+:host {
+  display: block;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 2vw, 1.5rem);
 }

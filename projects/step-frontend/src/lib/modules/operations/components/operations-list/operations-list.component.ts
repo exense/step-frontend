@@ -4,6 +4,7 @@ import {
   STORE_ALL,
   SystemService,
   TableFetchLocalDataSource,
+  TableIndicatorMode,
   tablePersistenceConfigProvider,
 } from '@exense/step-core';
 import { ExecutionViewServices } from '../../operations.module';
@@ -13,6 +14,7 @@ import { ExecutionViewServices } from '../../operations.module';
   templateUrl: './operations-list.component.html',
   styleUrls: ['./operations-list.component.scss'],
   providers: [tablePersistenceConfigProvider('operationList', STORE_ALL)],
+  standalone: false,
 })
 export class OperationsListComponent {
   private _systemService = inject(SystemService);
@@ -58,4 +60,6 @@ export class OperationsListComponent {
   private getOperation(operationDetails: OperationDetails): string | undefined {
     return operationDetails.operation?.name;
   }
+
+  protected readonly TableIndicatorMode = TableIndicatorMode;
 }

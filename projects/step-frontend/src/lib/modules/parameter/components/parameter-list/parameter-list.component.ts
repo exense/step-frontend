@@ -1,8 +1,6 @@
 import { Component, DestroyRef, forwardRef, inject, OnInit } from '@angular/core';
 import {
-  AutoDeselectStrategy,
   Parameter,
-  selectionCollectionProvider,
   tablePersistenceConfigProvider,
   STORE_ALL,
   DialogParentService,
@@ -10,6 +8,8 @@ import {
   AugmentedParametersService,
   FilterConditionFactoryService,
   tableColumnsConfigProvider,
+  entitySelectionStateProvider,
+  AutomationPackagePermission,
 } from '@exense/step-core';
 import { filter, switchMap } from 'rxjs';
 import { DialogCommunicationService } from '../../services/dialog-communication.service';
@@ -24,18 +24,19 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
       entityTableRemoteId: AugmentedParametersService.PARAMETERS_TABLE_ID,
     }),
     tablePersistenceConfigProvider('parametersList', STORE_ALL),
-    ...selectionCollectionProvider<string, Parameter>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER),
+    ...entitySelectionStateProvider<string, Parameter>('id'),
     {
       provide: DialogParentService,
       useExisting: forwardRef(() => ParameterListComponent),
     },
   ],
+  standalone: false,
 })
 export class ParameterListComponent implements DialogParentService, OnInit {
   private _dialogs = inject(DialogsService);
   private _parametersService = inject(AugmentedParametersService);
   private _dialogCommunicationService = inject(DialogCommunicationService);
-  private destroyRef = inject(DestroyRef);
+  private _destroyRef = inject(DestroyRef);
 
   readonly _filterConditionFactory = inject(FilterConditionFactoryService);
 
@@ -44,7 +45,7 @@ export class ParameterListComponent implements DialogParentService, OnInit {
   readonly dataSource = this._parametersService.createDataSource();
 
   ngOnInit(): void {
-    this._dialogCommunicationService.dialogAction$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+    this._dialogCommunicationService.dialogAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe(() => {
       this.dataSource.reload();
     });
   }
@@ -68,4 +69,6 @@ export class ParameterListComponent implements DialogParentService, OnInit {
   dialogSuccessfullyClosed(): void {
     this.dataSource.reload();
   }
+
+  protected readonly AutomationPackagePermission = AutomationPackagePermission;
 }

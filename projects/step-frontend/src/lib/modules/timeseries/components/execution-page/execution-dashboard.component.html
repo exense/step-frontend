@@ -1,0 +1,31 @@
+@if (isInitialized && initialTimeRange()) {
+  <step-timeseries-dashboard
+    #dashboardComponent
+    [id]="dashboardId"
+    [initialTimeRange]="initialTimeRange()"
+    [editable]="false"
+    [hiddenFilters]="hiddenFilters"
+    [showExecutionLinks]="false"
+    (contextSettingsInit)="contextSettingsInit.emit($event)"
+    (contextSettingsChanged)="contextSettingsChanged.emit($event)"
+    (fullRangeUpdateRequest)="fullRangeUpdateRequest.emit($event)"
+  />
+} @else if (timeSeriesCheckInProgress) {
+  <div class="spinner-container">
+    <mat-spinner />
+  </div>
+} @else if (executionHasToBeBuilt) {
+  <div class="info-container">
+    <div class="content">
+      <div class="msg">
+        This execution has no time-series created yet. Start the building process clicking the button below.
+      </div>
+      @if (executionCreationInProgress) {
+        <mat-spinner [diameter]="20"></mat-spinner>
+        <div>Building in progress...</div>
+      } @else {
+        <button mat-raised-button (click)="rebuildTimeSeries()">Build time-series</button>
+      }
+    </div>
+  </div>
+}

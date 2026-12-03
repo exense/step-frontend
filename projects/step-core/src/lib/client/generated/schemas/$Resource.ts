@@ -9,11 +9,31 @@ export const $Resource = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     attributes: {
       type: 'dictionary',
       contains: {
         type: 'string',
       },
+    },
+    creationDate: {
+      type: 'string',
+      format: 'date-time',
+    },
+    creationUser: {
+      type: 'string',
+    },
+    lastModificationDate: {
+      type: 'string',
+      format: 'date-time',
+    },
+    lastModificationUser: {
+      type: 'string',
     },
     currentRevisionId: {
       type: 'string',
@@ -30,6 +50,16 @@ export const $Resource = {
     },
     ephemeral: {
       type: 'boolean',
+    },
+    origin: {
+      type: 'string',
+    },
+    originTimestamp: {
+      type: 'number',
+      format: 'int64',
+    },
+    executionId: {
+      type: 'string',
     },
     id: {
       type: 'string',

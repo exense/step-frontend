@@ -1,15 +1,36 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, DOCUMENT } from '@angular/core';
 import { DEFAULT_PAGE } from './default-page.token';
-import { DOCUMENT, Location } from '@angular/common';
+import { Location } from '@angular/common';
 import { VIEW_ID_LINK_PREFIX } from './view-id-link-prefix.token';
-import { ActivatedRoute, NavigationEnd, Params, QueryParamsHandling, Router } from '@angular/router';
-import { filter, from, map, Observable, shareReplay, startWith, switchMap, tap, timer } from 'rxjs';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Params,
+  QueryParamsHandling,
+  Router,
+} from '@angular/router';
+import { asapScheduler, filter, first, map, Observable, observeOn, shareReplay, startWith } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NAVIGATOR_QUERY_PARAMS_CLEANUP } from './navigator-query-params-cleanup.token';
+import { QUERY_PARAMS_CLEANUP_NAVIGATION } from './navigator-query-params-cleanup.service';
+import { MenuEntry } from '../types/menu-entry';
+import { MultipleProjectsService } from '../../basics/step-basics.module';
+
+export type DisplayMenuEntry = Pick<MenuEntry, 'id' | 'title' | 'icon' | 'isCustom' | 'isActiveFunction'> & {
+  isEnabled: boolean;
+  isBookmark?: boolean;
+  hasChildren?: boolean;
+  children?: DisplayMenuEntry[];
+};
 
 @Injectable({
   providedIn: 'root',
 })
 export class NavigatorService {
+  private _destroyRef = inject(DestroyRef);
   private _router = inject(Router);
   private _location = inject(Location);
   private _activatedRoute = inject(ActivatedRoute);
@@ -17,6 +38,7 @@ export class NavigatorService {
   private _window = inject(DOCUMENT).defaultView!;
   private _viewIdLinkPrefix = inject(VIEW_ID_LINK_PREFIX);
   private _queryParamsCleanups = inject(NAVIGATOR_QUERY_PARAMS_CLEANUP);
+  private _multipleProjects = inject(MultipleProjectsService);
 
   private forcedActivatedViewId?: string;
 
@@ -26,11 +48,27 @@ export class NavigatorService {
     shareReplay(1),
   );
 
-  isViewIdActive(viewId: string): Observable<boolean> {
-    const viewLink = `/${viewId}`;
+  private navigationFinished$ = this._router.events.pipe(
+    filter(
+      (event) =>
+        event instanceof NavigationEnd ||
+        event instanceof NavigationCancel ||
+        event instanceof NavigationError ||
+        event instanceof NavigationSkipped,
+    ),
+    observeOn(asapScheduler),
+  );
+
+  isViewIdActive(view: MenuEntry | DisplayMenuEntry): Observable<boolean> {
+    const viewLink = `/${view.id}`;
+
     return this.activeUrl$.pipe(
       startWith(this._router.url),
-      map((url) => (this.forcedActivatedViewId ? viewId === this.forcedActivatedViewId : url.startsWith(viewLink))),
+      map((url) =>
+        view.isActiveFunction
+          ? view.isActiveFunction(url)
+          : this.forcedActivatedViewId === view.id || url.startsWith(viewLink),
+      ),
     );
   }
 
@@ -55,18 +93,18 @@ export class NavigatorService {
     this._router.navigate(['/']);
   }
 
-  navigateLogin(skipLocationChange: boolean = true): void {
-    this._router.navigate(['/', 'login'], { skipLocationChange });
+  navigateLogin(queryParams: Params = {}): void {
+    this._router.navigate(['/', 'login'], { queryParams, skipLocationChange: true, queryParamsHandling: 'merge' });
   }
 
   navigateAfterLogin(): void {
-    const emptyUrls = ['', '/'];
-    const url = this._location.path();
-    if (emptyUrls.includes(url)) {
+    const emptyUrls = ['', '/', '/login'];
+    const baseUrl = this._location.path().split('?')[0];
+    if (emptyUrls.includes(baseUrl)) {
       this.navigateToHome();
       return;
     }
-    this._router.navigateByUrl(url, { skipLocationChange: true });
+    this._router.navigateByUrl(this._location.path(), { skipLocationChange: true });
   }
 
   forceActivateView(viewId: string): string {
@@ -79,6 +117,18 @@ export class NavigatorService {
     return true;
   }
 
+  reloadCurrentRoute(): void {
+    if (this._router.getCurrentNavigation()) {
+      this.navigationFinished$
+        .pipe(first(), takeUntilDestroyed(this._destroyRef))
+        .subscribe(() => this.reloadCurrentRoute());
+      return;
+    }
+
+    const url = this._location.path(true);
+    this._router.navigateByUrl('/in-progress', { state: { goTo: url }, skipLocationChange: true });
+  }
+
   private navigateInternal(link: string, isOpenInSeparateTab?: boolean): void {
     if (isOpenInSeparateTab) {
       this.navigateToSeparateTab(link);
@@ -88,9 +138,20 @@ export class NavigatorService {
   }
 
   private navigateToSeparateTab(link: string): void {
+    let appliedLink = link;
+    const currentProject = this._multipleProjects.currentProject();
+    if (currentProject !== undefined) {
+      const urlTree = this._router.parseUrl(appliedLink);
+      appliedLink = this._multipleProjects.getUrlForProject(currentProject, {
+        url: appliedLink,
+        search: urlTree.queryParams,
+      });
+    }
+
     const pathIndex = this._window.location.href.indexOf(this._router.url);
-    let url = this._window.location.href.slice(0, pathIndex);
-    url = `${url}${link}`;
+    const host = this._window.location.href.slice(0, pathIndex);
+
+    const url = `${host}${appliedLink}`;
     this._window.open(url, '_blank');
   }
 
@@ -102,7 +163,11 @@ export class NavigatorService {
       const segments = link.split('/');
       const queryParams = this.prepareQueryParams();
       const queryParamsHandling: QueryParamsHandling = !queryParams ? 'preserve' : '';
-      this._router.navigate(segments, { queryParams, queryParamsHandling });
+      this._router.navigate(segments, {
+        queryParams,
+        queryParamsHandling,
+        info: queryParams ? QUERY_PARAMS_CLEANUP_NAVIGATION : undefined,
+      });
     }
   }
 

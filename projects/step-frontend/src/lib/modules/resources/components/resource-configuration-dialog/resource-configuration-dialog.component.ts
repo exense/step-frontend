@@ -1,13 +1,17 @@
-import { ChangeDetectorRef, Component, HostListener, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, HostListener, inject, OnInit, viewChild } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {
   AugmentedResourcesService,
   DialogRouteResult,
+  getResourceId,
+  isResourceId,
   ModalWindowComponent,
   MultipleProjectsService,
+  ReloadableDirective,
   Resource,
-  ResourceInputComponent,
+  ResourceInputService,
+  StepCoreModule,
 } from '@exense/step-core';
 import { ResourceConfigurationDialogData } from './resource-configuration-dialog-data.interface';
 import {
@@ -21,13 +25,16 @@ import { PredefinedResourceType } from './predefined-resource-type.enum';
   selector: 'step-resource-configuration-dialog',
   templateUrl: './resource-configuration-dialog.component.html',
   styleUrls: ['./resource-configuration-dialog.component.scss'],
+  imports: [StepCoreModule],
+  providers: [ResourceInputService],
+  hostDirectives: [ReloadableDirective],
 })
 export class ResourceConfigurationDialogComponent implements OnInit {
-  private _cd = inject(ChangeDetectorRef);
   private _formBuilder = inject(FormBuilder);
   private _matDialogRef = inject<MatDialogRef<ResourceConfigurationDialogComponent, DialogRouteResult>>(MatDialogRef);
   private _resourcesService = inject(AugmentedResourcesService);
   private _multipleProjectsService = inject(MultipleProjectsService);
+  protected _resourceInputService = inject(ResourceInputService);
 
   protected _resourceConfigurationDialogData = inject<ResourceConfigurationDialogData>(MAT_DIALOG_DATA);
   protected readonly title = this._resourceConfigurationDialogData?.resource ? 'Edit Resource' : 'New Resource';
@@ -38,16 +45,11 @@ export class ResourceConfigurationDialogComponent implements OnInit {
 
   protected readonly formGroup = resourceConfigurationDialogFormCreate(this._formBuilder);
 
-  @ViewChild(ModalWindowComponent, { static: true })
-  private modalWindow!: ModalWindowComponent;
-
-  @ViewChild('resourceInputControl')
-  protected resourceInput?: ResourceInputComponent;
+  private modalWindow = viewChild(ModalWindowComponent);
 
   protected loading = false;
   protected uploading = false;
   protected contentUpdated = false;
-  protected initializingResource = false;
 
   ngOnInit(): void {
     // Disable automatic closing, switch to manual
@@ -58,19 +60,14 @@ export class ResourceConfigurationDialogComponent implements OnInit {
     this.setFormValue(resource, isReadonly);
   }
 
-  protected handleResourceInitialize(value: boolean): void {
-    this.initializingResource = value;
-    this._cd.detectChanges();
-  }
-
-  protected onContentChange(resourceId: string): void {
-    if (!resourceId.startsWith('resource:')) {
+  protected handleContentChange(resourceId?: string): void {
+    if (!resourceId || !isResourceId(resourceId)) {
       return;
     }
 
     this.loading = true;
 
-    this._resourcesService.getResource(resourceId.replace('resource:', '')).subscribe((resource) => {
+    this._resourcesService.getResource(getResourceId(resourceId)).subscribe((resource) => {
       this._resourceConfigurationDialogData.resource = resource;
       this.setFormValue(resource);
       this.loading = false;
@@ -79,13 +76,13 @@ export class ResourceConfigurationDialogComponent implements OnInit {
     });
   }
 
-  protected onFilesChange(): void {
+  protected handleFilesChange(): void {
     this.uploading = true;
   }
 
   @HostListener('window:keyup.esc')
   protected close(): void {
-    if (!!this.resourceInput?.progress$ || !this.modalWindow.isTopDialog()) {
+    if (!!this._resourceInputService?.uploadProgress() || !this.modalWindow()?.isTopDialog?.()) {
       return;
     }
     if (!this.contentUpdated) {

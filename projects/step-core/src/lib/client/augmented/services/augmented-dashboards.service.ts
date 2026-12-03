@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { DashboardsService, DashboardView } from '../../generated';
-import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table/step-table-client.module';
+import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table';
 import { HttpOverrideResponseInterceptor } from '../shared/http-override-response-interceptor';
 import { HttpOverrideResponseInterceptorService } from './http-override-response-interceptor.service';
 import { HttpRequestContextHolderService } from './http-request-context-holder.service';
@@ -24,7 +24,7 @@ export class AugmentedDashboardsService extends DashboardsService implements Htt
 
   createDataSource(): StepDataSource<DashboardView> {
     return this._dataSourceFactory.createDataSource(AugmentedDashboardsService.TABLE_ID, {
-      name: 'name',
+      name: 'attributes.name',
       description: 'description',
       actions: '',
     });

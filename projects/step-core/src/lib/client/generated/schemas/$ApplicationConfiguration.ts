@@ -9,9 +9,6 @@ export const $ApplicationConfiguration = {
     authenticatorName: {
       type: 'string',
     },
-    demo: {
-      type: 'boolean',
-    },
     debug: {
       type: 'boolean',
     },
@@ -47,6 +44,15 @@ export const $ApplicationConfiguration = {
     },
     title: {
       type: 'string',
+    },
+    contextRoot: {
+      type: 'string',
+    },
+    forceLegacyReporting: {
+      type: 'boolean',
+    },
+    disableLegacyReporting: {
+      type: 'boolean',
     },
   },
 } as const;

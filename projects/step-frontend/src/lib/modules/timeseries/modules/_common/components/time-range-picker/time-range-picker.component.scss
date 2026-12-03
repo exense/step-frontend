@@ -1,25 +1,53 @@
 @use 'projects/step-core/styles/core-variables' as var;
 @use 'projects/step-core/styles/core-mixins' as core;
 
-.time-selector-container {
+.footer {
   display: flex;
   flex-direction: row;
-  border-bottom: 1px solid #d7d7d7;
+  padding: 0 2rem 0;
+  margin-bottom: 2rem;
+  width: 100%;
+  justify-content: space-between;
+  gap: 4rem;
 
   .left-section {
-    border-right: 1px solid #d7d7d7;
-    white-space: nowrap;
-    padding: 1.2rem;
-    width: 232px;
-  }
-
-  .title {
-    font-weight: bold;
+    flex-grow: 1;
   }
 
   .right-section {
+    flex-grow: 1;
+  }
+
+  button {
+    width: 100%;
+  }
+}
+
+.active {
+  font-weight: 500;
+  color: var(--step-accent-color, var.$blue-600);
+  background: var.$gray-100;
+  border-radius: var(--form-field-border-radius, 0.8rem);
+}
+
+.time-selector-container {
+  display: flex;
+  flex-direction: row;
+  padding: 2rem;
+  padding-bottom: 0;
+  gap: 4rem;
+
+  .left-section {
     white-space: nowrap;
-    padding-bottom: 1.2rem;
+    width: 222px;
+  }
+
+  .right-section {
+    display: flex;
+    justify-content: space-between;
+    flex-direction: column;
+    white-space: nowrap;
+    padding-bottom: 1rem;
     width: 220px;
 
     .title {
@@ -28,18 +56,58 @@
 
     .time-option {
       cursor: pointer;
-      padding: 4px 12px;
+      padding: 0.4rem 1.2rem;
 
       &.full-range {
-        border-top: 1px solid var.$gray-200;
-      }
-
-      &.active {
-        background: #f6f6f6;
+        margin: 1.2rem 0;
       }
 
       &:hover {
-        background: #f1f1f1;
+        background: var.$gray-100;
+      }
+    }
+
+    .custom-time-option {
+      padding: 0.4rem 1.2rem;
+      padding-right: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+
+      input {
+        opacity: 0.7;
+        width: 46px;
+        height: 20px;
+        margin-left: 4px;
+        border: 0;
+        border-bottom: 1px solid grey;
+        -moz-appearance: textfield;
+        padding: 0 6px;
+        background: transparent;
+
+        &:focus {
+          border-bottom: 1px solid #b3b3b3;
+          outline: none;
+        }
+        &::-webkit-outer-spin-button,
+        &::-webkit-inner-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+      }
+
+      select {
+        margin-left: 4px;
+        opacity: 0.7;
+        border: 0;
+        border-bottom: 1px solid grey;
+        width: 8rem;
+        background: transparent;
+
+        &:focus {
+          border-bottom: 1px solid grey;
+          outline: none;
+        }
       }
     }
   }
@@ -47,27 +115,50 @@
 
 .range-btn {
   @include core.button-round;
+
+  display: flex;
+  min-width: 25rem;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  justify-content: space-between;
+  height: 3.6rem;
+  border-radius: var(--form-field-border-radius, 0.8rem) !important;
+
+  @media print {
+    width: unset;
+    max-width: unset;
+
+    .warn {
+      display: none;
+    }
+  }
+
+  .text {
+    flex: 1;
+    margin-left: 0.5rem;
+  }
+
+  .warn {
+    color: var.$orange;
+  }
+
   &.compact-btn {
     height: 40px;
+    min-width: unset;
     padding: 0 4px;
-    min-width: 40px;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
 .timezone-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.2rem;
-  margin-right: 0.4rem;
   opacity: 0.7;
-
-  .tz-label {
-    margin-right: 1.2rem;
-    padding: 0.4rem;
-    background: #f1f1f1;
-    font-size: 1.2rem;
-  }
 }
 
 ::ng-deep {

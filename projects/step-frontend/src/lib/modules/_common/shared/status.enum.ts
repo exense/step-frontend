@@ -18,28 +18,17 @@ export enum Status {
   PROVISIONING = 'PROVISIONING',
   DEPROVISIONING = 'DEPROVISIONING',
   IMPORT_ERROR = 'IMPORT_ERROR',
+  VETOED = 'VETOED',
 }
 
-export const EXECUTION_RESULT: ReadonlyArray<Status> = [
+export const EXECUTION_ENDED_STATUSES: ReadonlyArray<Status> = [
   Status.TECHNICAL_ERROR,
   Status.FAILED,
   Status.PASSED,
   Status.INTERRUPTED,
   Status.SKIPPED,
-  Status.NORUN,
-  Status.RUNNING,
-];
-
-export const EXECUTION_STATUS: ReadonlyArray<Status> = [
-  Status.INITIALIZING,
-  Status.IMPORTING,
-  Status.RUNNING,
-  Status.ABORTING,
-  Status.EXPORTING,
-  Status.ENDED,
-  Status.ESTIMATING,
-  Status.PROVISIONING,
-  Status.DEPROVISIONING,
+  Status.IMPORT_ERROR,
+  Status.VETOED,
 ];
 
 export const EXECUTION_STATUS_TREE: MultiLevelItem<Status>[] = [
@@ -59,14 +48,7 @@ export const EXECUTION_STATUS_TREE: MultiLevelItem<Status>[] = [
   {
     key: Status.ENDED,
     value: Status.ENDED,
-    children: [
-      Status.TECHNICAL_ERROR,
-      Status.FAILED,
-      Status.PASSED,
-      Status.INTERRUPTED,
-      Status.SKIPPED,
-      Status.IMPORT_ERROR,
-    ].map((key) => ({
+    children: EXECUTION_ENDED_STATUSES.map((key) => ({
       key,
       value: key,
     })),
@@ -74,11 +56,20 @@ export const EXECUTION_STATUS_TREE: MultiLevelItem<Status>[] = [
 ];
 
 export const REPORT_NODE_STATUS: ReadonlyArray<Status> = [
+  Status.VETOED,
+  Status.IMPORT_ERROR,
   Status.TECHNICAL_ERROR,
   Status.FAILED,
-  Status.PASSED,
   Status.INTERRUPTED,
+  Status.PASSED,
   Status.SKIPPED,
   Status.NORUN,
   Status.RUNNING,
+];
+
+export const ERROR_STATUSES: ReadonlyArray<Status> = [
+  Status.VETOED,
+  Status.TECHNICAL_ERROR,
+  Status.FAILED,
+  Status.IMPORT_ERROR,
 ];

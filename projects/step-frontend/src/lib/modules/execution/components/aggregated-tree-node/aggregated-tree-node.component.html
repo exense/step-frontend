@@ -1,15 +1,36 @@
 @if (node(); as node) {
   @switch (node.nodeType) {
     @case (AggregateTreeNodeType.AGGREGATED_INFO) {
-      <div class="aggregated-info">
-        <step-icon [name]="isHideInlineInfo() ? 'chevron-down' : 'chevron-right'" (click)="toggleInfo()" />
-        <span (click)="toggleInfo()">{{ node?.name }}</span>
-        <step-aggregated-tree-status [node]="node" (click)="showAggregatedDetails()" />
-        <span>{{ node?.originalArtefact?.description | treeNodeDescription }}</span>
-        @if (!isHideInlineInfo()) {
-          <step-artefact-inline-details [aggregatedInfo]="node" />
+      <div class="aggregated-info" stepUndraggedClick (undraggedClick)="showDetails(undefined, undefined, $event)">
+        @if (node.icon) {
+          <step-icon [name]="node.icon" [class]="iconClass()" [matTooltip]="iconTooltip()" matTooltipPosition="below" />
+        }
+        <step-artefact-inline-details
+          class="smaller-view execution-tree-inline-details"
+          [aggregatedInfo]="node"
+          [details]="details()"
+        >
+          <ng-container *stepArtefactInlineDetailsHeader>
+            <div class="node-header" [class.larger-view]="_useLargeView">
+              <step-aggregated-status
+                [hasDescendantInvocations]="node?.hasDescendantInvocations"
+                [countByStatus]="node?.countByStatus"
+                [interactive]="true"
+                (statusClick)="showDetails($event.status, $event.count, $event.event)"
+              />
+              <span class="name" [matTooltip]="detailsTooltip" matTooltipPosition="below" title="">{{
+                node?.name
+              }}</span>
+            </div>
+          </ng-container>
+        </step-artefact-inline-details>
+        @if (addonTemplate(); as addonTemplate) {
+          <ng-container *ngTemplateOutlet="addonTemplate; context: { $implicit: node, isSelected: isSelected() }" />
         }
       </div>
+    }
+    @case (AggregateTreeNodeType.PSEUDO_CONTAINER) {
+      {{ node?.name }}
     }
     @default {}
   }

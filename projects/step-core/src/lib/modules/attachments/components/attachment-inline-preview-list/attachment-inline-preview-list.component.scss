@@ -1,0 +1,31 @@
+step-attachment-inline-preview-list {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+
+  .invisible-items {
+    visibility: hidden;
+    height: 0;
+    width: 0;
+  }
+
+  .attachments-container {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 0.1rem 0.2rem;
+
+    &.invisible-items {
+      width: 0;
+      max-width: unset;
+      overflow: visible;
+      padding: 0;
+    }
+  }
+}

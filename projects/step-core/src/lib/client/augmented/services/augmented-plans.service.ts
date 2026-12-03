@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Plan, PlansService } from '../../generated';
-import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table/step-table-client.module';
+import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table';
 import { Observable, of, OperatorFunction, tap } from 'rxjs';
 import { HttpClient, HttpEvent } from '@angular/common/http';
 import { HttpOverrideResponseInterceptor } from '../shared/http-override-response-interceptor';
@@ -22,13 +22,23 @@ export class AugmentedPlansService extends PlansService implements HttpOverrideR
     return this;
   }
 
-  getPlansTableDataSource(): StepDataSource<Plan> {
-    return this._dataSourceFactory.createDataSource(AugmentedPlansService.PLANS_TABLE_ID, {
-      name: 'attributes.name',
-      type: 'root._class',
-      automationPackage: 'customFields.automationPackageId',
-      actions: '',
-    });
+  getPlansTableDataSource(automationPackageId?: string): StepDataSource<Plan> {
+    let filters: Parameters<typeof this._dataSourceFactory.createDataSource>[2] = undefined;
+    if (automationPackageId) {
+      filters = filters ?? {};
+      filters['customFields.automationPackageId'] = { value: `^${automationPackageId}$`, regex: true };
+    }
+
+    return this._dataSourceFactory.createDataSource(
+      AugmentedPlansService.PLANS_TABLE_ID,
+      {
+        name: 'attributes.name',
+        type: 'root._class',
+        automationPackage: 'customFields.automationPackageId',
+        actions: '',
+      },
+      filters,
+    );
   }
 
   createSelectionDataSource(): StepDataSource<Plan> {

@@ -1,8 +1,6 @@
-import { Component, forwardRef, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, forwardRef, inject } from '@angular/core';
 import {
-  AutoDeselectStrategy,
   ExecutiontTaskParameters,
-  selectionCollectionProvider,
   tablePersistenceConfigProvider,
   STORE_ALL,
   ArrayItemLabelValueExtractor,
@@ -14,12 +12,21 @@ import {
   DialogRouteResult,
   DialogsService,
   tableColumnsConfigProvider,
+  AlertType,
+  entitySelectionStateProvider,
+  IDE_MODE,
+  DateFormat,
+  StepDataSource,
 } from '@exense/step-core';
 import { KeyValue } from '@angular/common';
 import { Router } from '@angular/router';
-import { map, of, pipe, switchMap, tap } from 'rxjs';
+import { catchError, map, of, pipe, switchMap, tap } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 type StatusItem = KeyValue<string, string>;
+type ScheduledTask = ExecutiontTaskParameters & {
+  nextExecutionTimestamp?: number;
+};
 
 enum ActiveLabels {
   ACTIVE = 'Active',
@@ -37,19 +44,22 @@ enum ActiveLabels {
       entityScreenSubPath: 'executionsParameters.customParameters',
     }),
     tablePersistenceConfigProvider('scheduledTaskList', STORE_ALL),
-    ...selectionCollectionProvider<string, ExecutiontTaskParameters>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER),
+    ...entitySelectionStateProvider<string, ExecutiontTaskParameters>('id'),
     {
       provide: DialogParentService,
       useExisting: forwardRef(() => ScheduledTaskListComponent),
     },
   ],
+  standalone: false,
 })
-export class ScheduledTaskListComponent implements OnInit, DialogParentService {
+export class ScheduledTaskListComponent implements DialogParentService {
   private _auth = inject(AuthService);
   private _dialogs = inject(DialogsService);
   private _schedulerService = inject(AugmentedSchedulerService);
   private _router = inject(Router);
   private _commonEntitiesUrls = inject(CommonEntitiesUrlsService);
+  protected readonly _isIdeMode = inject(IDE_MODE);
+  private _changeDetectorRef = inject(ChangeDetectorRef);
 
   private updateDataSourceAfterChange = pipe(
     tap((result?: DialogRouteResult) => {
@@ -59,63 +69,81 @@ export class ScheduledTaskListComponent implements OnInit, DialogParentService {
     }),
   );
 
-  readonly ActiveLabels = ActiveLabels;
+  protected readonly ActiveLabels = ActiveLabels;
+  protected readonly DateFormat = DateFormat;
 
-  readonly dataSource = this._schedulerService.createSelectionDataSource();
+  protected readonly dataSource = this._schedulerService.createDataSource() as StepDataSource<ScheduledTask>;
   readonly returnParentUrl = '/scheduler';
 
-  isSchedulerEnabled: boolean = false;
+  protected readonly isSchedulerDisabled = toSignal(
+    this._schedulerService.isSchedulerEnabled().pipe(
+      map((result) => !result),
+      catchError(() => of(false)),
+    ),
+    { initialValue: false },
+  );
 
-  readonly _filterConditionFactory = inject(FilterConditionFactoryService);
+  protected readonly _filterConditionFactory = inject(FilterConditionFactoryService);
 
-  readonly settingsUrl = '/admin/controller/scheduler';
+  protected readonly settingsUrl = '/admin/controller/scheduler';
 
-  readonly statusItems: StatusItem[] = [
+  protected readonly statusItems: StatusItem[] = [
     { key: true.toString(), value: this.ActiveLabels.ACTIVE },
     { key: false.toString(), value: this.ActiveLabels.INACTIVE },
   ];
 
-  readonly extractor: ArrayItemLabelValueExtractor<StatusItem> = {
+  protected readonly extractor: ArrayItemLabelValueExtractor<StatusItem> = {
     getValue: (item) => item.key,
     getLabel: (item) => item.value,
   };
-
-  ngOnInit(): void {
-    this._schedulerService.isSchedulerEnabled().subscribe((data) => {
-      this.isSchedulerEnabled = data;
-    });
-  }
 
   dialogSuccessfullyClosed(): void {
     this.dataSource.reload();
   }
 
-  executeTask(scheduledTask: ExecutiontTaskParameters) {
+  protected executeTask(scheduledTask: ExecutiontTaskParameters): void {
     this._schedulerService.executeTask(scheduledTask.id!).subscribe((executionId) => {
       this._router.navigateByUrl(this._commonEntitiesUrls.executionUrl(executionId));
     });
   }
 
-  switchActive(scheduledTask: ExecutiontTaskParameters) {
+  protected switchActive(scheduledTask: ScheduledTask): void {
     this._schedulerService
       .getExecutionTaskById(scheduledTask.id!)
       .pipe(
         tap((task) => {
-          // switching task status in GUI immediately, note that this will be overwritten by updateDataSourceAfterChange
+          // Switch task status in the GUI immediately while the row timestamp is refreshed.
           scheduledTask.active = !task.active;
           return task;
         }),
-        switchMap((task) =>
-          task.active
-            ? this._schedulerService.enableExecutionTask(task.id!, false)
-            : this._schedulerService.enableExecutionTask(task.id!, true),
+        switchMap((task) => {
+          const isActive = !task.active;
+          return this._schedulerService.enableExecutionTask(task.id!, isActive).pipe(map(() => isActive));
+        }),
+        switchMap((isActive) =>
+          isActive
+            ? this._schedulerService.getNextExecutionDate(scheduledTask.id!).pipe(catchError(() => of(undefined)))
+            : of(undefined),
         ),
-        this.updateDataSourceAfterChange,
+        tap((nextExecutionTimestamp) => {
+          this.updateNextExecutionTimestamp(scheduledTask, nextExecutionTimestamp);
+        }),
       )
       .subscribe();
   }
 
-  deleteTask(scheduledTask: ExecutiontTaskParameters): void {
+  private updateNextExecutionTimestamp(scheduledTask: ScheduledTask, nextExecutionTimestamp?: number): void {
+    if (nextExecutionTimestamp === undefined) {
+      delete scheduledTask.nextExecutionTimestamp;
+      this._changeDetectorRef.markForCheck();
+      return;
+    }
+
+    scheduledTask.nextExecutionTimestamp = nextExecutionTimestamp;
+    this._changeDetectorRef.markForCheck();
+  }
+
+  protected deleteTask(scheduledTask: ExecutiontTaskParameters): void {
     const paramName: string = scheduledTask.attributes!['name']!;
 
     this._dialogs
@@ -131,4 +159,6 @@ export class ScheduledTaskListComponent implements OnInit, DialogParentService {
       )
       .subscribe();
   }
+
+  protected readonly AlertType = AlertType;
 }

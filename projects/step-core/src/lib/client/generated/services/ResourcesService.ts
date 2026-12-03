@@ -4,9 +4,12 @@
 import { Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 
+import type { AsyncTaskStatusTableBulkOperationReport } from '../models/AsyncTaskStatusTableBulkOperationReport';
 import type { FormDataContentDisposition } from '../models/FormDataContentDisposition';
 import type { Resource } from '../models/Resource';
+import type { ResourcePreview } from '../models/ResourcePreview';
 import type { ResourceUploadResponse } from '../models/ResourceUploadResponse';
+import type { TableBulkOperationRequest } from '../models/TableBulkOperationRequest';
 
 import { BaseHttpRequest } from '../core/BaseHttpRequest';
 
@@ -15,19 +18,56 @@ export class ResourcesService {
   constructor(public readonly httpRequest: BaseHttpRequest) {}
 
   /**
+   * @param requestBody
+   * @returns AsyncTaskStatusTableBulkOperationReport default response
+   * @throws ApiError
+   */
+  public bulkDelete1(requestBody?: TableBulkOperationRequest): Observable<AsyncTaskStatusTableBulkOperationReport> {
+    return this.httpRequest.request({
+      method: 'POST',
+      url: '/resources/bulk/delete',
+      body: requestBody,
+      mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * @param numberOflines
+   * @param requestBody
+   * @returns ResourcePreview default response
+   * @throws ApiError
+   */
+  public bulkPreviewContent(
+    numberOflines: number = 6,
+    requestBody?: Array<string>,
+  ): Observable<Array<ResourcePreview>> {
+    return this.httpRequest.request({
+      method: 'POST',
+      url: '/resources/bulk-preview-content',
+      query: {
+        numberOflines: numberOflines,
+      },
+      body: requestBody,
+      mediaType: 'application/json',
+    });
+  }
+
+  /**
    * @param type
-   * @param duplicateCheck
    * @param directory
    * @param trackingAttribute
+   * @param origin
+   * @param originTimestamp
    * @param formData
    * @returns ResourceUploadResponse default response
    * @throws ApiError
    */
   public createResource(
     type?: string,
-    duplicateCheck?: boolean,
     directory?: boolean,
     trackingAttribute?: string,
+    origin?: string,
+    originTimestamp?: number,
     formData?: {
       file?: FormDataContentDisposition;
     },
@@ -37,9 +77,10 @@ export class ResourcesService {
       url: '/resources/content',
       query: {
         type: type,
-        duplicateCheck: duplicateCheck,
         directory: directory,
         trackingAttribute: trackingAttribute,
+        origin: origin,
+        originTimestamp: originTimestamp,
       },
       formData: formData,
       mediaType: 'multipart/form-data',
@@ -70,6 +111,21 @@ export class ResourcesService {
     return this.httpRequest.request({
       method: 'DELETE',
       url: '/resources/{id}',
+      path: {
+        id: id,
+      },
+    });
+  }
+
+  /**
+   * @param id
+   * @returns any default response
+   * @throws ApiError
+   */
+  public deleteResourceRevisions(id: string): Observable<any> {
+    return this.httpRequest.request({
+      method: 'DELETE',
+      url: '/resources/{id}/revisions',
       path: {
         id: id,
       },

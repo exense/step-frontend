@@ -1,33 +1,35 @@
 import {
+  ChangeDetectorRef,
   Component,
+  effect,
   EventEmitter,
   inject,
+  input,
   Input,
   OnChanges,
   OnInit,
+  output,
   Output,
+  signal,
   SimpleChanges,
   ViewEncapsulation,
 } from '@angular/core';
 import {
   COMMON_IMPORTS,
-  FilterBarItem,
-  FilterBarItemType,
-  FilterUtils,
+  PipelineAggregationService,
   TimeSeriesConfig,
   TimeSeriesContext,
   TimeSeriesEntityService,
 } from '../../modules/_common';
-import { ChartSkeletonComponent } from '../../modules/chart';
 import {
-  AggregatorType,
   BucketResponse,
   ColumnSelection,
+  CSVValue,
+  CSVWriter,
   DashboardItem,
   FetchBucketsRequest,
-  MarkerType,
   MetricAttribute,
-  TableDashletSettings,
+  TableIndicatorMode,
   TableLocalDataSource,
   TableLocalDataSourceConfig,
   TimeSeriesAPIResponse,
@@ -35,7 +37,7 @@ import {
 } from '@exense/step-core';
 import { TsComparePercentagePipe } from './ts-compare-percentage.pipe';
 import { TableColumnType } from '../../modules/_common/types/table-column-type';
-import { BehaviorSubject, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, finalize, forkJoin, map, Observable, of, Subject, switchMap, take, tap } from 'rxjs';
 import { ChartDashlet } from '../../modules/_common/types/chart-dashlet';
 import { MatDialog } from '@angular/material/dialog';
 import { TableDashletSettingsComponent } from '../table-dashlet-settings/table-dashlet-settings.component';
@@ -93,47 +95,52 @@ interface ProcessedBucketResponse {
   selector: 'step-table-dashlet',
   templateUrl: './table-dashlet.component.html',
   styleUrls: ['./table-dashlet.component.scss'],
-  standalone: true,
   encapsulation: ViewEncapsulation.None,
-  imports: [COMMON_IMPORTS, ChartSkeletonComponent, TsComparePercentagePipe, TableEntryFormatPipe, MatTooltip],
+  imports: [COMMON_IMPORTS, TsComparePercentagePipe, TableEntryFormatPipe, MatTooltip],
+  standalone: true,
 })
 export class TableDashletComponent extends ChartDashlet implements OnInit, OnChanges {
-  readonly COMPARE_COLUMN_ID_SUFFIX = '_comp';
-  readonly DIFF_COLUMN_ID_SUFFIX = '_diff';
+  protected readonly COMPARE_COLUMN_ID_SUFFIX = '_comp';
+  protected readonly DIFF_COLUMN_ID_SUFFIX = '_diff';
+  private readonly TWO_STAGE_VALUE_COLUMN_ID = TableColumnType.SUM;
 
-  @Input() item!: DashboardItem;
-  @Input() context!: TimeSeriesContext;
-  @Input() editMode = false;
+  readonly item = input.required<DashboardItem>();
+  readonly context = input.required<TimeSeriesContext>();
+  readonly editMode = input<boolean>(false);
+  readonly showLoadingSpinnerWhileLoading = input<boolean>(true);
 
   @Output() remove = new EventEmitter();
   @Output() shiftLeft = new EventEmitter();
   @Output() shiftRight = new EventEmitter();
+  readonly emptyStateChange = output<boolean>();
+
+  protected readonly isLoading = signal<boolean>(true);
 
   private _timeSeriesService = inject(TimeSeriesService);
   private _matDialog = inject(MatDialog);
   private _timeSeriesEntityService = inject(TimeSeriesEntityService);
+  private _cd = inject(ChangeDetectorRef);
+  private _pipelineAggregationService = inject(PipelineAggregationService);
 
-  tableData$ = new BehaviorSubject<TableEntry[]>([]);
-  tableDataSource: TableLocalDataSource<TableEntry> | undefined;
-  tableIsLoading = true;
+  private tableData$ = new Subject<TableEntry[]>();
+  protected tableDataSource: TableLocalDataSource<TableEntry> | undefined;
 
-  settings!: TableDashletSettings;
+  protected columnsDefinition: TableColumn[] = [];
+  protected visibleColumnsIds: string[] = ['name'];
+  protected hasTwoStageAggregation = false;
+  private attributesByIds: Record<string, MetricAttribute> = {};
 
-  columnsDefinition: TableColumn[] = [];
-  visibleColumnsIds: string[] = ['name'];
-  attributesByIds: Record<string, MetricAttribute> = {};
+  protected allSeriesChecked: boolean = true;
+  protected showHigherResolutionWarning = false;
 
-  allSeriesChecked: boolean = true;
-  showHigherResolutionWarning = false;
+  protected compareModeEnabled: boolean = false;
+  private compareContext: TimeSeriesContext | undefined;
+  protected truncated?: boolean;
+  private baseBuckets: ProcessedBucket[] = []; // for caching
+  private compareBuckets: ProcessedBucket[] = []; // for caching
 
-  compareModeEnabled: boolean = false;
-  compareContext: TimeSeriesContext | undefined;
-  truncated?: boolean;
-  baseBuckets: ProcessedBucket[] = []; // for caching
-  compareBuckets: ProcessedBucket[] = []; // for caching
-
-  baseRequestOql: string = '';
-  compareRequestOql: string = '';
+  protected baseRequestOql: string = '';
+  protected compareRequestOql: string = '';
 
   ngOnInit(): void {
     if (!this.item) {
@@ -141,31 +148,51 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     }
     this.prepareState();
     this.tableDataSource = new TableLocalDataSource(this.tableData$, this.getDatasourceConfig());
-    this.fetchBaseData().subscribe(() => this.updateTableData());
+    this.fetchBaseData()
+      .pipe(
+        switchMap(() => this.updateTableData()),
+        finalize(() => this.isLoading.set(false)),
+      )
+      .subscribe();
   }
 
-  refresh(blur?: boolean): Observable<any> {
-    return this.fetchBaseData().pipe(tap(() => this.updateTableData()));
+  // eslint-disable-next-line step-lint/component-public-fields
+  override refresh(blur?: boolean): Observable<any> {
+    this.isLoading.set(true);
+    return this.fetchBaseData().pipe(
+      switchMap(() => this.updateTableData()),
+      finalize(() => this.isLoading.set(false)),
+    );
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields
   refreshCompareData(): Observable<any> {
+    this.isLoading.set(true);
     return this.fetchData(true).pipe(
       tap((response) => {
         this.compareBuckets = response.buckets;
         this.truncated = response.truncated;
-        this.updateTableData();
       }),
+      switchMap(() => this.updateTableData()),
+      finalize(() => this.isLoading.set(false)),
     );
   }
 
-  private prepareState() {
-    this.item.attributes?.forEach((attr) => (this.attributesByIds[attr.name] = attr));
-    this.columnsDefinition = this.item.tableSettings!.columns!.map((column: ColumnSelection) => {
+  private prepareState(): void {
+    this.item().attributes?.forEach((attr) => (this.attributesByIds[attr.name] = attr));
+    const twoStageAggregation = this._pipelineAggregationService.getTwoStageAggregation(
+      this.item().tableSettings!.aggregation,
+    );
+    this.hasTwoStageAggregation = !!twoStageAggregation;
+    this.columnsDefinition = this.item().tableSettings!.columns!.map((column: ColumnSelection) => {
+      const isScalarColumn = column.column === this.TWO_STAGE_VALUE_COLUMN_ID;
       return {
         id: column.column!,
-        label: this.getColumnLabel(column),
-        isVisible: column.selected!,
-        pclValue: column.aggregation.params?.['pclValue'],
+        label: twoStageAggregation
+          ? this._pipelineAggregationService.getPipelineLabel(twoStageAggregation)
+          : this.getColumnLabel(column),
+        isVisible: twoStageAggregation ? isScalarColumn : column.selected!,
+        pclValue: twoStageAggregation ? undefined : column.aggregation.params?.['pclValue'],
         mapValue: this.getBucketMapFunction(column),
         mapDiffValue: ColumnsDiffFunctions[column.column!],
       };
@@ -212,7 +239,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     }
   }
 
-  private getPclWithDecimals(value: number) {
+  private getPclWithDecimals(value: number): string | number {
     if (Math.floor(value) === value) return value.toFixed(1);
     return value;
   }
@@ -225,24 +252,32 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     }
   }
 
-  enableCompareMode(context: TimeSeriesContext) {
+  // eslint-disable-next-line step-lint/component-public-fields
+  enableCompareMode(context: TimeSeriesContext): void {
     this.compareModeEnabled = true;
     this.compareContext = context;
     this.compareBuckets = this.baseBuckets;
     this.compareRequestOql = this.baseRequestOql;
     this.updateVisibleColumns();
-    this.updateTableData();
+    this.isLoading.set(true);
+    this.updateTableData()
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe();
   }
 
-  disableCompareMode() {
+  // eslint-disable-next-line step-lint/component-public-fields
+  disableCompareMode(): void {
     this.compareModeEnabled = false;
     this.compareContext = undefined;
     this.compareBuckets = [];
     this.updateVisibleColumns();
-    this.updateTableData();
+    this.isLoading.set(true);
+    this.updateTableData()
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe();
   }
 
-  updateVisibleColumns(): void {
+  private updateVisibleColumns(): void {
     let visibleColumns = this.columnsDefinition
       .filter((col) => col.isVisible)
       .map((col) => {
@@ -257,21 +292,51 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     this.visibleColumnsIds = visibleColumns;
   }
 
-  onColumnVisibilityChange(column: TableColumn): void {
-    const newVisible = !column.isVisible;
-    // update the chart settings
-    this.settings?.columns.filter((c) => c.column === column.id).forEach((c) => (c.selected = newVisible));
+  protected exportAsCSV(): void {
+    const columns = this.columnsDefinition.filter((column) => column.isVisible);
+    const headers = ['Name', ...columns.flatMap((column) => this.getCSVHeaders(column))];
+    const writer = new CSVWriter(headers);
+
+    this.tableDataSource?.allFiltered$.pipe(take(1)).subscribe((entries) => {
+      entries.forEach((entry) => {
+        writer.add([entry.name, ...columns.flatMap((column) => this.getCSVValues(column, entry))]);
+      });
+      writer.export(this.item().name);
+    });
   }
 
-  onColumnPclValueChange(column: TableColumn, value: string) {
+  private getCSVHeaders(column: TableColumn): string[] {
+    if (!this.compareModeEnabled) {
+      return [column.label];
+    }
+    return [`${column.label} Base`, `${column.label} Compare`, `${column.label} Diff %`];
+  }
+
+  private getCSVValues(column: TableColumn, entry: TableEntry): CSVValue[] {
+    if (!this.compareModeEnabled) {
+      return [column.mapValue(entry.base!)];
+    }
+    return [column.mapValue(entry.base!), column.mapValue(entry.compare!), column.mapDiffValue(entry)];
+  }
+
+  protected onColumnVisibilityChange(column: TableColumn): void {
+    let columnDefinition = this.columnsDefinition.find((c) => c.id === column.id)!;
+    columnDefinition.isVisible = !columnDefinition.isVisible;
+    this.item().tableSettings!.columns.find((c) => c.column === column.id)!.selected = columnDefinition.isVisible;
+    // update the chart settings
+    this.updateVisibleColumns();
+  }
+
+  protected onColumnPclValueChange(column: TableColumn, value: string): void {
     const oldValue = column.pclValue;
     let parsedNumber: number = parseFloat(value);
     const validPclValue = !isNaN(parsedNumber) && parsedNumber > 0 && parsedNumber < 100;
     if (validPclValue) {
       column.pclValue = parsedNumber;
-      this.item.tableSettings!.columns.find((c) => c.column === column.id)!.aggregation!.params!['pclValue'] =
+      this.item().tableSettings!.columns.find((c) => c.column === column.id)!.aggregation!.params!['pclValue'] =
         parsedNumber;
       this.prepareState();
+      // eslint-disable-next-line step-lint/rx-nested-subscription
       this.refresh(true).subscribe(() => {
         if (this.compareModeEnabled) {
           this.refreshCompareData().subscribe();
@@ -284,11 +349,11 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
   }
 
   private getGroupDimensions(context: TimeSeriesContext): string[] {
-    return this.item.inheritGlobalGrouping ? context.getGroupDimensions() : this.item.grouping;
+    return this.item().inheritGlobalGrouping ? context.getGroupDimensions() : this.item().grouping;
   }
 
-  private fetchData(compareData: boolean) {
-    const context = compareData ? this.compareContext! : this.context;
+  private fetchData(compareData: boolean): Observable<ProcessedBucketResponse> {
+    const context = compareData ? this.compareContext! : this.context();
     const oql = this.composeRequestFilter(context);
     if (compareData) {
       this.compareRequestOql = oql;
@@ -298,13 +363,15 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     const request: FetchBucketsRequest = {
       start: context.getSelectedTimeRange().from,
       end: context.getSelectedTimeRange().to,
+      metricType: this.item().metricKey,
       groupDimensions: this.getGroupDimensions(context),
       oqlFilter: oql,
       numberOfBuckets: 1,
       percentiles: this.columnsDefinition.filter((c) => !!c.pclValue).map((c) => c.pclValue!),
+      ...this._pipelineAggregationService.getFetchBucketsAggregationOptions(this.item().tableSettings!.aggregation),
     };
     return this._timeSeriesService
-      .getTimeSeries(request)
+      .fetchBucketsWithFallback(request)
       .pipe(map((response) => this.processResponse(response, context)));
   }
 
@@ -313,6 +380,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
       tap((response) => {
         this.baseBuckets = response.buckets;
         this.truncated = response.truncated;
+        this.emptyStateChange.emit(response.buckets.length === 0);
       }),
     );
   }
@@ -343,7 +411,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
       const baseBucket: ProcessedBucket = baseBucketsByIds[keyword];
       const compareBucket: ProcessedBucket = compareBucketsByIds[keyword];
       const hasOnlyCompareData = !!compareBucket && !baseBucket;
-      const labelItems = this.getGroupDimensions(hasOnlyCompareData ? this.compareContext! : this.context).map(
+      const labelItems = this.getGroupDimensions(hasOnlyCompareData ? this.compareContext! : this.context()).map(
         (a) => (baseBucket || compareBucket).attributes[a],
       );
       return {
@@ -353,8 +421,8 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
         compare: compareBucket,
         groupingLabels: labelItems,
         // can use the same sync group because it is shared
-        isSelected: this.context
-          .getSyncGroup(this.item.id)
+        isSelected: this.context()
+          .getSyncGroup(this.item().id)
           .seriesShouldBeVisible(baseBucket?.seriesKey || compareBucket?.seriesKey),
         stroke: baseBucketsByIds[keyword]?.stroke || compareBucketsByIds[keyword]?.stroke,
         countDiff: this.percentageBetween(baseBucket?.count, compareBucket?.count),
@@ -381,17 +449,18 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     return entries;
   }
 
-  private updateTableData() {
+  private updateTableData(): Observable<TableEntry[]> {
     const tableEntries = this.mergeBaseAndCompareData();
-    this.fetchLegendEntities(tableEntries).subscribe((updatedData) => {
-      this.tableData$.next(updatedData);
-      this.tableIsLoading = false;
-    });
+    return this.fetchLegendEntities(tableEntries).pipe(
+      tap((updatedData) => {
+        this.tableData$.next(updatedData);
+      }),
+    );
   }
 
   private processResponse(response: TimeSeriesAPIResponse, context: TimeSeriesContext): ProcessedBucketResponse {
     this.showHigherResolutionWarning = response.higherResolutionUsed;
-    const syncGroup = context.getSyncGroup(this.item.id);
+    const syncGroup = context.getSyncGroup(this.item().id);
     const buckets = response.matrix.map((series, i) => {
       if (series.length != 1) {
         // we should have just one bucket
@@ -416,17 +485,19 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     return { buckets, truncated };
   }
 
-  onAllSeriesCheckboxClick(checked: boolean) {
-    this.context.getSyncGroup(this.item.id).setAllSeriesChecked(checked);
+  protected onAllSeriesCheckboxClick(checked: boolean): void {
+    this.context().getSyncGroup(this.item().id).setAllSeriesChecked(checked);
 
-    this.tableData$.getValue().forEach((entry) => {
-      entry.isSelected = checked;
+    this.tableDataSource?.allData$.pipe(take(1)).subscribe((allData) => {
+      allData.forEach((entry) => {
+        entry.isSelected = checked;
+      });
     });
   }
 
-  onKeywordToggle(entry: TableEntry, selected: boolean) {
+  protected onKeywordToggle(entry: TableEntry, selected: boolean): void {
     const seriesKey = (entry.base?.seriesKey || entry.compare?.seriesKey)!;
-    let syncGroup = this.context.getSyncGroup(this.item.id);
+    let syncGroup = this.context().getSyncGroup(this.item().id);
     if (selected) {
       syncGroup.showSeries(seriesKey);
     } else {
@@ -435,15 +506,20 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     }
   }
 
-  openSettings(): void {
+  protected openSettings(): void {
     this._matDialog
-      .open(TableDashletSettingsComponent, { data: { item: this.item, context: this.context } })
+      .open(TableDashletSettingsComponent, {
+        data: { item: this.item(), context: this.context() },
+        width: '96rem',
+      })
       .afterClosed()
+      // eslint-disable-next-line step-lint/rx-nested-subscription
       .subscribe((updatedItem: DashboardItem) => {
         if (updatedItem) {
-          Object.assign(this.item, updatedItem);
+          Object.assign(this.item(), updatedItem);
           this.prepareState();
           this.refresh(true).subscribe();
+          this._cd.markForCheck();
         }
       });
   }
@@ -457,7 +533,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
   }
 
   private fetchLegendEntities(data: TableEntry[]): Observable<TableEntry[]> {
-    const baseDimensions = this.getGroupDimensions(this.context);
+    const baseDimensions = this.getGroupDimensions(this.context());
     const compareDimensions = this.compareContext ? this.getGroupDimensions(this.compareContext) : [];
     const entitiesByTypes: Record<string, Set<string>> = {};
     data.forEach((entry) => {
@@ -510,7 +586,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     );
   }
 
-  getDatasourceConfig(): TableLocalDataSourceConfig<TableEntry> {
+  private getDatasourceConfig(): TableLocalDataSourceConfig<TableEntry> {
     return TableLocalDataSource.configBuilder<TableEntry>()
       .addSortStringPredicate('name', (item) => item.base?.attributes['name'])
       .addSortNumberPredicate('COUNT', (item) => item.base?.count)
@@ -555,7 +631,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
       .build();
   }
 
-  percentageBetween(x: number | undefined, y: number | undefined) {
+  private percentageBetween(x: number | undefined, y: number | undefined): number | undefined {
     if (x === undefined || y === undefined || x === 0) {
       return undefined;
     } else {
@@ -563,16 +639,21 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     }
   }
 
-  getItem(): DashboardItem {
-    return this.item;
+  // eslint-disable-next-line step-lint/component-public-fields
+  override getItem(): DashboardItem {
+    return this.item();
   }
-  getContext(): TimeSeriesContext {
+  // eslint-disable-next-line step-lint/component-public-fields
+  override getContext(): TimeSeriesContext {
     throw new Error('Method not implemented.');
   }
 
-  getType(): 'TABLE' | 'CHART' {
+  // eslint-disable-next-line step-lint/component-public-fields
+  override getType(): 'TABLE' | 'CHART' {
     return 'TABLE';
   }
+
+  protected readonly TableIndicatorMode = TableIndicatorMode;
 }
 
 const ColumnsValueFunctions: Record<string, any> = {

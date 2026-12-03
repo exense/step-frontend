@@ -1,12 +1,11 @@
 import { Component, forwardRef, inject } from '@angular/core';
 import {
   AugmentedDashboardsService,
-  AutoDeselectStrategy,
   DashboardView,
   DialogParentService,
   DialogsService,
-  Plan,
-  selectionCollectionProvider,
+  EntityRefDirective,
+  entitySelectionStateProvider,
   STORE_ALL,
   tableColumnsConfigProvider,
   tablePersistenceConfigProvider,
@@ -19,14 +18,13 @@ import { Params } from '@angular/router';
   selector: 'step-dashboard-list',
   templateUrl: './dashboard-list.component.html',
   styleUrls: ['./dashboard-list.component.scss'],
-  standalone: true,
-  imports: [COMMON_IMPORTS],
+  imports: [COMMON_IMPORTS, EntityRefDirective],
   providers: [
     tableColumnsConfigProvider({
       entityTableRemoteId: AugmentedDashboardsService.TABLE_ID,
     }),
     tablePersistenceConfigProvider('analyticsDashboard', STORE_ALL),
-    ...selectionCollectionProvider<string, DashboardView>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER),
+    ...entitySelectionStateProvider<string, DashboardView>('id'),
     {
       provide: DialogParentService,
       useExisting: forwardRef(() => DashboardListComponent),

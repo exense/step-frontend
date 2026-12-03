@@ -2,91 +2,100 @@ import {
   AfterViewInit,
   Component,
   computed,
+  contentChild,
   contentChildren,
-  ContentChildren,
   DestroyRef,
-  EventEmitter,
+  effect,
   forwardRef,
   inject,
   input,
-  Input,
-  OnChanges,
-  OnDestroy,
-  OnInit,
-  Output,
-  QueryList,
-  SimpleChanges,
+  linkedSignal,
+  signal,
   TemplateRef,
   TrackByFunction,
+  untracked,
   viewChild,
-  ViewChild,
   viewChildren,
   ViewEncapsulation,
 } from '@angular/core';
-import { BehaviorSubject, combineLatest, map, Observable, of, startWith, Subject, takeUntil, timestamp } from 'rxjs';
-import { TableDataSource } from '../../shared/table-data-source';
+import { combineLatest, Observable } from 'rxjs';
 import { MatColumnDef, MatTable } from '@angular/material/table';
-import { MatSort, Sort } from '@angular/material/sort';
-import { PageEvent } from '@angular/material/paginator';
 import { SearchColDirective } from '../../directives/search-col.directive';
 import { TableRemoteDataSource } from '../../shared/table-remote-data-source';
-import { TableLocalDataSource } from '../../shared/table-local-data-source';
-import { TableSearch } from '../../services/table-search';
 import { SearchValue } from '../../shared/search-value';
 import { ColumnDirective } from '../../directives/column.directive';
-import { TableRequestData, TableParameters, StepDataSource } from '../../../../client/step-client-module';
 import { AdditionalHeaderDirective } from '../../directives/additional-header.directive';
-import { TableFilter } from '../../services/table-filter';
-import { TableReload } from '../../services/table-reload';
-import { ItemsPerPageDefaultService } from '../../services/items-per-page-default.service';
-import { HasFilter } from '../../../entities-selection/services/has-filter';
-import { FilterCondition } from '../../shared/filter-condition';
 import { SearchColumn } from '../../shared/search-column.interface';
-import { TablePersistenceStateService } from '../../services/table-persistence-state.service';
-import { TableHighlightItemContainer } from '../../services/table-highlight-item-container.service';
-import { TablePersistenceUrlStateService } from '../../services/table-persistence-url-state.service';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  HighlightedItemExtractor,
+  TableHighlightItemContainer,
+} from '../../services/table-highlight-item-container.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TableCustomColumnsService } from '../../services/table-custom-columns.service';
-import { PaginatorComponent } from '../paginator/paginator.component';
 import { CustomColumnsComponent } from '../custom-columns/custom-columns.component';
 import { TableColumnsService } from '../../services/table-columns.service';
 import { TableColumnsDefinitionService } from '../../services/table-columns-definition.service';
 import { TableColumnsDictionaryService } from '../../services/table-columns-dictionary.service';
 import { ColumnInfo } from '../../types/column-info';
-import { isValidRegex } from '../../../basics/step-basics.module';
-import { ItemsPerPageService } from '../../services/items-per-page.service';
-
-export type DataSource<T> = StepDataSource<T> | TableDataSource<T> | T[] | Observable<T[]>;
+import { RowsExtensionDirective } from '../../directives/rows-extension.directive';
+import { RowDirective } from '../../directives/row.directive';
+import { ColumnsPlaceholdersComponent } from '../columns-placeholders/columns-placeholders.component';
+import { TablePartPaginationDirective } from '../../directives/table-part-pagination.directive';
+import { PaginatorComponent } from '../paginator/paginator.component';
+import { TablePartSearchDirective } from '../../directives/table-part-search.directive';
+import { TableSearch, TableSearchParams } from '../../services/table-search';
+import { TablePartParamsAndFiltersDirective } from '../../directives/table-part-params-and-filters.directive';
+import { TablePartDatasourceDirective } from '../../directives/table-part-datasource.directive';
+import { TablePartSelectionListDirective } from '../../directives/table-part-selection-list.directive';
+import { TablePartSortDirective } from '../../directives/table-part-sort.directive';
+import { TablePartReloadDirective } from '../../directives/table-part-reload.directive';
+import { TableReload } from '../../services/table-reload';
+import { EmptyState } from '../../shared/empty-state.enum';
+import { TablePartIndicatorDirective } from '../../directives/table-part-indicator.directive';
+import { TableColumnsRender } from '../../services/table-columns-render';
 
 @Component({
   selector: 'step-table',
   templateUrl: './table.component.html',
   styleUrls: ['./table.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  hostDirectives: [
+    TablePartSelectionListDirective,
+    {
+      directive: TablePartPaginationDirective,
+      inputs: ['pageSizeInputDisabled'],
+    },
+    TablePartSortDirective,
+    {
+      directive: TablePartSearchDirective,
+      inputs: ['defaultSearch'],
+    },
+    {
+      directive: TablePartParamsAndFiltersDirective,
+      inputs: ['staticFilters', 'tableParams', 'filter'],
+    },
+    {
+      directive: TablePartDatasourceDirective,
+      inputs: ['dataSource', 'calculateCounts'],
+    },
+    {
+      directive: TablePartReloadDirective,
+      inputs: ['blockGlobalReload'],
+      outputs: ['reloadData'],
+    },
+    {
+      directive: TablePartIndicatorDirective,
+      inputs: ['indicatorMode', 'inProgress'],
+    },
+  ],
   providers: [
     {
-      provide: TableSearch,
-      useExisting: forwardRef(() => TableComponent),
-    },
-    {
-      provide: TableFilter,
-      useExisting: forwardRef(() => TableComponent),
-    },
-    {
-      provide: TableReload,
-      useExisting: forwardRef(() => TableComponent),
-    },
-    {
-      provide: HasFilter,
+      provide: TableColumnsRender,
       useExisting: forwardRef(() => TableComponent),
     },
     {
       provide: TableHighlightItemContainer,
       useExisting: forwardRef(() => TableComponent),
-    },
-    {
-      provide: TablePersistenceStateService,
-      useClass: TablePersistenceUrlStateService,
     },
     {
       provide: TableColumnsDictionaryService,
@@ -96,74 +105,112 @@ export type DataSource<T> = StepDataSource<T> | TableDataSource<T> | T[] | Obser
     TableCustomColumnsService,
     TableColumnsService,
   ],
+  standalone: false,
 })
 export class TableComponent<T>
   implements
-    OnInit,
     AfterViewInit,
-    OnChanges,
-    OnDestroy,
     TableSearch,
-    TableFilter,
     TableReload,
-    HasFilter,
     TableHighlightItemContainer,
-    TableColumnsDictionaryService
+    TableColumnsDictionaryService,
+    TableColumnsRender
 {
-  private _tableState = inject(TablePersistenceStateService);
-  private _sort = inject(MatSort, { optional: true });
   private _destroyRef = inject(DestroyRef);
-  readonly _tableColumns = inject(TableColumnsService);
+  private _columnsDefinitions = inject(TableColumnsDefinitionService);
+  protected readonly _tableColumns = inject(TableColumnsService);
 
-  private initRequired: boolean = false;
+  protected readonly _tablePagination = inject(TablePartPaginationDirective);
+  protected readonly _tableDataSource = inject(TablePartDatasourceDirective);
+  private _tableSearch = inject(TablePartSearchDirective);
+  private _tableReload = inject(TablePartReloadDirective);
+  protected readonly _tableIndicator = inject(TablePartIndicatorDirective);
+
+  private readonly paginator = viewChild(PaginatorComponent);
+  private effectPaginatorChange = effect(() => {
+    const paginator = this.paginator();
+    if (paginator) {
+      this._tablePagination.initializePaginator(paginator);
+    }
+  });
+
   private hasCustom: boolean = false;
+  private isInitialized: boolean = false;
 
-  searchColumns: SearchColumn[] = [];
+  protected searchColumns: SearchColumn[] = [];
 
-  private dataSourceTerminator$?: Subject<void>;
+  readonly trackBy = input<TrackByFunction<T>>((index) => index);
 
-  @Output() onReload = new EventEmitter<unknown>();
-  @Input() trackBy: TrackByFunction<T> = (index) => index;
-  @Input() dataSource?: DataSource<T>;
+  private usedColumns = new Set<string>();
 
-  /** @Input() **/
-  inProgress = input(false);
+  private readonly isTableReadyToRenderColumns = signal(false);
 
-  tableDataSource?: TableDataSource<T>;
+  private effectColumnsInitialized = effect(() => {
+    const isColumnsInitialized = this._tableColumns.isInitialized();
+    this._tableDataSource.initialize(isColumnsInitialized);
+  });
+  protected readonly EmptyState = EmptyState;
 
-  /** @Input() **/
-  pageSizeInputDisabled = input(false);
-
-  /** @Input() **/
-  visibleColumns = input(undefined, {
+  readonly visibleColumns = input(undefined, {
     transform: (source?: string[]) => (!!source ? new Set<string>(source) : undefined),
   });
 
-  @Input() defaultSearch?: Record<string, SearchValue>;
+  readonly noResultsPlaceholder = input<string | undefined>(undefined);
 
-  /** @Input() **/
-  filter = input<string | undefined>(undefined);
+  private readonly table = viewChild(MatTable);
 
-  /** @Input() **/
-  tableParams = input<TableParameters | undefined>(undefined);
+  private readonly additionalHeaders = contentChildren(AdditionalHeaderDirective);
+  protected readonly additionalHeaderGroups = computed(() => {
+    const additionalHeaders = this.additionalHeaders();
+    if (!additionalHeaders) {
+      return undefined;
+    }
+    additionalHeaders
+      .filter((header) => !header.headerGroupId)
+      .forEach((header, i) => (header.headerGroupId = `non-grouped-header-${i + 1}`));
 
-  @ViewChild(MatTable) private table?: MatTable<any>;
-  @ViewChild(PaginatorComponent, { static: true }) page!: PaginatorComponent;
+    const headerGroupIdToHeaders = additionalHeaders.reduce(
+      (result, additionalHeader) => {
+        const id = additionalHeader.headerGroupId!;
+        const headerGroup = (result[id] = result[id] || []);
+        headerGroup.push(additionalHeader);
+        return result;
+      },
+      {} as Record<string, AdditionalHeaderDirective[]>,
+    );
 
-  @ContentChildren(AdditionalHeaderDirective) additionalHeaders?: QueryList<AdditionalHeaderDirective>;
-  additionalHeaderGroups?: Array<Array<AdditionalHeaderDirective>>;
+    return Object.values(headerGroupIdToHeaders);
+  });
 
-  /**
-   * @ContentChildrent(ColumnDirective)
-   * **/
-  private contentColumns = contentChildren(ColumnDirective);
+  private readonly rows = viewChildren(RowDirective);
 
-  /**
-   * @ViewChildren(ColumnDirective)
-   * **/
-  private viewColumns = viewChildren(ColumnDirective);
+  protected readonly rowInfos = computed(() => {
+    const rows = this.rows();
+    const result = (rows ?? []).map((row) => row.getRowInfo()).filter((row) => !!row.data);
+    if (!result.length) {
+      return undefined;
+    }
+    return result;
+  });
 
-  private columns = computed(() => [...this.contentColumns(), ...this.viewColumns()]);
+  protected readonly rowsExtension = contentChild(RowsExtensionDirective);
+
+  private readonly contentColumns = contentChildren(ColumnDirective);
+
+  private readonly viewColumns = viewChildren(ColumnDirective);
+
+  private readonly columnsPlaceholder = viewChild(ColumnsPlaceholdersComponent);
+  private readonly columnsPlaceholderIds = computed(() => {
+    const cols = this.columnsPlaceholder()?.colDef?.() ?? [];
+    return cols.map((col) => col.name);
+  });
+
+  private readonly columnsUpdateTrigger = signal(0);
+
+  private readonly columns = computed(() => {
+    const updateTrigger = this.columnsUpdateTrigger();
+    return [...this.contentColumns(), ...this.viewColumns()];
+  });
 
   readonly columnsDictionary = computed(() => {
     const alreadyUsed = new Set<string>();
@@ -180,7 +227,7 @@ export class TableComponent<T>
     }, [] as ColumnInfo[]);
   });
 
-  private allCollDef = computed(() => {
+  private readonly allCollDef = computed(() => {
     const alreadyUsed = new Set<string>();
     return (this.columns() ?? []).reduce((res, col) => {
       const definitions: MatColumnDef[] = [];
@@ -195,27 +242,29 @@ export class TableComponent<T>
     }, [] as MatColumnDef[]);
   });
 
-  private allSearchColDef = computed(() => {
+  private readonly allSearchColDef = computed(() => {
     return (this.columns() ?? [])
       .reduce((res, col) => [...res, ...col.searchColumnDefinitions], [] as SearchColDirective[])
       .filter((x) => !x.isSearchDisabled);
   });
 
-  /**
-   * @ViewChildren(CustomColumns)
-   * **/
-  private customRemoteColumns = viewChild(CustomColumnsComponent);
-
-  protected _itemsPerPageService =
-    inject(ItemsPerPageService, { optional: true }) ?? inject(ItemsPerPageDefaultService);
-
-  readonly pageSizeOptions = this._itemsPerPageService.getItemsPerPage((userPreferredItemsPerPage) =>
-    this.page.pageSize.set(userPreferredItemsPerPage),
-  );
+  private readonly customRemoteColumns = viewChild(CustomColumnsComponent);
 
   readonly displayColumns = computed(() => {
+    const isColumnsInitialized = this._tableColumns.isInitialized();
+    const columnPlaceholderIds = untracked(() => this.columnsPlaceholderIds());
+    const isTableReadyToRenderColumns = this.isTableReadyToRenderColumns();
     const visibleColumnsByConfig = this._tableColumns.visibleColumns();
     const visibleColumnsByInput = this.visibleColumns();
+
+    if (!isColumnsInitialized) {
+      return isTableReadyToRenderColumns ? columnPlaceholderIds : [];
+    }
+
+    if (!isTableReadyToRenderColumns) {
+      return columnPlaceholderIds;
+    }
+
     if (!visibleColumnsByInput) {
       return visibleColumnsByConfig;
     }
@@ -223,151 +272,39 @@ export class TableComponent<T>
   });
 
   readonly displaySearchColumns = computed(() => {
+    const isTableReadyToRenderColumns = this.isTableReadyToRenderColumns();
     const searchColumnNames = this.displayColumns().map((col) => `search-${col}`);
+    if (!isTableReadyToRenderColumns) {
+      return [];
+    }
     const configuredSearchColumnNames = new Set(this.searchColumns.map((col) => col.colName));
     return searchColumnNames.filter((col) => configuredSearchColumnNames.has(col));
   });
 
-  constructor(_columnDefinitions: TableColumnsDefinitionService) {
-    _columnDefinitions.setup(this.contentColumns, this.customRemoteColumns);
-  }
-
-  private search$ = new BehaviorSubject<Record<string, SearchValue>>(this._tableState.getSearch());
-  private filter$ = toObservable(this.filter);
-  private tableParams$ = toObservable(this.tableParams);
-
-  readonly hasFilter$ = this.search$.pipe(
-    map((search) => {
-      const values = Object.values(search);
-      if (values.length === 0) {
-        return false;
+  redrawColumns(): void {
+    this.isTableReadyToRenderColumns.set(false);
+    this.columnsUpdateTrigger.update((value) => (value + 1) % 10);
+    setTimeout(() => {
+      if (!this.isInitialized) {
+        return;
       }
-
-      const hasFilter = values.some((searchValue) => {
-        if (searchValue instanceof FilterCondition) {
-          return !searchValue.isEmpty();
-        }
-        if (typeof searchValue === 'string') {
-          return !!searchValue;
-        }
-        return !!searchValue?.value;
-      });
-
-      return hasFilter;
-    }),
-  );
-
-  highlightedItem?: unknown;
-
-  private terminateDatasource(): void {
-    this.dataSourceTerminator$?.next();
-    this.dataSourceTerminator$?.complete();
-    this.dataSourceTerminator$ = undefined;
-  }
-
-  private setupDatasource(dataSource?: DataSource<T>): void {
-    this.terminateDatasource();
-    this.dataSourceTerminator$ = new Subject<void>();
-
-    if (!dataSource) {
-      return;
-    }
-
-    let tableDataSource: TableDataSource<T>;
-
-    if (dataSource instanceof TableRemoteDataSource || dataSource instanceof TableLocalDataSource) {
-      tableDataSource = dataSource;
-    } else {
-      tableDataSource = new TableLocalDataSource(dataSource as T[] | Observable<T[]>);
-    }
-
-    this.tableDataSource = tableDataSource;
-
-    if (!this.page) {
-      this.initRequired = true;
-      return;
-    }
-
-    const sort$ = this.setupSortStream();
-    const page$ = this.setupPageStream();
-
-    const pageAndSearch$ = combineLatest({
-      pageWithTimeStamp: page$.pipe(timestamp()),
-      searchWithTimeStamp: this.search$.pipe(timestamp()),
-    }).pipe(
-      map(({ pageWithTimeStamp, searchWithTimeStamp }) => {
-        const search = searchWithTimeStamp.value;
-        let page = pageWithTimeStamp.value;
-        // Change has been triggered, by search. In that case reset page to first one
-        const isRestToFirstPage = searchWithTimeStamp.timestamp > pageWithTimeStamp.timestamp;
-        if (isRestToFirstPage) {
-          page = this.createPageInitialValue();
-          this.page!.firstPage();
-        }
-        return { page, search };
-      }),
-    );
-
-    combineLatest([pageAndSearch$, sort$, this.filter$, this.tableParams$])
-      .pipe(takeUntil(this.dataSourceTerminator$))
-      .subscribe(([{ page, search }, sort, filter, params]) => {
-        this._tableState.saveState(search, page, sort);
-        tableDataSource.getTableData({ page, sort, search, filter, params });
-      });
-
-    tableDataSource.forceNavigateToFirstPage$.pipe(takeUntil(this.dataSourceTerminator$)).subscribe(() => {
-      this.page!.firstPage();
+      this.configureColumns();
+      this.addCustomColumnsDefinitionsToRemoteDatasource();
     });
   }
 
-  private setupSortStream(): Observable<Sort | undefined> {
-    if (!this._sort) {
-      return of(undefined);
-    }
+  readonly highlightedItemExtractor = input<HighlightedItemExtractor | undefined>(undefined);
+  readonly highlightedItemInput = input<unknown>(undefined, { alias: 'highlightedItem' });
 
-    let initialSort: Sort | undefined = undefined;
+  protected readonly highlightedItem = linkedSignal(() => this.highlightedItemInput());
 
-    const sortState = this._tableState.getSort();
-
-    if (sortState) {
-      this._sort.active = sortState.active;
-      this._sort.direction = sortState.direction;
-      initialSort = sortState;
-    } else if (this._sort.active) {
-      const { active, direction } = this._sort;
-      initialSort = { active, direction };
-    }
-
-    return this._sort.sortChange.pipe(startWith(initialSort));
-  }
-
-  private setupPageStream(): Observable<PageEvent> {
-    let initialPage: PageEvent;
-
-    const statePage = this._tableState.getPage();
-    if (statePage) {
-      this.page.pageSize.set(statePage.pageSize);
-      this.page.pageIndex.set(statePage.pageIndex);
-      this.page.length.set(statePage.length);
-      initialPage = statePage;
-    } else {
-      this.page.firstPage();
-      initialPage = this.createPageInitialValue();
-    }
-
-    return this.page.page$.pipe(startWith(initialPage));
-  }
-
-  private createPageInitialValue(): PageEvent {
-    return {
-      pageSize: this.page.pageSize() || this.pageSizeOptions[0],
-      pageIndex: 0,
-      length: 0,
-    };
+  setHighlightedItem(highlightedItem: unknown): void {
+    this.highlightedItem.set(highlightedItem);
   }
 
   private addCustomColumnsDefinitionsToRemoteDatasource(): void {
-    if (this.dataSource instanceof TableRemoteDataSource && this.hasCustom) {
+    const dataSource = untracked(() => this._tableDataSource.dataSource());
+    if (dataSource instanceof TableRemoteDataSource && this.hasCustom) {
       this.columns()!
         .reduce((res, col) => {
           if (!col.isCustom) {
@@ -377,100 +314,19 @@ export class TableComponent<T>
           return [...res, ...names];
         }, [] as string[])
         .forEach((name) => {
-          (this.dataSource as TableRemoteDataSource<T>).setColumnMap(name, name);
+          (dataSource as TableRemoteDataSource<T>).setColumnMap(name, name);
         });
     }
   }
 
-  /**
-   * initialize array of distinct headerGroups
-   */
-  private setupAdditionalsHeaderGroups(): void {
-    if (!this.additionalHeaders) {
-      return;
-    }
-    this.additionalHeaders
-      .filter((header) => !header.headerGroupId)
-      .forEach((header, i) => (header.headerGroupId = `non-grouped-header-${i + 1}`));
-
-    const headerGroupIdToHeaders = this.additionalHeaders.reduce(
-      (result, additionalHeader) => {
-        const id = additionalHeader.headerGroupId!;
-        const headerGroup = (result[id] = result[id] || []);
-        headerGroup.push(additionalHeader);
-        return result;
-      },
-      {} as Record<string, AdditionalHeaderDirective[]>,
-    );
-
-    this.additionalHeaderGroups = Object.values(headerGroupIdToHeaders);
-  }
-
-  private setupDefaultSearch(): void {
-    if (!this.defaultSearch) {
-      return;
-    }
-    const searchValue = { ...this.defaultSearch, ...this.search$.value };
-    this.search$.next(searchValue);
-  }
-
-  private setupExternalSearchChangeHandle(): void {
-    this._tableState.externalSearchChange$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((externalSearch) => {
-      this.search$.next(externalSearch);
-    });
-  }
-
-  onSearch(column: string, searchValue: SearchValue): void;
-  onSearch(column: string, value: string, regex?: boolean): void;
-  onSearch(column: string, searchValue: string | SearchValue, regex: boolean = true): void {
-    const search = { ...this.search$.value };
-    let searchCol: SearchValue;
-    if (typeof searchValue === 'string') {
-      searchCol = regex ? { value: searchValue, regex } : searchValue;
-    } else {
-      searchCol = searchValue;
-    }
-    type RegexSearchValue = { regex?: boolean; value: string };
-    if ((searchCol as RegexSearchValue)?.regex) {
-      if (!isValidRegex((searchCol as RegexSearchValue).value)) {
-        return;
-      }
-    }
-    search[column] = searchCol;
-    this.search$.next(search);
-  }
-
-  getSearchValue$(column: string): Observable<SearchValue | undefined> {
-    return this.search$.pipe(map((value) => value[column]));
-  }
-
-  getTableFilterRequest(): TableRequestData | undefined {
-    const [search, filter, params] = [this.search$.value, this.filter(), this.tableParams()];
-    return this.tableDataSource?.getFilterRequest({ search, filter, params });
-  }
-
-  reload(): void {
-    this.onReload.emit({});
-    this.tableDataSource?.reload();
-  }
-
-  ngOnInit(): void {
-    this.setupDefaultSearch();
-    this.setupExternalSearchChangeHandle();
-  }
-
   ngAfterViewInit(): void {
-    const setup = () => {
-      this.setupAdditionalsHeaderGroups();
+    const setup = (): void => {
       this.configureColumns();
-      this.configureSearchColumns();
+      this._columnsDefinitions.setup(this.contentColumns, this.customRemoteColumns);
       this._tableColumns.initialize();
 
-      if (this.initRequired) {
-        this.setupDatasource(this.dataSource);
-      }
-
       this.addCustomColumnsDefinitionsToRemoteDatasource();
+      this.isInitialized = true;
     };
 
     const customCols = this.columns()?.filter((col) => col.isCustom) || [];
@@ -486,21 +342,32 @@ export class TableComponent<T>
     }
   }
 
-  ngOnDestroy(): void {
-    this.terminateDatasource();
-    this.search$.complete();
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    const cDatasource = changes['dataSource'];
-    if (cDatasource?.previousValue !== cDatasource?.currentValue) {
-      this.setupDatasource(cDatasource.currentValue);
-    }
-  }
-
   private configureColumns(): void {
+    this.configureViewColumns();
+    this.configureSearchColumns();
+    this.isTableReadyToRenderColumns.set(true);
+  }
+
+  private configureViewColumns(): void {
+    const table = this.table();
+    if (!table) {
+      return;
+    }
+    const columnsPlaceholder = this.columnsPlaceholder()?.colDef?.() ?? [];
+    columnsPlaceholder.forEach((col) => {
+      if (!this.usedColumns.has(col.name)) {
+        this.usedColumns.add(col.name);
+        table.addColumnDef(col);
+      }
+    });
+
     const allCollDef = this.allCollDef();
-    allCollDef.forEach((col) => this.table!.addColumnDef(col));
+    allCollDef.forEach((col) => {
+      if (!this.usedColumns.has(col.name) && !col.name.startsWith('search-')) {
+        this.usedColumns.add(col.name);
+        table.addColumnDef(col);
+      }
+    });
   }
 
   private configureSearchColumns(): void {
@@ -526,10 +393,29 @@ export class TableComponent<T>
   }
 
   exportAsCSV(fields: string[]): void {
-    if (!this.tableDataSource) {
-      console.error('No datasource for export');
-      return;
+    return this._tableDataSource.exportAsCSV(fields);
+  }
+
+  getSearchValue$(column: string): Observable<SearchValue | undefined> {
+    return this._tableSearch.getSearchValue$(column);
+  }
+
+  onSearch(column: string, searchValue: SearchValue, params?: TableSearchParams): void;
+  onSearch(column: string, value: string, regex?: boolean, params?: TableSearchParams): void;
+  onSearch(
+    column: string,
+    searchValue: SearchValue | string,
+    regexOrParams?: TableSearchParams | boolean,
+    params?: TableSearchParams,
+  ): void {
+    if (typeof searchValue === 'string') {
+      this._tableSearch.onSearch(column, searchValue, regexOrParams as boolean, params);
+    } else {
+      this._tableSearch.onSearch(column, searchValue, regexOrParams as TableSearchParams);
     }
-    this.tableDataSource.exportAsCSV(fields, this.tableParams());
+  }
+
+  reload(isCausedByProjectChange?: boolean): void {
+    this._tableReload.reload(isCausedByProjectChange);
   }
 }

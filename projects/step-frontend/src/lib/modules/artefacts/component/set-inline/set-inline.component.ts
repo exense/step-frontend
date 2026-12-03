@@ -1,6 +1,10 @@
-import { Component } from '@angular/core';
-import { AggregatedArtefactInfo, ArtefactInlineItem, BaseInlineArtefactComponent } from '@exense/step-core';
-import { Observable, of } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ArtefactInlineItemsBuilderService,
+  ArtefactInlineItemUtilsService,
+  BaseInlineArtefactComponent,
+  ItemType,
+} from '@exense/step-core';
 import { SetArtefact } from '../../types/set.artefact';
 import { SetReportNode } from '../../types/set.report-node';
 
@@ -8,31 +12,34 @@ import { SetReportNode } from '../../types/set.report-node';
   selector: 'step-set-inline',
   templateUrl: './set-inline.component.html',
   styleUrl: './set-inline.component.scss',
+  host: {
+    class: 'execution-report-node-inline-details',
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class SetInlineComponent extends BaseInlineArtefactComponent<SetArtefact, SetReportNode> {
-  protected getReportNodeItems(info?: SetReportNode, isVertical?: boolean): ArtefactInlineItem[] | undefined {
-    if (!info?.key) {
-      return undefined;
-    }
-    return this.convert([
-      ['Key', info?.key],
-      ['Value', info?.value],
-    ]);
-  }
+  private _artefactInlineItemUtils = inject(ArtefactInlineItemUtilsService);
+  private _itemsBuilder = inject(ArtefactInlineItemsBuilderService)
+    .builder<SetArtefact, SetReportNode>()
+    .extractArtefactItems((artefact) => {
+      if (!artefact) {
+        return undefined;
+      }
+      const { key, value } = artefact;
+      return this._artefactInlineItemUtils.convert([{ label: key, value, itemType: ItemType.CONFIGURATION }]);
+    })
+    .extractReportNodeItems((reportNode) => {
+      if (!reportNode) {
+        return undefined;
+      }
+      const { key: label, value } = reportNode;
+      const labelExplicitExpression = reportNode.resolvedArtefact?.key?.expression;
+      const valueExplicitExpression = reportNode.resolvedArtefact?.value?.expression;
+      return this._artefactInlineItemUtils.convert([
+        { label, value, itemType: ItemType.CONFIGURATION, labelExplicitExpression, valueExplicitExpression },
+      ]);
+    });
 
-  protected getArtefactItems(
-    info?: AggregatedArtefactInfo<SetArtefact>,
-    isVertical?: boolean,
-    isResolved?: boolean,
-  ): Observable<ArtefactInlineItem[]> {
-    return of(
-      this.convert(
-        [
-          ['Key', info?.originalArtefact.key],
-          ['Value', info?.originalArtefact.value],
-        ],
-        isResolved,
-      ),
-    );
-  }
+  protected readonly items = computed(() => this._itemsBuilder.build(this.currentContext()));
 }

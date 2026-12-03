@@ -1,4 +1,4 @@
-import { inject, Injectable, OnDestroy } from '@angular/core';
+import { computed, inject, Injectable, OnDestroy, signal, untracked } from '@angular/core';
 import {
   AugmentedInteractivePlanExecutionService,
   AugmentedScreenService,
@@ -7,11 +7,13 @@ import {
   PlanContextApiService,
 } from '@exense/step-core';
 import { BehaviorSubject, map, Observable, of, switchMap, tap } from 'rxjs';
-import { KeywordParameters, TYPE_LEAF_REPORT_NODES_TABLE_PARAMS } from '../../execution/execution.module';
+import { KeywordParameters } from '../../execution/shared/keyword-parameters';
+import { TYPE_LEAF_REPORT_NODES_TABLE_PARAMS } from '../../execution/shared/type-leaf-report-nodes-table-params';
 
 @Injectable()
 export class InteractiveSessionService implements OnDestroy {
-  executionParameters?: Record<string, any>;
+  readonly executionParameters = signal<Record<string, any> | undefined>(undefined);
+  readonly hasExecutionParameters = computed(() => !!this.executionParameters());
 
   private lastRepositoryObject?: RepositoryObjectReference;
   private interactiveSessionId$ = new BehaviorSubject<string | undefined>(undefined);
@@ -29,7 +31,7 @@ export class InteractiveSessionService implements OnDestroy {
   init(): void {
     this._screenTemplates
       .getDefaultParametersByScreenId('executionParameters')
-      .subscribe((data) => (this.executionParameters = data));
+      .subscribe((data) => this.executionParameters.set(data));
   }
 
   isInteractiveSessionActive(): boolean {
@@ -48,12 +50,17 @@ export class InteractiveSessionService implements OnDestroy {
       repositoryObject,
       userID: '',
       mode: 'RUN',
-      customParameters: this.executionParameters,
+      customParameters: untracked(() => this.executionParameters()),
     };
 
-    return this._interactiveApi
-      .startInteractiveSession(executionParameters)
-      .pipe(tap((sessionId) => this.interactiveSessionId$.next(sessionId)));
+    return this._screenTemplates
+      .filterInactiveParameters('executionParameters', executionParameters.customParameters)
+      .pipe(
+        switchMap((customParameters) =>
+          this._interactiveApi.startInteractiveSession({ ...executionParameters, customParameters }),
+        ),
+        tap((sessionId) => this.interactiveSessionId$.next(sessionId)),
+      );
   }
 
   stopInteractive(): Observable<unknown> {

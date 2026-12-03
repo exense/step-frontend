@@ -7,6 +7,7 @@ import { HttpErrorInterceptor } from '../../interceptors/http-error.interceptor'
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  standalone: false,
 })
 export class LoginComponent implements OnInit {
   credentials = {
@@ -23,10 +24,6 @@ export class LoginComponent implements OnInit {
 
   ngOnInit() {
     this._auth.checkOidc();
-    if (this._auth.getConf()?.demo) {
-      this.credentials.password = 'init';
-      this.credentials.username = 'admin';
-    }
   }
 
   login() {

@@ -1,0 +1,19 @@
+@if (execution() && timeRange() && !isLoading()) {
+  <div class="header">
+    <step-time-range-picker
+      [activeSelection]="activeTimeRangeSelection()!"
+      (selectionChange)="handleTimeRangeSelectionChange($event)"
+      [activeTimeRange]="timeRange()"
+      [selectOptions]="timeRangeOptions"
+    />
+  </div>
+
+  <step-execution-dashboard
+    #dashboardComponent
+    [execution]="execution()"
+    [initialTimeRange]="timeRange()!"
+    (contextSettingsChanged)="handleDashboardSettingsChange($event)"
+    (contextSettingsInit)="handleDashboardSettingsInit($event)"
+    (fullRangeUpdateRequest)="handleFullRangeChangeRequest($event)"
+  />
+}

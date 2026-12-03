@@ -1,4 +1,13 @@
-import { Component, ElementRef, forwardRef, inject, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  forwardRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  untracked,
+  ViewEncapsulation,
+} from '@angular/core';
 import { FormBuilder, FormControl } from '@angular/forms';
 import {
   map,
@@ -20,6 +29,9 @@ import {
 } from '../../../basics/step-basics.module';
 import { AutomationPackageFilterPopoverComponent } from '../automation-package-filter-popover/automation-package-filter-popover.component';
 import { EntityAutomationPackageService } from '../../injectables/entity-automation-package.service';
+import { AuthService } from '../../../auth';
+import { AutomationPackagePermission } from '../../types/automation-package-permission.enum';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 type PopoverOverlay = PopoverOverlayService<AutomationPackageFilterPopoverComponent>;
 
@@ -36,6 +48,11 @@ const DEFAULT_TOOLTIP = 'Filter by package name';
     },
     PopoverOverlayService,
   ],
+  host: {
+    '[class.disabled]': '!isEnabled() && !selectedIds.length',
+  },
+  encapsulation: ViewEncapsulation.None,
+  standalone: false,
 })
 export class AutomationPackageFilterComponent
   extends BaseFilterComponent<string, string[]>
@@ -47,20 +64,29 @@ export class AutomationPackageFilterComponent
   private _elRef = inject(ElementRef);
   private _popoverOverlay = inject<PopoverOverlay>(PopoverOverlayService);
   private _entityAutomationPackageService = inject(EntityAutomationPackageService);
+  private _auth = inject(AuthService);
 
   protected selectedIds: string[] = [];
   protected tooltipText$: Observable<string> = of(DEFAULT_TOOLTIP);
+
+  protected readonly isEnabled = toSignal(this._auth.hasRight$(AutomationPackagePermission.READ));
+
+  protected get selectedIdsBadge(): number | null {
+    return this.selectedIds.length || null;
+  }
 
   override ngOnInit(): void {
     super.ngOnInit();
     this.setupTooltip();
   }
 
-  ngOnDestroy(): void {
+  override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.terminatePopoverStreams();
     this.refreshTooltip$.complete();
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields
   override assignValue(value?: string): void {
     super.assignValue(value);
     this.selectedIds = this.filterControl.value;
@@ -68,7 +94,15 @@ export class AutomationPackageFilterComponent
     this._cd.detectChanges();
   }
 
-  showPopover(): void {
+  protected showPopover(): void {
+    if (!this.isEnabled()) {
+      if (this.selectedIds.length) {
+        this.filterControl.setValue([]);
+        this.selectedIds = [];
+      }
+      return;
+    }
+
     this.terminatePopoverStreams();
 
     const component = this._popoverOverlay.open(AutomationPackageFilterPopoverComponent, this._elRef).getComponent();
@@ -80,18 +114,31 @@ export class AutomationPackageFilterComponent
     this.popoverStreamsTerminator$ = new Subject<void>();
 
     component.select(this.filterControl.value as string[]);
-    component.selected$
-      .pipe(takeUntil(this.popoverStreamsTerminator$))
-      .subscribe((selectedIds) => (this.selectedIds = selectedIds as string[]));
+    component.selected$.pipe(takeUntil(this.popoverStreamsTerminator$)).subscribe((selectedIds) => {
+      if (this.compareArrays<string>(this.selectedIds, selectedIds) === false) {
+        this.filterControl.setValue(selectedIds);
+        this.selectedIds = selectedIds;
+        this._cd.detectChanges();
+      }
+    });
     component.cleared.subscribe(() => this._popoverOverlay.close());
 
     this._popoverOverlay
       .getCloseStream$()
       ?.pipe(takeUntil(this.popoverStreamsTerminator$))
       .subscribe(() => {
-        this.filterControl.setValue(this.selectedIds);
         this.terminatePopoverStreams();
       });
+  }
+
+  private compareArrays<T>(arrayA: T[], arrayB: T[]): boolean {
+    if (arrayA.length !== arrayB.length) return false;
+
+    const setB = new Set(arrayB);
+    for (const v of arrayA) {
+      if (!setB.has(v)) return false;
+    }
+    return true;
   }
 
   protected createControl(fb: FormBuilder): FormControl<string[]> {
@@ -114,7 +161,8 @@ export class AutomationPackageFilterComponent
 
     this.tooltipText$ = currentSelection$.pipe(
       switchMap((ids) => {
-        if (!ids.length) {
+        const isEnabled = untracked(() => this.isEnabled());
+        if (!ids.length || !isEnabled) {
           return of([]);
         }
         const packageNames$ = ids.map((id) => {

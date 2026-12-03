@@ -4,14 +4,17 @@
 import { Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 
-import type { AggregatedReportView } from '../models/AggregatedReportView';
+import type { AggregatedReport } from '../models/AggregatedReport';
 import type { AggregatedReportViewRequest } from '../models/AggregatedReportViewRequest';
 import type { AsyncTaskStatusTableBulkOperationReport } from '../models/AsyncTaskStatusTableBulkOperationReport';
 import type { Execution } from '../models/Execution';
+import type { ExecutionOverview } from '../models/ExecutionOverview';
 import type { ExecutionParameters } from '../models/ExecutionParameters';
 import type { FindByCriteraParam } from '../models/FindByCriteraParam';
+import type { FlatAggregatedReport } from '../models/FlatAggregatedReport';
 import type { ReportNode } from '../models/ReportNode';
 import type { RepositoryObjectReference } from '../models/RepositoryObjectReference';
+import type { ResolvedExecutionNotice } from '../models/ResolvedExecutionNotice';
 import type { TableBulkOperationRequest } from '../models/TableBulkOperationRequest';
 
 import { BaseHttpRequest } from '../core/BaseHttpRequest';
@@ -117,10 +120,10 @@ export class ExecutionsService {
   /**
    * Returns the full aggregated report view for the provided execution.
    * @param id
-   * @returns AggregatedReportView default response
+   * @returns AggregatedReport default response
    * @throws ApiError
    */
-  public getFullAggregatedReportView(id: string): Observable<AggregatedReportView> {
+  public getFullAggregatedReportView(id: string): Observable<AggregatedReport> {
     return this.httpRequest.request({
       method: 'GET',
       url: '/executions/{id}/report/aggregated',
@@ -134,13 +137,10 @@ export class ExecutionsService {
    * Returns an aggregated report view for the provided execution and aggregation parameters.
    * @param id
    * @param requestBody
-   * @returns AggregatedReportView default response
+   * @returns AggregatedReport default response
    * @throws ApiError
    */
-  public getAggregatedReportView(
-    id: string,
-    requestBody?: AggregatedReportViewRequest,
-  ): Observable<AggregatedReportView> {
+  public getAggregatedReportView(id: string, requestBody?: AggregatedReportViewRequest): Observable<AggregatedReport> {
     return this.httpRequest.request({
       method: 'POST',
       url: '/executions/{id}/report/aggregated',
@@ -186,6 +186,64 @@ export class ExecutionsService {
   }
 
   /**
+   * Returns the custom report for several executions
+   * @param customReportType
+   * @param ids
+   * @param includeAttachments
+   * @param attachmentsRootFolder
+   * @returns any default response
+   * @throws ApiError
+   */
+  public getCustomMultiReport(
+    customReportType: string,
+    ids?: string,
+    includeAttachments?: boolean,
+    attachmentsRootFolder?: string,
+  ): Observable<any> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/report/multi/{customReportType}',
+      path: {
+        customReportType: customReportType,
+      },
+      query: {
+        ids: ids,
+        includeAttachments: includeAttachments,
+        attachmentsRootFolder: attachmentsRootFolder,
+      },
+    });
+  }
+
+  /**
+   * Returns the custom report for the execution
+   * @param id
+   * @param customReportType
+   * @param includeAttachments
+   * @param attachmentsRootFolder
+   * @returns any default response
+   * @throws ApiError
+   */
+  public getCustomReport(
+    id: string,
+    customReportType: string,
+    includeAttachments?: boolean,
+    attachmentsRootFolder?: string,
+  ): Observable<any> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/{id}/report/{customReportType}',
+      path: {
+        id: id,
+        customReportType: customReportType,
+      },
+      query: {
+        includeAttachments: includeAttachments,
+        attachmentsRootFolder: attachmentsRootFolder,
+      },
+    });
+  }
+
+  /**
    * Returns the executions matching the provided attributes.
    * @param requestBody
    * @returns Execution default response
@@ -197,6 +255,38 @@ export class ExecutionsService {
       url: '/executions/search',
       body: requestBody,
       mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * Returns the resolved execution notices for the given execution id.
+   * @param id
+   * @returns ResolvedExecutionNotice default response
+   * @throws ApiError
+   */
+  public getExecutionNotices(id: string): Observable<Array<ResolvedExecutionNotice>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/{id}/notices',
+      path: {
+        id: id,
+      },
+    });
+  }
+
+  /**
+   * Returns the execution overview (the execution enriched with its resolved notices) for the given execution id.
+   * @param id
+   * @returns ExecutionOverview default response
+   * @throws ApiError
+   */
+  public getExecutionOverview(id: string): Observable<ExecutionOverview> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/{id}/overview',
+      path: {
+        id: id,
+      },
     });
   }
 
@@ -244,6 +334,110 @@ export class ExecutionsService {
       url: '/executions/search/names/by/ids',
       body: requestBody,
       mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * Returns a flat aggregated report view for the provided execution and aggregation parameters. When filtering by artefact classes, matching artefacts nested in another matching artefact are not returned.
+   * @param id
+   * @param requestBody
+   * @returns FlatAggregatedReport default response
+   * @throws ApiError
+   */
+  public getFlatAggregatedReportView(
+    id: string,
+    requestBody?: AggregatedReportViewRequest,
+  ): Observable<FlatAggregatedReport> {
+    return this.httpRequest.request({
+      method: 'POST',
+      url: '/executions/{id}/report/aggregated/flat',
+      path: {
+        id: id,
+      },
+      body: requestBody,
+      mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * Returns the last executions by canonical plan name
+   * @param name
+   * @param limit
+   * @param from
+   * @param to
+   * @returns Execution default response
+   * @throws ApiError
+   */
+  public getLastExecutionsByCanonicalPlanName(
+    name: string,
+    limit?: number,
+    from?: number,
+    to?: number,
+  ): Observable<Array<Execution>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/search/last/by/canonical-plan/{name}',
+      path: {
+        name: name,
+      },
+      query: {
+        limit: limit,
+        from: from,
+        to: to,
+      },
+    });
+  }
+
+  /**
+   * Returns the last executions by planId
+   * @param id
+   * @param limit
+   * @param from
+   * @param to
+   * @returns Execution default response
+   * @throws ApiError
+   */
+  public getLastExecutionsByPlan(id: string, limit?: number, from?: number, to?: number): Observable<Array<Execution>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/search/last/by/plan/{id}',
+      path: {
+        id: id,
+      },
+      query: {
+        limit: limit,
+        from: from,
+        to: to,
+      },
+    });
+  }
+
+  /**
+   * Returns the last execution triggered by a specific task.
+   * @param taskId
+   * @param limit
+   * @param from
+   * @param to
+   * @returns Execution default response
+   * @throws ApiError
+   */
+  public getLastExecutionsByTaskId(
+    taskId: string,
+    limit?: number,
+    from?: number,
+    to?: number,
+  ): Observable<Array<Execution>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/executions/search/last/by/task-id/{taskId}',
+      path: {
+        taskId: taskId,
+      },
+      query: {
+        limit: limit,
+        from: from,
+        to: to,
+      },
     });
   }
 

@@ -1,0 +1,36 @@
+:host {
+  display: block;
+  position: relative;
+  &.cut-value {
+    width: calc(100% - 4.3rem);
+    .value {
+      overflow: hidden;
+      text-overflow: clip;
+    }
+    &:after {
+      content: attr(data-suffix);
+      position: absolute;
+      top: 0;
+      left: 100%;
+      white-space: nowrap;
+    }
+  }
+}
+
+.value,
+.invisible-value {
+  white-space: nowrap;
+}
+
+.value {
+  &.hidden {
+    visibility: hidden;
+  }
+  width: 100%;
+}
+
+.invisible-value {
+  visibility: hidden;
+  height: 0;
+  width: fit-content;
+}

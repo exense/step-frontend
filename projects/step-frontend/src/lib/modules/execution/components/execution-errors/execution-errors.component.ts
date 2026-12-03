@@ -8,9 +8,12 @@ import { ExecutionErrorCodeItem } from '../../shared/execution-error-code-item';
   selector: 'step-execution-errors',
   templateUrl: './execution-errors.component.html',
   styleUrls: ['./execution-errors.component.scss'],
+  standalone: false,
 })
 export class ExecutionErrorsComponent implements OnChanges {
   readonly ErrorDistributionStatus = ErrorDistributionStatus;
+
+  protected readonly distributionStatusItems = [ErrorDistributionStatus.MESSAGE, ErrorDistributionStatus.CODE];
 
   @Input() selectedErrorDistributionToggle: ErrorDistributionStatus = ErrorDistributionStatus.MESSAGE;
   @Output() selectedErrorDistributionToggleChange = new EventEmitter<ErrorDistributionStatus>();

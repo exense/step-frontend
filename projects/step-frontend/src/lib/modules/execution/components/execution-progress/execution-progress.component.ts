@@ -1,10 +1,23 @@
-import { Component, DestroyRef, forwardRef, inject, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  forwardRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  ViewEncapsulation,
+  DOCUMENT,
+} from '@angular/core';
 import {
   AlertType,
   AugmentedExecutionsService,
-  AutoDeselectStrategy,
+  BulkSelectionType,
   ControllerService,
   Dashlet,
+  EntityRefService,
+  entitySelectionStateProvider,
+  EntitySelectionStateUpdatable,
   Execution,
   ExecutionCloseHandleService,
   ExecutionSummaryDto,
@@ -13,12 +26,13 @@ import {
   IS_SMALL_SCREEN,
   Operation,
   PrivateViewPluginService,
-  RegistrationStrategy,
+  ReloadableDirective,
   ReportNode,
   ScheduledTaskTemporaryStorageService,
-  selectionCollectionProvider,
-  SelectionCollector,
+  SelectionList,
   SystemService,
+  TableDataSource,
+  TableLocalDataSource,
   TreeNodeUtilsService,
   TreeStateService,
   ViewRegistryService,
@@ -36,15 +50,16 @@ import {
   EXECUTION_TREE_PAGING_SETTINGS,
   ExecutionTreePagingService,
 } from '../../services/execution-tree-paging.service';
-import { DOCUMENT } from '@angular/common';
+
 import { ExecutionTabManagerService } from '../../services/execution-tab-manager.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ActiveExecution, ActiveExecutionsService } from '../../services/active-executions.service';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { ReportNodeExt } from '../../shared/report-node-ext';
 
 const R_ERROR_KEY = /\\\\u([\d\w]{4})/gi;
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
 
 enum UpdateSelection {
   ALL = 'all',
@@ -79,20 +94,21 @@ interface RefreshParams {
       provide: ExecutionCloseHandleService,
       useExisting: forwardRef(() => ExecutionProgressComponent),
     },
+    {
+      provide: EntityRefService,
+      useExisting: forwardRef(() => ExecutionProgressComponent),
+    },
     SingleExecutionPanelsService,
     ExecutionTreePagingService,
-    ...selectionCollectionProvider(
-      {
-        selectionKeyProperty: 'artefactID',
-        registrationStrategy: RegistrationStrategy.MANUAL,
-      },
-      AutoDeselectStrategy.KEEP_SELECTION,
-    ),
+    ...entitySelectionStateProvider('artefactID'),
     TreeStateService,
   ],
+  hostDirectives: [ReloadableDirective],
+  standalone: false,
+  encapsulation: ViewEncapsulation.None,
 })
 export class ExecutionProgressComponent
-  implements OnInit, ExecutionStateService, ExecutionCloseHandleService, OnDestroy
+  implements OnInit, ExecutionStateService, ExecutionCloseHandleService, OnDestroy, EntityRefService<Execution>
 {
   private _document = inject(DOCUMENT);
   private _executionService = inject(AugmentedExecutionsService);
@@ -101,8 +117,9 @@ export class ExecutionProgressComponent
   private _systemService = inject(SystemService);
   private _viewRegistry = inject(ViewRegistryService);
   private _executionTreeState = inject<TreeStateService<ReportNode, ReportTreeNode>>(TreeStateService);
-  public _executionPanels = inject(SingleExecutionPanelsService);
-  public _testCasesSelection = inject<SelectionCollector<string, ReportNode>>(SelectionCollector);
+  protected _executionPanels = inject(SingleExecutionPanelsService);
+  private _testCasesSelectionState =
+    inject<EntitySelectionStateUpdatable<string, ReportNode>>(EntitySelectionStateUpdatable);
   private _treeUtils = inject(ReportTreeNodeUtilsService);
   private _activeExecutions = inject(ActiveExecutionsService);
   private _executionTabManager = inject(ExecutionTabManagerService);
@@ -111,22 +128,25 @@ export class ExecutionProgressComponent
   private _destroyRef = inject(DestroyRef);
   private _currentExecutionTerminator$?: Subject<void>;
   private _scheduledTaskTemporaryStorage = inject(ScheduledTaskTemporaryStorageService);
-  readonly _isSmallScreen$ = inject(IS_SMALL_SCREEN);
+  protected readonly _isSmallScreen$ = inject(IS_SMALL_SCREEN);
 
   private isFirstUpdate = true;
   private isTreeInitialized = false;
 
-  readonly Panels = Panels;
-  readonly AlertType = AlertType;
+  protected readonly Panels = Panels;
+  protected readonly AlertType = AlertType;
 
-  tabs: Dashlet[] = [];
-  activeTab?: Dashlet;
+  protected tabs: Dashlet[] = [];
+  protected activeTab?: Dashlet;
 
+  private readonly executionInternal = signal<Execution | undefined>(undefined);
   execution?: Execution;
   testCases?: ReportNode[];
+  protected selectedTestCases?: ReportNode[];
+  testCasesDataSource?: TableDataSource<ReportNode>;
   keywordSearch?: string;
 
-  readonly _executionMessages = inject(ViewRegistryService).getDashlets('execution/messages');
+  protected readonly _executionMessages = inject(ViewRegistryService).getDashlets('execution/legacy/messages');
 
   progress?: ExecutionSummaryDto;
   testCasesProgress?: ExecutionSummaryDto;
@@ -136,9 +156,21 @@ export class ExecutionProgressComponent
   currentOperations: Operation[] = [];
   selectedErrorDistributionToggle = ErrorDistributionStatus.MESSAGE;
 
-  showAutoRefreshButton = false;
+  protected showAutoRefreshButton = false;
 
-  readonly includedTestcases$: Observable<IncludeTestcases | undefined> = this._testCasesSelection.selected$.pipe(
+  private selectionList?: SelectionList<string, ReportNode>;
+
+  private selected$ = toObservable(this._testCasesSelectionState.selectedKeys).pipe(
+    map((selectedKeys) => Array.from(selectedKeys)),
+  );
+
+  setupTableSelectionList(list?: SelectionList<string, ReportNode>): void {
+    this.selectionList = list;
+  }
+
+  readonly currentEntity = this.executionInternal.asReadonly();
+
+  protected readonly includedTestcases$: Observable<IncludeTestcases | undefined> = this.selected$.pipe(
     map((ids) => {
       const testCases = this.testCases || [];
       if (ids.length === testCases.length) {
@@ -156,18 +188,14 @@ export class ExecutionProgressComponent
   );
 
   executionId?: string;
-  activeExecution?: ActiveExecution;
+  protected activeExecution?: ActiveExecution;
   protected activeTabId?: string;
 
   showNodeInTree(nodeId: string): void {
-    this._controllerService
-      .getReportNodePath(nodeId)
+    this._treeUtils
+      .getPathToNode(nodeId)
       .pipe(
         tap(() => this.selectTab('tree')),
-        map((nodes) => {
-          nodes.shift();
-          return nodes.map((node) => node.id!);
-        }),
         switchMap((path) => {
           const finalNodeId = path[path.length - 1];
           return this._executionTreeState.expandNode(path).pipe(map(() => finalNodeId));
@@ -186,9 +214,13 @@ export class ExecutionProgressComponent
         }),
         filter((node) => !!node),
         tap((node) => {
-          this._testCasesSelection.clear();
           if (node!.resolvedArtefact) {
-            this._testCasesSelection.selectById(node!.resolvedArtefact.id!);
+            this._testCasesSelectionState.updateSelection({
+              keys: [node!.resolvedArtefact.id!],
+              selectionType: BulkSelectionType.INDIVIDUAL,
+            });
+          } else {
+            this._testCasesSelectionState.updateSelection({ keys: [], selectionType: BulkSelectionType.NONE });
           }
         }),
         tap((node) => {
@@ -212,8 +244,7 @@ export class ExecutionProgressComponent
   }
 
   drillDownTestCase(id: string): void {
-    this._testCasesSelection.clear();
-    this._testCasesSelection.selectById(id);
+    this._testCasesSelectionState.updateSelection({ keys: [id], selectionType: BulkSelectionType.INDIVIDUAL });
     this._executionPanels.enablePanel(Panels.STEPS, true);
     this._executionPanels.setShowPanel(Panels.STEPS, true);
     this.scrollToPanel(Panels.STEPS);
@@ -224,7 +255,7 @@ export class ExecutionProgressComponent
     this.keywordSearch = escapeRegExp(error);
   }
 
-  selectTab(tabId: string, isInitialize?: boolean): void {
+  protected selectTab(tabId: string, isInitialize?: boolean): void {
     this.activeTabId = tabId;
     this.activeTab = this.tabs.find((tab) => tab.id === tabId);
     const routeUrl = this._activatedRoute.snapshot.url;
@@ -242,7 +273,7 @@ export class ExecutionProgressComponent
     this._executionTabManager.handleTabClose(executionId, openList);
   }
 
-  handleTaskSchedule(task: ExecutiontTaskParameters): void {
+  protected handleTaskSchedule(task: ExecutiontTaskParameters): void {
     const temporaryId = this._scheduledTaskTemporaryStorage.set(task);
     this._router.navigate([{ outlets: { modal: ['schedule', temporaryId] } }], { relativeTo: this._activatedRoute });
   }
@@ -289,6 +320,7 @@ export class ExecutionProgressComponent
   private initRefreshExecution(): void {
     this._executionPanels.initialize(this.executionId!);
     this.activeExecution!.execution$.pipe(takeUntil(this._currentExecutionTerminator$!)).subscribe((execution) => {
+      this.executionInternal.set(execution);
       this.execution = execution;
       const isExecutionCompleted = execution.status === 'ENDED';
       this.showAutoRefreshButton = !isExecutionCompleted;
@@ -309,7 +341,7 @@ export class ExecutionProgressComponent
   private initTabs(): void {
     this.tabs = this._viewRegistry
       .getDashlets('executionTabMigrated')
-      .filter((dashlet) => !!dashlet?.isEnabledFct && dashlet.isEnabledFct());
+      .filter((dashlet) => !!dashlet?.isEnabledFunction && dashlet.isEnabledFunction());
     let tabToSelect = this.tabs[0]?.id;
     if (this.activeTabId) {
       let foundTab = this.tabs.find((tab) => tab.id === this.activeTabId);
@@ -323,9 +355,10 @@ export class ExecutionProgressComponent
 
   private determineDefaultSelection(testCases?: ReportNode[]): void {
     testCases = testCases ?? this.testCases;
-    if (!testCases || !this.execution) {
+    if (!testCases || testCases.length === 0 || !this.execution) {
       return;
     }
+
     const selectedTestCases = testCases.filter((value) => {
       const artefactFilter = this.execution?.executionParameters?.artefactFilter;
       if (!artefactFilter) {
@@ -340,7 +373,34 @@ export class ExecutionProgressComponent
           return true;
       }
     });
-    this._testCasesSelection.select(...selectedTestCases);
+
+    this.testCases = this.mergeReportNodes(this.testCases || [], testCases || []);
+    this.selectedTestCases = this.mergeReportNodes(this.selectedTestCases || [], selectedTestCases || []);
+
+    setTimeout(() => {
+      if (this.selectedTestCases?.length === this.testCases?.length) {
+        this.selectionList?.selectAll?.();
+      } else {
+        const ids = !!this.selectedTestCases ? (this.selectedTestCases.map((item) => item.artefactID) as string[]) : [];
+        this.selectionList?.selectIds?.(ids);
+      }
+    }, 250);
+  }
+
+  private mergeReportNodes(testcases1: ReportNode[], testcases2: ReportNode[]): ReportNode[] {
+    const existingIds = new Set(testcases1.map((node) => node.artefactID));
+    const merged = [...testcases1];
+
+    for (const node of testcases2) {
+      if (!node.artefactID || !existingIds.has(node.artefactID)) {
+        merged.push(node);
+        if (node.artefactID) {
+          existingIds.add(node.artefactID);
+        }
+      }
+    }
+
+    return merged;
   }
 
   private prepareRefreshParams(params?: RefreshParams): RefreshParams {
@@ -411,9 +471,10 @@ export class ExecutionProgressComponent
         const oldTestCasesIds = (this.testCases ?? []).map((testCase) => testCase.id);
         const newTestCases = reportNodes.filter((testCase) => !oldTestCasesIds.includes(testCase.id));
         this.testCases = reportNodes;
-        this._testCasesSelection.registerPossibleSelectionManually(this.testCases);
+        this.setupTestCasesDataSource(reportNodes);
         if (updateSelection !== UpdateSelection.NONE) {
-          this.determineDefaultSelection(updateSelection === UpdateSelection.ONLY_NEW ? newTestCases : reportNodes);
+          const testCases = updateSelection === UpdateSelection.ONLY_NEW ? newTestCases : reportNodes;
+          this.determineDefaultSelection(testCases);
         }
       });
   }
@@ -459,8 +520,31 @@ export class ExecutionProgressComponent
   private scrollToPanel(panel: Panels): void {
     const panelId = this._executionPanels.getPanelId(panel);
     const element = this._document.querySelector(`#${panelId}`);
-    if (element) {
-      element.scrollIntoView();
+    element?.scrollIntoView?.();
+  }
+
+  private setupTestCasesDataSource(testCases?: ReportNode[]): void {
+    testCases = (testCases ?? []).map(
+      (item) =>
+        ({
+          ...item,
+          idObjectValue: new String(item.id),
+        }) as ReportNodeExt,
+    );
+    this.testCasesDataSource = new TableLocalDataSource<ReportNode>(
+      testCases,
+      TableLocalDataSource.configBuilder<ReportNode>()
+        .addSearchStringRegexPredicate('status', (item) => item.status)
+        .build(),
+    );
+    if (testCases.length > 0 && testCases.length === this._testCasesSelectionState.selectedSize()) {
+      const isAllIncluded = testCases.reduce(
+        (result, testCase) => result && this._testCasesSelectionState.isSelected(testCase),
+        true,
+      );
+      if (isAllIncluded) {
+        this.selectionList?.selectAll?.();
+      }
     }
   }
 }

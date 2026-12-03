@@ -1,9 +1,7 @@
 import { Component, forwardRef, inject } from '@angular/core';
 import {
   AugmentedKeywordsService,
-  AutoDeselectStrategy,
   Keyword,
-  selectionCollectionProvider,
   tablePersistenceConfigProvider,
   STORE_ALL,
   FunctionActionsService,
@@ -11,8 +9,10 @@ import {
   FunctionConfigurationApiService,
   DialogParentService,
   IsUsedByDialogService,
-  CustomCellRegistryService,
   tableColumnsConfigProvider,
+  entitySelectionStateProvider,
+  IDE_MODE,
+  AutomationPackagePermission,
 } from '@exense/step-core';
 import { FunctionConfigurationApiImplService } from '../../injectables/function-configuration-api-impl.service';
 
@@ -27,7 +27,7 @@ import { FunctionConfigurationApiImplService } from '../../injectables/function-
       entityScreenDefaultVisibleFields: ['attributes.name'],
     }),
     tablePersistenceConfigProvider('functionList', STORE_ALL),
-    ...selectionCollectionProvider<string, Keyword>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER),
+    ...entitySelectionStateProvider<string, Keyword>('id'),
     {
       provide: FunctionConfigurationApiService,
       useClass: FunctionConfigurationApiImplService,
@@ -37,34 +37,36 @@ import { FunctionConfigurationApiImplService } from '../../injectables/function-
       useExisting: forwardRef(() => FunctionListComponent),
     },
   ],
+  standalone: false,
 })
 export class FunctionListComponent implements DialogParentService {
+  protected readonly _isIdeMode = inject(IDE_MODE);
   private _functionApiService = inject(AugmentedKeywordsService);
   private _functionActions = inject(FunctionActionsService);
   private _keywordExecutor = inject(KeywordExecutorService);
   private _isUsedByDialog = inject(IsUsedByDialogService);
 
-  readonly _hasPackages = !!inject(CustomCellRegistryService).getItemInfo('functionPackageLink');
-  readonly dataSource = this._functionApiService.createFilteredTableDataSource();
+  protected readonly dataSource = this._functionApiService.createFilteredTableDataSource();
   readonly returnParentUrl = '/functions';
+  protected readonly AutomationPackagePermission = AutomationPackagePermission;
 
   dialogSuccessfullyClosed(): void {
     this.dataSource.reload();
   }
 
-  editFunction(keyword: Keyword): void {
+  protected editFunction(keyword: Keyword): void {
     this._functionActions.openFunctionEditor(keyword).subscribe();
   }
 
-  executeFunction(id: string): void {
+  protected executeFunction(id: string): void {
     this._keywordExecutor.executeKeyword(id);
   }
 
-  duplicateFunction(id: string): void {
+  protected duplicateFunction(id: string): void {
     this._functionApiService.cloneFunction(id).subscribe(() => this.dataSource.reload());
   }
 
-  deleteFunction(id: string, name: string): void {
+  protected deleteFunction(id: string, name: string): void {
     this._functionActions.openDeleteFunctionDialog(id, name).subscribe((result) => {
       if (result) {
         this.dataSource.reload();
@@ -72,7 +74,7 @@ export class FunctionListComponent implements DialogParentService {
     });
   }
 
-  lookUp(id: string, name: string): void {
+  protected lookUp(id: string, name: string): void {
     this._isUsedByDialog.displayDialog(`Keyword "${name}" is used by`, 'KEYWORD_ID', id);
   }
 }

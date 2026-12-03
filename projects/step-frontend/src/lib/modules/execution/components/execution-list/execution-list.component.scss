@@ -9,10 +9,6 @@ step-execution-list {
     @include core.table-header;
   }
 
-  th.actions-column-settings-container .header-cell-container {
-    justify-content: flex-end !important;
-  }
-
   step-report-node-icon.is-importing {
     visibility: hidden;
   }
@@ -22,8 +18,8 @@ step-execution-list {
   }
 
   .description-cell {
-    entity-icon {
-      margin-right: 5px;
+    step-report-node-icon {
+      margin-right: 0.5rem;
     }
 
     a {
@@ -38,5 +34,9 @@ step-execution-list {
 
   td.execution-time-cell {
     width: 0;
+  }
+
+  thead > tr:first-child .header-cell-container step-icon {
+    margin-left: 0.5rem;
   }
 }

@@ -1,0 +1,12 @@
+<div>
+  @if (newData | async; as x) {
+    <step-history-nodes
+      [nodesCount]="8"
+      [nodesSize]="40"
+      [showTooltip]="true"
+      [showTimestamps]="true"
+      [currentNode]="x.currentNode"
+      [pastNodes]="x.pastNodes"
+    />
+  }
+</div>

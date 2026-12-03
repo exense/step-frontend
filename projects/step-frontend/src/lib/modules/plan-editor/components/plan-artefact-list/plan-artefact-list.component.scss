@@ -1,12 +1,17 @@
-.artefact-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+@use 'projects/step-frontend/styles/common-mixins' as common;
 
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+step-plan-artefact-list {
+  @include common.plan-editor-control-selections(false);
+  .artefact-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .icon-cell {
+    width: 1%;
+    step-icon {
+      margin-right: 0.3rem;
+    }
+  }
 }

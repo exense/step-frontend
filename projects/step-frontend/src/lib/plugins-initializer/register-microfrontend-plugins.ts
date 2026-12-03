@@ -1,4 +1,4 @@
-import { loadRemoteModule, LoadRemoteModuleOptions } from '@angular-architects/module-federation';
+import { loadRemoteModule, LoadRemoteModuleOptions } from '@angular-architects/native-federation';
 import { Injector, Type } from '@angular/core';
 import { CompiledModule, compileModule, registerCompiledModules } from './shared/module-utils';
 
@@ -18,6 +18,9 @@ const loadModule = async (entryPoint: string): Promise<PluginCtx | undefined> =>
     if (href.includes('#')) {
       href = href.substring(0, href.indexOf('#'));
     }
+    if (href.includes('?')) {
+      href = href.substring(0, href.indexOf('?'));
+    }
     if (!href.endsWith('/')) {
       href += '/';
     }
@@ -25,7 +28,7 @@ const loadModule = async (entryPoint: string): Promise<PluginCtx | undefined> =>
     const remoteEntry = href + entryPoint;
 
     const options: LoadRemoteModuleOptions = {
-      type: 'module',
+      // type: 'module',
       exposedModule: './Module',
       remoteEntry,
     };

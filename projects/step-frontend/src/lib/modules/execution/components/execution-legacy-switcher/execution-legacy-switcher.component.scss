@@ -1,0 +1,8 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'sass:map';
+
+.legacy-execution-report {
+  height: 3.5rem;
+  display: flex;
+  align-items: center;
+}

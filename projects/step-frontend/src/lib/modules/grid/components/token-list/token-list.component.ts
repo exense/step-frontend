@@ -6,6 +6,7 @@ import {
   TokenWrapper,
   tablePersistenceConfigProvider,
   STORE_ALL,
+  TableIndicatorMode,
 } from '@exense/step-core';
 import { FlatObjectStringFormatPipe } from '../../pipes/flat-object-format.pipe';
 
@@ -14,6 +15,7 @@ import { FlatObjectStringFormatPipe } from '../../pipes/flat-object-format.pipe'
   templateUrl: './token-list.component.html',
   styleUrls: ['./token-list.component.scss'],
   providers: [tablePersistenceConfigProvider('tokenList', STORE_ALL)],
+  standalone: false,
 })
 export class TokenListComponent {
   private _gridService = inject(GridService);
@@ -61,4 +63,6 @@ export class TokenListComponent {
       this.loadTable();
     });
   }
+
+  protected readonly TableIndicatorMode = TableIndicatorMode;
 }

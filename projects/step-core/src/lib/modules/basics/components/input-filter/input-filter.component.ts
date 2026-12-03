@@ -1,16 +1,6 @@
-import {
-  Component,
-  ElementRef,
-  forwardRef,
-  inject,
-  Input,
-  OnChanges,
-  OnInit,
-  signal,
-  SimpleChanges,
-} from '@angular/core';
+import { Component, ElementRef, forwardRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormControl } from '@angular/forms';
-import { debounceTime, filter, merge, Observable, of } from 'rxjs';
+import { filter, merge, Observable, of } from 'rxjs';
 import { BaseFilterComponent } from '../base-filter/base-filter.component';
 
 @Component({
@@ -23,15 +13,20 @@ import { BaseFilterComponent } from '../base-filter/base-filter.component';
       useExisting: forwardRef(() => InputFilterComponent),
     },
   ],
+  standalone: false,
 })
-export class InputFilterComponent extends BaseFilterComponent<string> implements OnChanges, OnInit {
-  private _elRef = inject<ElementRef<HTMLElement>>(ElementRef);
+export class InputFilterComponent extends BaseFilterComponent<string> implements OnInit {
+  readonly externalSearchValue = input<string>();
+
+  private readonly _elRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected useRegexSwitcher = signal(false);
 
-  @Input() externalSearchValue?: string;
-
   override ngOnInit(): void {
+    const value = this.externalSearchValue();
+    if (value) {
+      this.filterControl.setValue(value);
+    }
     super.ngOnInit();
     // The attribute check has been used instead of injection, because
     // attempt to inject FilterConnect inside InputFilter will cause DI cycle, as
@@ -39,6 +34,8 @@ export class InputFilterComponent extends BaseFilterComponent<string> implements
     this.useRegexSwitcher.set(this._elRef.nativeElement.hasAttribute('stepfilterconnect'));
   }
 
+  /*
+  This is the part of SED-3233
   ngOnChanges(changes: SimpleChanges): void {
     const cExternalSearchValue = changes['externalSearchValue'];
     if (
@@ -51,11 +48,11 @@ export class InputFilterComponent extends BaseFilterComponent<string> implements
       }
     }
   }
+*/
 
   protected override createControlChangeStream(control: FormControl<string>): Observable<string> {
     const initialValue$ = of(control.value).pipe(filter((value) => !!value));
-    const valueChanges$ = control.valueChanges.pipe(debounceTime(200));
-    return merge(initialValue$, valueChanges$);
+    return merge(initialValue$, control.valueChanges);
   }
 
   protected override handleChange(value: string): void {

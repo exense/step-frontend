@@ -2,39 +2,44 @@ import { CollectionViewer } from '@angular/cdk/collections';
 import {
   BehaviorSubject,
   catchError,
+  concat,
   debounceTime,
-  exhaustMap,
+  distinctUntilChanged,
   filter,
+  finalize,
   map,
   Observable,
   of,
   shareReplay,
   startWith,
   Subject,
+  switchMap,
   takeUntil,
   tap,
 } from 'rxjs';
 import {
-  SortDirection,
-  TableRequestData,
-  TableApiWrapperService,
-  TableResponseGeneric,
-  TableRequestFilter,
   OQLFilter,
-  TableParameters,
+  SortDirection,
   StepDataSourceReloadOptions,
+  TableApiWrapperService,
+  TableParameters,
+  TableRequestData,
+  TableRequestFilter,
+  TableResponseGeneric,
 } from '../../../client/step-client-module';
 import { TableDataSource, TableFilterOptions, TableGetDataOptions } from './table-data-source';
 import { SearchValue } from './search-value';
 import { FilterCondition } from './filter-condition';
+import { RequestContainer } from '../types/request-container';
 
 export class TableRequestInternal {
   columns: string[];
   searchBy?: { column: string; value: SearchValue }[];
-  orderBy?: { column: string; order: 'asc' | 'desc' };
+  orderBy?: { column: string; order: 'asc' | 'desc' }[];
   start?: number;
   length?: number;
   filter?: string;
+  calculateCounts?: boolean;
   params?: TableParameters;
 
   constructor(data?: Partial<TableRequestInternal>) {
@@ -45,6 +50,7 @@ export class TableRequestInternal {
     this.length = data?.length || undefined;
     this.filter = data?.filter || undefined;
     this.params = data?.params || undefined;
+    this.calculateCounts = data?.calculateCounts || undefined;
   }
 }
 
@@ -72,9 +78,11 @@ const convertFilter = (field: string, searchValue: SearchValue): Array<TableRequ
 };
 
 const convertTableRequest = (req: TableRequestInternal): TableRequestData => {
+  const columns = req.columns ?? [];
   const result: TableRequestData = {
     skip: req.start || 0,
     limit: req.length || 10,
+    calculateCounts: req.calculateCounts ?? true,
   };
 
   const filters = (req.searchBy || [])
@@ -86,15 +94,19 @@ const convertTableRequest = (req: TableRequestInternal): TableRequestData => {
     result.filters = filters;
   }
 
-  result.sort = req.orderBy
-    ? {
-        field: req.orderBy.column,
-        direction: req.orderBy.order === 'asc' ? SortDirection.ASCENDING : SortDirection.DESCENDING,
-      }
-    : {
-        field: req.columns[0],
+  if (req.orderBy) {
+    result.sort = req.orderBy.map(({ column, order }) => ({
+      field: column,
+      direction: order === 'asc' ? SortDirection.ASCENDING : SortDirection.DESCENDING,
+    }));
+  } else if (columns.length > 0) {
+    result.sort = [
+      {
+        field: columns[0],
         direction: SortDirection.ASCENDING,
-      };
+      },
+    ];
+  }
 
   if (req.filter) {
     const oql: OQLFilter = { oql: req.filter };
@@ -108,57 +120,67 @@ const convertTableRequest = (req: TableRequestInternal): TableRequestData => {
   return result;
 };
 
-interface RequestContainer extends StepDataSourceReloadOptions {
-  request: TableRequestInternal;
-}
-
 export class TableRemoteDataSource<T> implements TableDataSource<T> {
   private _terminator$ = new Subject<void>();
-  private _inProgress$ = new BehaviorSubject<boolean>(false);
-  readonly inProgress$ = this._inProgress$.asObservable();
+  private inProgressInternal$ = new BehaviorSubject<boolean>(false);
+  readonly inProgress$ = this.inProgressInternal$.pipe(distinctUntilChanged());
   private isSharable = false;
   private isSkipOngoingRequest?: boolean;
-  private _request$ = new BehaviorSubject<RequestContainer | undefined>(undefined);
-  private _response$: Observable<TableResponseGeneric<T> | null> = this._request$.pipe(
+  private currentRequestTerminator$?: Subject<void>;
+  private requestRef$?: Observable<TableResponseGeneric<T> | null>;
+  private _request$ = new BehaviorSubject<RequestContainer<TableRequestData> | undefined>(undefined);
+  private _response$: Observable<TableResponseGeneric<T> | null | undefined> = this._request$.pipe(
     tap((x) => {
       this.isSkipOngoingRequest = false;
     }),
     filter((x) => !!x),
-    debounceTime(500),
-    map((x) => {
-      const request = convertTableRequest(x!.request);
-
-      // Don't show progress bar, when immediateHideProgress flag is passed
-      // or hideProgress is passed and there is no in progress current operation
-      let inProgress = true;
-      if (!!x?.immediateHideProgress || (!!x?.hideProgress && !this._inProgress$.value)) {
-        inProgress = false;
+    tap((x) => {
+      if (x.immediateHideProgress) {
+        this.inProgressInternal$.next(false);
       }
 
-      return { request, inProgress };
+      if (!x.hideProgress) {
+        this.inProgressInternal$.next(true);
+      }
     }),
-    tap((x) => {
-      this._inProgress$.next(x.inProgress);
-    }),
-    exhaustMap((x) =>
-      this._rest.requestTable<T>(this._tableId, x.request).pipe(
-        catchError((err) => {
-          return of(null);
+    debounceTime(200),
+    switchMap((x) => {
+      if (!x.isForce && this.requestRef$) {
+        // return the current request
+        return this.requestRef$;
+      }
+
+      const isProgressTriggered = !x.hideProgress;
+
+      this.terminateCurrentRequest();
+      this.inProgressInternal$.next(isProgressTriggered);
+      this.currentRequestTerminator$ = new Subject();
+      this.requestRef$ = this.doRequest(x).pipe(
+        finalize(() => {
+          if (isProgressTriggered) {
+            this.inProgressInternal$.next(false);
+          }
+          this.requestRef$ = undefined;
         }),
-      ),
-    ),
-    tap(() => {
-      this._inProgress$.next(false);
+        takeUntil(this.currentRequestTerminator$),
+        // 1. shareReplay is required, when the current requires is returning
+        // without shareReplay the new api call will be initiated
+        // 2. currentRequestTerminator$ is required to stop the current request explicitly
+        // when the new one is created
+        shareReplay(1),
+      );
+
+      return isProgressTriggered ? concat(of(undefined), this.requestRef$) : this.requestRef$;
     }),
-    startWith(null),
+    startWith(undefined),
     shareReplay(1),
     filter(() => !this.isSkipOngoingRequest),
     takeUntil(this._terminator$),
-  ) as Observable<TableResponseGeneric<T> | null>;
+  );
   readonly data$: Observable<T[]> = this._response$.pipe(map((r) => r?.data || []));
 
-  readonly total$ = this._response$.pipe(map((r) => r?.recordsTotal || 0));
-  readonly totalFiltered$ = this._response$.pipe(map((r) => r?.recordsFiltered || 0));
+  readonly totalFiltered$ = this._response$.pipe(map((r) => (r === undefined ? null : r?.recordsFiltered || 0)));
+  readonly hasNext$ = this._response$.pipe(map((r) => r?.hasNext || false));
   readonly forceNavigateToFirstPage$ = this._response$.pipe(
     map((r) => {
       const recordsInPage = (r?.data || []).length;
@@ -168,21 +190,28 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     filter((forceNavigate) => forceNavigate === true),
   );
 
-  private filters: { [key: string]: SearchValue } = {};
+  private filters: Record<string, SearchValue> = {};
 
   constructor(
-    private _tableId: string,
+    readonly tableId: string,
     private _rest: TableApiWrapperService,
-    private _requestColumnsMap: Record<string, string>,
-    private _filters?: Record<string, string[]>,
+    private _requestColumnsMap: Record<string, string | string[]>,
+    private _filters?: Record<string, string | string[] | SearchValue>,
+    private _options?: {
+      includeGlobalEntities?: boolean;
+    },
   ) {
     if (_filters) {
       for (const key in _filters) {
         const filter = _filters[key];
-        if (filter.length === 1) {
-          this.filters[key] = filter[0];
+        if (filter instanceof Array) {
+          if (filter.length === 1) {
+            this.filters[key] = filter[0];
+          } else {
+            this.filters[key] = { value: `(${filter.join('|')})`, regex: true };
+          }
         } else {
-          this.filters[key] = { value: `(${filter.join('|')})`, regex: true };
+          this.filters[key] = filter;
         }
       }
     }
@@ -204,10 +233,24 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   }
 
   destroy(): void {
+    this.inProgressInternal$.complete();
     this._request$.complete();
-    this._inProgress$.complete();
     this._terminator$.next();
     this._terminator$.complete();
+    this.terminateCurrentRequest();
+  }
+
+  private terminateCurrentRequest(): void {
+    this.currentRequestTerminator$?.next?.();
+    this.currentRequestTerminator$?.complete?.();
+    this.currentRequestTerminator$ = undefined;
+    this.requestRef$ = undefined;
+  }
+
+  private doRequest({ request }: RequestContainer<TableRequestData>): Observable<TableResponseGeneric<T> | null> {
+    return this._rest
+      .requestTable<T>(this.tableId, request!, this._options?.includeGlobalEntities)
+      .pipe(catchError((err) => of(null)));
   }
 
   private createInternalRequestObject({ params, filter, search }: TableFilterOptions = {}): TableRequestInternal {
@@ -216,9 +259,13 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     }
 
     const tableRequest: TableRequestInternal = new TableRequestInternal({
-      columns: Object.values(this._requestColumnsMap),
-      searchBy: Object.entries(search || {}).map(([name, value]) => {
-        const column = this._requestColumnsMap[name] ?? name;
+      columns: Object.values(this._requestColumnsMap).reduce((res: string[], value: string | string[]) => {
+        const items: string[] = value instanceof Array ? value : [value];
+        return res.concat(items);
+      }, []) as string[],
+      searchBy: Object.entries(search ?? {}).map(([name, value]) => {
+        const col = this._requestColumnsMap[name] ?? name;
+        const column = col instanceof Array ? col[0] : col;
         return { column, value };
       }),
     });
@@ -235,15 +282,25 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   }
 
   getTableData(options?: TableGetDataOptions): void;
-  getTableData(req: TableRequestInternal): void;
-  getTableData(reqOrOptions: TableRequestInternal | TableGetDataOptions | undefined): void {
+  getTableData(req: TableRequestInternal, isForce?: boolean): void;
+  getTableData(reqOrOptions: TableRequestInternal | TableGetDataOptions | undefined, isForce?: boolean): void {
     if (reqOrOptions instanceof TableRequestInternal) {
-      const req = reqOrOptions as TableRequestInternal;
-      this._request$.next({ request: req });
+      const req = convertTableRequest(reqOrOptions);
+      this._request$.next({ request: req, isForce });
       return;
     }
 
-    let { page, sort, search, params, filter } = (reqOrOptions || {}) as TableGetDataOptions;
+    let {
+      page,
+      sort,
+      search,
+      params,
+      filter,
+      calculateCounts,
+      isForce: isForceOptions,
+      hideProgress,
+      immediateHideProgress,
+    } = (reqOrOptions || {}) as TableGetDataOptions;
 
     const tableRequest = this.createInternalRequestObject({ search, filter, params });
 
@@ -254,21 +311,36 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
 
     const order = sort?.direction;
     if (order) {
-      const column = this._requestColumnsMap[sort!.active];
-      tableRequest.orderBy = column ? { column, order } : undefined;
+      const col = this._requestColumnsMap[sort!.active];
+      if (!col) {
+        tableRequest.orderBy = undefined;
+      } else if (col instanceof Array) {
+        tableRequest.orderBy = col.map((column) => ({ column, order }));
+      } else {
+        tableRequest.orderBy = [{ column: col, order }];
+      }
     }
 
-    this.getTableData(tableRequest);
+    if (calculateCounts !== undefined) {
+      tableRequest.calculateCounts = calculateCounts;
+    }
+
+    const request = convertTableRequest(tableRequest);
+    this._request$.next({ request, isForce: isForceOptions, hideProgress, immediateHideProgress });
   }
 
   setColumnMap(key: string, value: string): void {
     this._requestColumnsMap[key] = value;
   }
 
-  reload(reloadOptions?: StepDataSourceReloadOptions) {
-    let val = this._request$.value ?? { request: {} as TableRequestInternal };
+  reload(reloadOptions?: StepDataSourceReloadOptions): void {
+    let val = this._request$.value;
+    if (!val?.request) {
+      val = { request: convertTableRequest(this.createInternalRequestObject()) };
+    }
     val.hideProgress = reloadOptions?.hideProgress;
     val.immediateHideProgress = reloadOptions?.immediateHideProgress;
+    val.isForce = reloadOptions?.isForce;
     this._request$.next(val);
   }
 
@@ -289,7 +361,20 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     delete tableRequest.skip;
     delete tableRequest.limit;
 
-    this._rest.exportAsCSV(this._tableId, fields, tableRequest).subscribe();
+    this._rest.exportAsCSV(this.tableId, fields, tableRequest).subscribe();
+  }
+
+  getCurrentRequest(): TableRequestData | undefined {
+    const request = this._request$?.value?.request;
+    if (!request) {
+      return undefined;
+    }
+    return {
+      ...request,
+      filters: request?.filters?.map?.((filter) => ({ ...filter })),
+      sort: !!request.sort ? [...request.sort] : undefined,
+      tableParameters: !!request.tableParameters ? { ...request.tableParameters } : undefined,
+    };
   }
 
   skipOngoingRequest(): void {

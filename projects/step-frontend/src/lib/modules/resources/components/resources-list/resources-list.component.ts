@@ -1,28 +1,30 @@
 import { Component, forwardRef, inject } from '@angular/core';
 import {
-  AugmentedParametersService,
   AugmentedResourcesService,
-  AutoDeselectStrategy,
   DialogParentService,
+  EntityRefDirective,
+  entitySelectionStateProvider,
   Resource,
   ResourceDialogsService,
   ResourceInputBridgeService,
-  selectionCollectionProvider,
+  StepCoreModule,
   STORE_ALL,
   tableColumnsConfigProvider,
   tablePersistenceConfigProvider,
 } from '@exense/step-core';
+import { RESOURCE_FILTER } from '../../types/constants';
 
 @Component({
   selector: 'step-resources-list',
   templateUrl: './resources-list.component.html',
   styleUrls: ['./resources-list.component.scss'],
+  imports: [StepCoreModule, EntityRefDirective],
   providers: [
     tableColumnsConfigProvider({
       entityTableRemoteId: AugmentedResourcesService.RESOURCES_TABLE_ID,
     }),
     tablePersistenceConfigProvider('resourceList', STORE_ALL),
-    ...selectionCollectionProvider<string, Resource>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER),
+    ...entitySelectionStateProvider<string, Resource>('id'),
     {
       provide: DialogParentService,
       useExisting: forwardRef(() => ResourcesListComponent),
@@ -34,6 +36,7 @@ export class ResourcesListComponent implements DialogParentService {
   private _resourcesService = inject(AugmentedResourcesService);
   private _resourceInputBridgeService = inject(ResourceInputBridgeService);
 
+  readonly RESOURCE_FILTER = RESOURCE_FILTER;
   readonly dataSource = this._resourcesService.createDataSource();
 
   readonly returnParentUrl = '/resources';

@@ -10,7 +10,7 @@ import {
   StepDataSource,
   TableApiWrapperService,
   TableRemoteDataSourceFactoryService,
-} from '../../table/step-table-client.module';
+} from '../../table';
 import { map, Observable } from 'rxjs';
 
 @Injectable({
@@ -37,14 +37,24 @@ export class AugmentedControllerService extends ControllerService implements Htt
     });
   }
 
+  getReportNodesWithErrors(id: string): Observable<ReportNode[]> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/controller/reportnode/{id}/descendants-with-errors',
+      path: { id },
+    });
+  }
+
   getReportNodes<T extends TableParameters>(tableParameters: T): Observable<ReportNode[]> {
     return this._tableApi
       .requestTable<ReportNode>(this.REPORT_TABLE_ID, {
         skip: 0,
-        sort: {
-          field: 'executionTime',
-          direction: SortDirection.DESCENDING,
-        },
+        sort: [
+          {
+            field: 'executionTime',
+            direction: SortDirection.DESCENDING,
+          },
+        ],
         tableParameters,
       })
       .pipe(map((response) => response.data));

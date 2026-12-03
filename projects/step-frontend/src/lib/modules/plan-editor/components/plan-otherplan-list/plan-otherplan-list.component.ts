@@ -1,13 +1,18 @@
-import { Component, inject, output, ViewEncapsulation } from '@angular/core';
+import { Component, computed, effect, inject, output, viewChild, ViewEncapsulation } from '@angular/core';
 import {
   AugmentedPlansService,
-  tableColumnsConfigProvider,
-  AutoDeselectStrategy,
+  BulkSelectionType,
+  EntitySelectionState,
+  entitySelectionStateProvider,
   Plan,
-  selectionCollectionProvider,
-  SelectionCollector,
+  PlanEditorService,
+  SelectionList,
+  TableApiWrapperService,
+  tableColumnsConfigProvider,
+  TableRemoteDataSource,
 } from '@exense/step-core';
-import { map } from 'rxjs';
+import { catchError, filter, map, Observable, of, switchMap } from 'rxjs';
+import { createActivatableEntitiesTableParams } from '../../injectables/activatable-entities-table-params';
 
 @Component({
   selector: 'step-plan-otherplan-list',
@@ -15,7 +20,7 @@ import { map } from 'rxjs';
   styleUrls: ['./plan-otherplan-list.component.scss'],
   encapsulation: ViewEncapsulation.None,
   providers: [
-    ...selectionCollectionProvider<string, Plan>('id', AutoDeselectStrategy.KEEP_SELECTION),
+    ...entitySelectionStateProvider<string, Plan>('id'),
     tableColumnsConfigProvider({
       entityTableRemoteId: 'planEditorOtherPlanTable',
       entityScreenId: 'plan',
@@ -23,27 +28,67 @@ import { map } from 'rxjs';
       customColumnOptions: ['noEditorLink', 'noDescriptionHint'],
     }),
   ],
+  host: {
+    class: 'plan-editor-control-selections',
+  },
+  standalone: false,
 })
 export class PlanOtherplanListComponent {
-  private _selectionCollector = inject<SelectionCollector<string, Plan>>(SelectionCollector);
+  private _selectionState = inject<EntitySelectionState<string, Plan>>(EntitySelectionState);
+  private _tableApi = inject(TableApiWrapperService);
+  private _planEditorService = inject(PlanEditorService);
 
-  readonly dataSource = inject(AugmentedPlansService).getPlansTableDataSource();
+  private reloadTargetExecutionParametersEffect = effect(() => {
+    this._planEditorService.targetExecutionParameters();
+    this.dataSource.reload({ immediateHideProgress: true });
+  });
 
-  readonly hasSelection$ = this._selectionCollector.length$.pipe(map((length) => length > 0));
+  protected readonly dataSource = inject(
+    AugmentedPlansService,
+  ).getPlansTableDataSource() as TableRemoteDataSource<Plan>;
 
-  /** @Output **/
-  addPlans = output<string[]>();
+  private selectionList = viewChild('selectionList', { read: SelectionList<string, Plan> });
 
-  addPlan(id: string): void {
+  protected readonly hasSelection = computed(() => this._selectionState.selectedSize() > 0);
+  protected readonly activatableEntitiesTableParams = computed(() =>
+    createActivatableEntitiesTableParams(this._planEditorService.targetExecutionParameters()),
+  );
+
+  readonly addPlans = output<string[]>();
+
+  protected addPlan(id: string): void {
     this.addPlans.emit([id]);
   }
 
-  addAllPlans(): void {
-    const selected = [...this._selectionCollector.selected];
-    if (!selected.length) {
-      return;
+  protected addAllPlans(): void {
+    of(this._selectionState.selectionType())
+      .pipe(
+        switchMap((selectionType) => {
+          const isGetFromRemote =
+            selectionType === BulkSelectionType.ALL || selectionType === BulkSelectionType.FILTERED;
+          return isGetFromRemote
+            ? this.requestPlanIdsWithoutPagination()
+            : of(Array.from(this._selectionState.selectedKeys()));
+        }),
+        filter((ids) => !!ids.length),
+      )
+      .subscribe((ids) => {
+        this.selectionList()?.clearSelection?.();
+        this.addPlans.emit(ids);
+      });
+  }
+
+  private requestPlanIdsWithoutPagination(): Observable<string[]> {
+    const tableId = this.dataSource.tableId;
+    const request = this.dataSource.getCurrentRequest();
+    if (!request) {
+      return of([]);
     }
-    this._selectionCollector.clear();
-    this.addPlans.emit(selected);
+    request.skip = 0;
+    request.limit = undefined;
+    return this._tableApi.requestTable<Plan>(tableId, request).pipe(
+      map((data) => data?.data?.map((item) => item.id!)),
+      catchError(() => of([])),
+    );
   }
 }

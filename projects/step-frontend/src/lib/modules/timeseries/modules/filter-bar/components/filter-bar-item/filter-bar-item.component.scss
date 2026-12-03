@@ -18,6 +18,14 @@ step-form-field {
   cursor: pointer;
 }
 
+.highlight {
+  border: 1px solid #3a3a3a !important;
+
+  &.step-field-container {
+    border-left: 0 !important;
+  }
+}
+
 .step-field-container {
   min-width: 5rem;
   width: auto !important;
@@ -78,4 +86,11 @@ label {
   justify-content: space-between;
   opacity: 0.8;
   gap: 1.4rem;
+}
+
+.readonly {
+  cursor: default;
+  background-color: var.$gray-100;
+  opacity: 0.6;
+  border-radius: 10px;
 }

@@ -1,12 +1,10 @@
-import { Component, inject, ViewChild } from '@angular/core';
+import { Component, inject, viewChild } from '@angular/core';
 import {
   AugmentedResourcesService,
-  AutoDeselectStrategy,
   BaseEntitySelectionTableComponent,
-  FunctionPackage,
+  entitySelectionStateProvider,
   Resource,
-  selectionCollectionProvider,
-  SelectionCollector,
+  StepCoreModule,
   TableComponent,
 } from '@exense/step-core';
 
@@ -14,11 +12,10 @@ import {
   selector: 'step-resource-selection',
   templateUrl: './resource-selection.component.html',
   styleUrls: ['./resource-selection.component.scss'],
-  providers: [...selectionCollectionProvider<string, Resource>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER)],
+  imports: [StepCoreModule],
+  providers: [...entitySelectionStateProvider<string, Resource>('id')],
 })
 export class ResourceSelectionComponent extends BaseEntitySelectionTableComponent {
-  @ViewChild('tableRef', { read: TableComponent })
-  protected _tableRef?: TableComponent<Resource>;
-  protected _selectionCollector = inject<SelectionCollector<string, FunctionPackage>>(SelectionCollector);
+  protected tableRef = viewChild('tableRef', { read: TableComponent<Resource> });
   readonly _dataSource = inject(AugmentedResourcesService).createSelectionDataSource();
 }

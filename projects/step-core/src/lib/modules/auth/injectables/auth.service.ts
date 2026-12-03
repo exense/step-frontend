@@ -1,16 +1,17 @@
-import { DOCUMENT } from '@angular/common';
-import { inject, Injectable, OnDestroy } from '@angular/core';
+import { inject, Injectable, Injector, OnDestroy, signal, DOCUMENT } from '@angular/core';
 import { SessionDto } from '../../../domain';
-import { BehaviorSubject, catchError, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
-import { ApplicationConfiguration, PrivateApplicationService } from '../../../client/generated';
+import { BehaviorSubject, catchError, map, Observable, of, shareReplay, Subscription, switchMap, tap } from 'rxjs';
+import {
+  ApplicationConfiguration,
+  PrivateApplicationService,
+  AppConfigContainerService,
+} from '../../../client/step-client-module';
 import { Router } from '@angular/router';
 import { AdditionalRightRuleService } from './additional-right-rule.service';
-import { AppConfigContainerService, Mutable, SESSION_STORAGE } from '../../basics/step-basics.module';
+import { GlobalReloadService, IDE_MODE, Reloadable, SESSION_STORAGE } from '../../basics/step-basics.module';
 import { AuthContext } from '../types/auth-context.interface';
 import { AccessPermissionCondition, AccessPermissionGroup, NavigatorService } from '../../routing';
 import { CredentialsService } from './credentials.service';
-
-type FieldAccessor = Mutable<Pick<AuthService, 'isOidc'>>;
 
 const OIDC_ENDPOINT_PARAM = 'startOidcEndPoint';
 
@@ -19,7 +20,7 @@ const ANONYMOUS = 'anonymous';
 @Injectable({
   providedIn: 'root',
 })
-export class AuthService implements OnDestroy {
+export class AuthService implements OnDestroy, Reloadable {
   private _router = inject(Router);
   private _document = inject(DOCUMENT);
 
@@ -29,6 +30,8 @@ export class AuthService implements OnDestroy {
   private _credentialsService = inject(CredentialsService);
   private _serviceContext = inject(AppConfigContainerService);
   private _navigator = inject(NavigatorService);
+  private _globalReloadService = inject(GlobalReloadService);
+  private _isIdeMode = inject(IDE_MODE);
 
   private triggerRightCheckInternal$ = new BehaviorSubject<unknown>(undefined);
 
@@ -40,21 +43,31 @@ export class AuthService implements OnDestroy {
 
   readonly isAuthenticated$ = this.context$.pipe(map((context) => !!context?.userID && context?.userID !== ANONYMOUS));
 
-  readonly isOidc: boolean = false;
+  private readonly isOidcInternal = signal(false);
+  readonly isOidc = this.isOidcInternal.asReadonly();
+
+  private reloadSessionSubscription?: Subscription;
 
   readonly initialize$ = this._privateApplicationApi.getApplicationConfiguration().pipe(
     tap((conf) => {
       this._serviceContext.setConfiguration(conf);
-      if (conf.title) {
+      if (this._isIdeMode) {
+        this._document.title = 'Step Studio';
+      } else if (conf.title) {
         this._document.title = conf.title;
       }
       const startOidcEndpoint = conf?.miscParams?.[OIDC_ENDPOINT_PARAM] || undefined;
-      (this as FieldAccessor).isOidc = !!startOidcEndpoint && !!conf?.noLoginMask && !!conf.authentication;
+      const isOidc = !!startOidcEndpoint && !!conf?.noLoginMask && !!conf.authentication;
+      this.isOidcInternal.set(isOidc);
     }),
     switchMap(() => this.getSession()),
     map(() => this._serviceContext?.conf?.debug || false),
     shareReplay(1),
   );
+
+  constructor() {
+    this._globalReloadService.register(this);
+  }
 
   private setContextFromSession(session: SessionDto): void {
     const context: AuthContext = {
@@ -68,7 +81,7 @@ export class AuthService implements OnDestroy {
     this.triggerRightCheck();
   }
 
-  private setContext(context: AuthContext) {
+  private setContext(context: AuthContext): void {
     this.contextInternal$.next(context);
   }
 
@@ -114,7 +127,7 @@ export class AuthService implements OnDestroy {
   }
 
   checkOidc(): void {
-    if (this.isOidc) {
+    if (this.isOidc()) {
       this.redirectToOidc();
       return;
     }
@@ -129,19 +142,23 @@ export class AuthService implements OnDestroy {
     return !!this._serviceContext?.conf?.noLoginMask;
   }
 
-  hasRight$(right: string): Observable<boolean> {
-    return this.triggerRightCheck$.pipe(map(() => this.hasRight(right)));
+  hasRight$(right: string, injector?: Injector, ignoreEntity?: boolean): Observable<boolean> {
+    return this.triggerRightCheck$.pipe(map(() => this.hasRight(right, injector, ignoreEntity)));
   }
 
-  hasRight(right: string): boolean {
+  hasRight(right: string, injector?: Injector, ignoreEntity?: boolean): boolean {
     const conf = this.getConf();
-    if (!!conf && !conf.authentication) {
+    if (!!conf && !conf.authentication && !this._isIdeMode) {
       return true;
     }
 
-    const additionalRulesCheckResult = this._additionalRightRules.checkRight(right);
+    const additionalRulesCheckResult = this._additionalRightRules.checkRight(right, injector, ignoreEntity);
     if (!additionalRulesCheckResult) {
       return false;
+    }
+
+    if (this._isIdeMode) {
+      return true;
     }
 
     const context = this.contextInternal$.value;
@@ -204,9 +221,16 @@ export class AuthService implements OnDestroy {
     this.triggerRightCheckInternal$.next(undefined);
   }
 
+  reload(): void {
+    this.reloadSessionSubscription?.unsubscribe?.();
+    this.reloadSessionSubscription = this.getSession().subscribe();
+  }
+
   ngOnDestroy(): void {
     this.contextInternal$.complete();
     this.triggerRightCheckInternal$.complete();
+    this._globalReloadService.unRegister(this);
+    this.reloadSessionSubscription?.unsubscribe?.();
   }
 
   private redirectToOidc(): void {

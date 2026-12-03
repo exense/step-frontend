@@ -5,11 +5,12 @@ import {
   CommonEntitiesUrlsService,
   CustomCellRegistryService,
   dialogRoute,
+  EntityRefDirective,
   EntityRegistry,
   ExportDialogComponent,
   ImportDialogComponent,
+  MultipleProjectsService,
   SimpleOutletComponent,
-  StepCoreModule,
   ViewRegistryService,
 } from '@exense/step-core';
 import { StepCommonModule } from '../_common/step-common.module';
@@ -23,15 +24,10 @@ import { ParameterEditDialogComponent } from './components/parameter-edit-dialog
 import { ParametersBulkOperationsRegisterService } from './services/parameters-bulk-operations-register.service';
 import { ActivatedRouteSnapshot } from '@angular/router';
 import { ParameterUrlPipe } from './pipes/parameter-url.pipe';
-import { ParameterConditionDialogComponent } from './components/parameter-condition-dialog/parameter-condition-dialog.component';
-import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
-import { InputTypePipe } from './pipes/input-type.pipe';
-import { InputOptionsPipe } from './pipes/input-options.pipe';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 
 @NgModule({
-  imports: [StepCoreModule, StepCommonModule, BrowserAnimationsModule, NgxMatSelectSearchModule],
-  exports: [ParameterListComponent, ParameterSelectionComponent],
+  imports: [StepCommonModule, EntityRefDirective],
+  exports: [ParameterListComponent, ParameterSelectionComponent, ParametersKeyComponent, ParameterScopeComponent],
   declarations: [
     ParameterListComponent,
     ParametersKeyComponent,
@@ -40,9 +36,6 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
     ParameterLastModificationComponent,
     ParameterEditDialogComponent,
     ParameterUrlPipe,
-    ParameterConditionDialogComponent,
-    InputTypePipe,
-    InputOptionsPipe,
   ],
 })
 export class ParameterModule {
@@ -86,6 +79,8 @@ export class ParameterModule {
                   entityType: 'parameter',
                   getEntity: (id) => inject(AugmentedParametersService).getParameterByIdCached(id),
                   getEditorUrl: (id) => inject(CommonEntitiesUrlsService).parameterEditorUrl(id),
+                  getListUrl: () => inject(CommonEntitiesUrlsService).parametersListUrl(),
+                  isMatchEditorUrl: (url) => inject(CommonEntitiesUrlsService).isMatchParameterEditorUrl(url),
                 }),
               ],
               resolve: {
@@ -98,6 +93,7 @@ export class ParameterModule {
               canDeactivate: [
                 () => {
                   inject(AugmentedParametersService).cleanupCache();
+                  inject(MultipleProjectsService).cleanupProjectMessage();
                   return true;
                 },
               ],

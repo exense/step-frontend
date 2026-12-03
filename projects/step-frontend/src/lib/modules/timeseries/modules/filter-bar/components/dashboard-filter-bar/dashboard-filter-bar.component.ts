@@ -3,19 +3,27 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  EventEmitter,
   inject,
+  input,
   Input,
   OnDestroy,
   OnInit,
-  Output,
+  output,
   QueryList,
   ViewChild,
   ViewChildren,
   ViewEncapsulation,
 } from '@angular/core';
-import { debounceTime, Observable, Subject, take } from 'rxjs';
-import { Execution, MetricAttribute, OQLVerifyResponse, Tab, TimeRange, TimeSeriesService } from '@exense/step-core';
+import { debounceTime, Observable, Subject } from 'rxjs';
+import {
+  ErrorMessageHandlerService,
+  Execution,
+  MetricAttribute,
+  OQLVerifyResponse,
+  Tab,
+  TimeRange,
+  TimeSeriesService,
+} from '@exense/step-core';
 import { MatDialog } from '@angular/material/dialog';
 import {
   COMMON_IMPORTS,
@@ -25,19 +33,18 @@ import {
   FilterBarItemType,
   FilterUtils,
   OQLBuilder,
-  TimeRangePickerComponent,
-  TimeRangePickerSelection,
   TimeSeriesConfig,
   TimeSeriesContext,
   TsFilteringMode,
   TsFilteringSettings,
   TsGroupingComponent,
 } from '../../../_common';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { PerformanceViewTimeSelectionComponent } from '../perfomance-view-time-selection/performance-view-time-selection.component';
 import { FilterBarItemComponent } from '../filter-bar-item/filter-bar-item.component';
 import { VisibleFilterBarItemPipe } from '../../pipes/visible-filter-item.pipe';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TimeRangePickerComponent } from '../../../_common/components/time-range-picker/time-range-picker.component';
+import { MatDivider } from '@angular/material/divider';
 
 const ATTRIBUTES_REMOVAL_FUNCTION = (field: string) => {
   if (field.startsWith('attributes.')) {
@@ -52,31 +59,29 @@ const ATTRIBUTES_REMOVAL_FUNCTION = (field: string) => {
   templateUrl: './dashboard-filter-bar.component.html',
   styleUrls: ['./dashboard-filter-bar.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  imports: [COMMON_IMPORTS, TsGroupingComponent, FilterBarItemComponent, MatDivider],
   standalone: true,
-  imports: [
-    COMMON_IMPORTS,
-    DiscoverComponent,
-    PerformanceViewTimeSelectionComponent,
-    TimeRangePickerComponent,
-    TsGroupingComponent,
-    FilterBarItemComponent,
-    VisibleFilterBarItemPipe,
-  ],
 })
 export class DashboardFilterBarComponent implements OnInit, OnDestroy {
-  @Input() context!: TimeSeriesContext;
+  readonly context = input.required<TimeSeriesContext>();
+  readonly showHiddenFilters = input<boolean>(false);
 
   _internalFilters: FilterBarItem[] = [];
   @Input() compactView = false;
-  @Input() timeRangeOptions!: TimeRangePickerSelection[];
-  @Input() activeTimeRange!: TimeRangePickerSelection;
   @Input() editMode = false;
+  readonly disabledFilterOptions = input<string[]>([]);
 
-  @Output() timeRangeChange = new EventEmitter<{ selection: TimeRangePickerSelection; triggerRefresh: boolean }>();
+  /**
+   * Output used to notify when the full time range of the dashboard should be changed. This is currently triggered only via "use selected execution's time range" filters.
+   */
+  readonly fullRangeRequestChange = output<TimeRange>();
 
   @ViewChild(PerformanceViewTimeSelectionComponent) timeSelection?: PerformanceViewTimeSelectionComponent;
   @ViewChildren(FilterBarItemComponent) filterComponents?: QueryList<FilterBarItemComponent>;
   @ViewChildren('appliedFilter', { read: ElementRef }) appliedFilters?: QueryList<ElementRef<HTMLElement>>;
+
+  filtersChange = output<TsFilteringSettings>();
+  groupingChange = output<string[]>();
 
   private _destroyRef = inject(DestroyRef);
 
@@ -114,21 +119,21 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
   private _changeDetectorRef = inject(ChangeDetectorRef);
   private _timeSeriesService = inject(TimeSeriesService);
   private _matDialog = inject(MatDialog);
-  private _snackbar = inject(MatSnackBar);
+  private _errorMessageHandler = inject(ErrorMessageHandlerService);
 
   ngOnInit(): void {
-    if (!this.context) {
+    const contextInput = this.context();
+    if (!contextInput) {
       throw new Error('Context input is mandatory');
     }
-    if (this.context.getGroupDimensions()) {
-      this.activeGrouping = this.context.getGroupDimensions();
+    if (contextInput.getGroupDimensions()) {
+      this.activeGrouping = contextInput.getGroupDimensions();
     }
-    let contextFiltering = this.context.getFilteringSettings();
+    let contextFiltering = contextInput.getFilteringSettings();
     this.oqlValue = contextFiltering.oql || '';
     this.activeMode = contextFiltering.mode;
     this._internalFilters = contextFiltering.filterItems;
-    this.activeTimeRange;
-    this.context
+    contextInput
       .onAttributesChange()
       .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe((attributes: Record<string, MetricAttribute>) => {
@@ -143,7 +148,7 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
           customGroupingOptions.push({ label: 'Task', attributes: [TimeSeriesConfig.TASK_ID_ATTRIBUTE] });
         }
         this.groupingOptions = TimeSeriesConfig.DEFAULT_GROUPING_OPTIONS.concat(customGroupingOptions);
-        this.filterOptions = this.collectUnusedAttributes();
+        this.filterOptions = this.collectFilterOptions();
       });
 
     this.emitFilterChange$
@@ -158,7 +163,7 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
       });
   }
 
-  public addUniqueFilterItems(items: FilterBarItem[]) {
+  public addUniqueFilterItems(items: FilterBarItem[]): void {
     const existingFilterAttributes: Record<string, boolean> = {};
     this._internalFilters.forEach((item) => (existingFilterAttributes[item.attributeName] = true));
     this._internalFilters = this._internalFilters.concat(
@@ -166,26 +171,37 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     );
   }
 
-  private collectUnusedAttributes(): MetricAttribute[] {
-    const hiddenFilters = this.context.getFilteringSettings().hiddenFilters || [];
-    return this.context
+  private collectFilterOptions(): MetricAttribute[] {
+    const hiddenFilters = this.context().getFilteringSettings().hiddenFilters || [];
+    const disabledFilterOptionsMap = this.disabledFilterOptions().reduce(
+      (acc: Record<string, boolean>, filterOption: string) => {
+        acc[filterOption] = true;
+        acc[ATTRIBUTES_REMOVAL_FUNCTION(filterOption)] = true;
+        return acc;
+      },
+      {},
+    );
+
+    return this.context()
       .getAllAttributes()
       .filter(
         (attr) =>
           !this._internalFilters.find((item) => attr.name === item.attributeName) &&
-          !hiddenFilters.find((item) => attr.name === item.attributeName),
+          !hiddenFilters.find((item) => attr.name === item.attributeName) &&
+          !disabledFilterOptionsMap[attr.name] &&
+          !disabledFilterOptionsMap[ATTRIBUTES_REMOVAL_FUNCTION(attr.name)],
       );
   }
 
-  getValidFilters(): FilterBarItem[] {
+  protected getValidFilters(): FilterBarItem[] {
     return this._internalFilters.filter(FilterUtils.filterItemIsValid);
   }
 
-  handleOqlChange(event: any) {
+  protected handleOqlChange(event: any): void {
     this.invalidOql = false;
   }
 
-  toggleOQLMode(mode: number) {
+  protected toggleOQLMode(mode: number): void {
     this.activeMode = mode as TsFilteringMode;
     if (this.activeMode === TsFilteringMode.OQL) {
       this.oqlValue = FilterUtils.filtersToOQL(
@@ -197,15 +213,11 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     }
   }
 
-  handleTimeRangeChange(selection: TimeRangePickerSelection) {
-    this.timeRangeChange.next({ selection, triggerRefresh: true });
-  }
-
-  disableOqlMode() {
+  protected disableOqlMode(): void {
     this.activeMode = TsFilteringMode.STANDARD;
   }
 
-  composeAndVerifyFullOql(groupDimensions: string[]): Observable<OQLVerifyResponse> {
+  protected composeAndVerifyFullOql(groupDimensions: string[]): Observable<OQLVerifyResponse> {
     // we fake group dimensions as being filters, to verify altogether
     const filtersOql =
       this.activeMode === TsFilteringMode.OQL
@@ -223,36 +235,40 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
       searchEntities: [],
     }));
     const groupingOql = FilterUtils.filtersToOQL(groupingItems, TimeSeriesConfig.ATTRIBUTES_PREFIX);
-    const finalOql = `${groupingOql} and (${filtersOql})`;
-    return this._timeSeriesService.verifyOql(finalOql);
+    let finalOQL = new OQLBuilder().append(filtersOql).append(groupingOql).build();
+    return this._timeSeriesService.verifyOql(finalOQL);
   }
 
-  handleGroupingChange(dimensions: string[]) {
+  protected handleGroupingChange(dimensions: string[]): void {
     this.activeGrouping = dimensions;
     this.composeAndVerifyFullOql(dimensions).subscribe((response) => {
       this.rawMeasurementsModeActive = response.hasUnknownFields;
       // for grouping change, we will trigger refresh automatically. otherwise grouping and filters will change together
       if (!this.rawMeasurementsModeActive) {
-        this.context.updateGrouping(dimensions);
+        this.groupingChange.emit(dimensions);
+        // this.context().updateGrouping(dimensions);
       } else {
         // wait for the manual apply
       }
     });
   }
 
-  emitFiltersChange() {
+  protected emitFiltersChange(): void {
+    const filteringSettings = this.context().getFilteringSettings();
     const settings: TsFilteringSettings = {
       mode: this.activeMode,
       filterItems: JSON.parse(JSON.stringify(this._internalFilters)),
-      hiddenFilters: this.context.getFilteringSettings().hiddenFilters,
+      hiddenFilters: filteringSettings.hiddenFilters,
+      hiddenFiltersOql: filteringSettings.hiddenFiltersOql,
       oql: this.oqlValue,
     };
-    this.context.setFilteringSettings(settings);
+    this.filtersChange.emit(settings);
   }
 
-  manuallyApplyFilters() {
+  protected manuallyApplyFilters(): void {
     if (this.haveNewGrouping()) {
-      this.context.updateGrouping(this.activeGrouping);
+      this.groupingChange.emit(this.activeGrouping);
+      // this.context().updateGrouping(this.activeGrouping);
     }
     if (this.activeMode === TsFilteringMode.STANDARD) {
       this.emitFiltersChange();
@@ -272,7 +288,7 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     }
   }
 
-  handleFilterChange(index: number, item: FilterBarItem) {
+  protected handleFilterChange(index: number, item: FilterBarItem): void {
     this._internalFilters[index] = item;
     if (!item.attributeName) {
       this.removeFilterItem(index);
@@ -281,15 +297,14 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     const existingItems = this._internalFilters.filter((filterItem) => filterItem.attributeName === item.attributeName);
     if (existingItems.length > 1) {
       // the filter is duplicated
-      this._snackbar.open('Filter not applied', 'dismiss');
+      this._errorMessageHandler.showError('Filter not applied');
       this.removeFilterItem(index);
       return;
     }
     if (item.updateTimeSelectionOnFilterChange && item.searchEntities.length > 0) {
       // calculate the new time range. if all the entities were deleted, keep the last range.
       const newRange = this.getExecutionsTimeRange(item);
-      this.activeTimeRange = { type: 'ABSOLUTE', absoluteSelection: newRange };
-      this.timeRangeChange.next({ selection: this.activeTimeRange, triggerRefresh: true });
+      this.fullRangeRequestChange.emit(newRange);
     }
     this.emitFilterChange$.next();
   }
@@ -314,7 +329,7 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     });
     if (!allExecutionsAreKnown) {
       // don't reduce the interval because we have execution with no info
-      let fullTimeRange = this.context.getFullTimeRange();
+      let fullTimeRange = this.context().getFullTimeRange();
       min = Math.min(fullTimeRange.from!, min);
       max = Math.max(fullTimeRange.to!, max);
     }
@@ -324,7 +339,7 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     return { from: min, to: max };
   }
 
-  addFilterItem(metricAttribute: MetricAttribute) {
+  addFilterItem(metricAttribute: MetricAttribute): void {
     const filterIndex = this._internalFilters.findIndex(
       (filterItem) => filterItem.attributeName === metricAttribute.name,
     );
@@ -333,7 +348,7 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     }
   }
 
-  addCustomFilter(type: FilterBarItemType) {
+  addCustomFilter(type: FilterBarItemType): void {
     this.addFilter({
       attributeName: '',
       type: type,
@@ -343,12 +358,12 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     });
   }
 
-  removeFilterItem(index: number) {
+  removeFilterItem(index: number): void {
     const itemToDelete = this._internalFilters[index];
 
     this._internalFilters.splice(index, 1);
     this._internalFilters = [...this._internalFilters];
-    this.filterOptions = this.collectUnusedAttributes();
+    this.filterOptions = this.collectFilterOptions();
     if (FilterUtils.filterItemIsValid(itemToDelete)) {
       this.emitFilterChange$.next();
     }
@@ -356,13 +371,13 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
 
   private addFilter(item: FilterBarItem): void {
     this._internalFilters = [...this._internalFilters, item];
-    this.filterOptions = this.collectUnusedAttributes();
+    this.filterOptions = this.collectFilterOptions();
     this._changeDetectorRef.detectChanges();
     this.filterComponents!.last.openMenu();
   }
 
   private haveNewGrouping() {
-    const contextGrouping = this.context.getGroupDimensions();
+    const contextGrouping = this.context().getGroupDimensions();
     if (contextGrouping.length !== this.activeGrouping.length) {
       return true;
     } else {
@@ -375,20 +390,20 @@ export class DashboardFilterBarComponent implements OnInit, OnDestroy {
     return false;
   }
 
-  openDiscovery() {
+  openDiscovery(): void {
     const data: DiscoverDialogData = { oqlFilter: this.createRawMeasurementsFilter() };
     this._matDialog.open(DiscoverComponent, { data: data });
   }
 
-  private createRawMeasurementsFilter() {
-    const filteringSettings = this.context.getFilteringSettings();
+  private createRawMeasurementsFilter(): string {
+    const filteringSettings = this.context().getFilteringSettings();
     const filtersOql =
       filteringSettings.mode === TsFilteringMode.OQL
         ? filteringSettings.oql!.replace('attributes.', '')
         : FilterUtils.filtersToOQL(this.getValidFilters(), undefined, ATTRIBUTES_REMOVAL_FUNCTION);
-    const selectedTimeRange = this.context.getSelectedTimeRange();
+    const selectedTimeRange = this.context().getSelectedTimeRange();
     return new OQLBuilder()
-      .open('and')
+      .append(filteringSettings.hiddenFiltersOql)
       .append(`(begin < ${Math.trunc(selectedTimeRange.to!)} and begin > ${Math.trunc(selectedTimeRange.from!)})`)
       .append(filtersOql)
       .build();

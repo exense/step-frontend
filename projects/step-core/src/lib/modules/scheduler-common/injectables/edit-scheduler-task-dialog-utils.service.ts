@@ -1,8 +1,16 @@
 import { inject, Injectable } from '@angular/core';
-import { AugmentedPlansService, ExecutiontTaskParameters } from '../../../client/step-client-module';
+import {
+  AugmentedPlansService,
+  ExecutiontTaskParameters,
+  ForbiddenResponse,
+  httpOverrideForbiddenResponse,
+  Plan,
+} from '../../../client/step-client-module';
 import { EditSchedulerTaskDialogData } from '../components/edit-scheduler-task-dialog/edit-scheduler-task-dialog.component';
 import { AuthService } from '../../auth';
-import { map, Observable, of } from 'rxjs';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
+
+type TaskAndConfig = EditSchedulerTaskDialogData['taskAndConfig'];
 
 @Injectable({
   providedIn: 'root',
@@ -11,7 +19,7 @@ export class EditSchedulerTaskDialogUtilsService {
   private _auth = inject(AuthService);
   private _planApi = inject(AugmentedPlansService);
 
-  prepareTaskAndConfig(task: ExecutiontTaskParameters): Observable<EditSchedulerTaskDialogData['taskAndConfig']> {
+  prepareTaskAndConfig(task: ExecutiontTaskParameters): Observable<TaskAndConfig> {
     let hideUser = false;
     let disableUser = false;
     if (!this._auth.isAuthenticated()) {
@@ -47,12 +55,60 @@ export class EditSchedulerTaskDialogUtilsService {
       return of({ task, config: { hideUser, disableUser } });
     }
 
-    return this._planApi.getPlanById(planId).pipe(
-      map((plan) => ({
-        task,
-        // TODO: Fill disablePlan flag, when it will be clarified how to fill it
-        config: { hideUser, disableUser, plan },
-      })),
-    );
+    return this._planApi
+      .overrideInterceptor(httpOverrideForbiddenResponse())
+      .getPlanById(planId)
+      .pipe(
+        catchError((error: unknown) => {
+          const status = (error as { status?: number })?.status;
+          if (status === 404) {
+            return of(undefined);
+          }
+          return throwError(() => error);
+        }),
+        map((planOrForbidden: Plan | ForbiddenResponse | undefined) => {
+          const forbidden = (planOrForbidden as ForbiddenResponse | undefined)?.forbidden;
+          if (forbidden) {
+            return {
+              plan: {
+                attributes: {
+                  name: 'Can not access to selected plan',
+                },
+              } as Partial<Plan>,
+              forbiddenPlanError: forbidden,
+              missingPlanReference: false,
+            };
+          }
+
+          if (!planOrForbidden) {
+            this.removePlanReference(task);
+            return {
+              plan: undefined,
+              forbiddenPlanError: undefined,
+              missingPlanReference: true,
+            };
+          }
+
+          return { plan: planOrForbidden as Plan, forbiddenPlanError: undefined, missingPlanReference: false };
+        }),
+        map(
+          ({ plan, forbiddenPlanError, missingPlanReference }) =>
+            ({
+              task,
+              // TODO: Fill disablePlan flag, when it will be clarified how to fill it
+              config: { hideUser, disableUser, plan, forbiddenPlanError, missingPlanReference },
+            }) as TaskAndConfig,
+        ),
+      );
+  }
+
+  private removePlanReference(task: ExecutiontTaskParameters): void {
+    const repositoryObject = task.executionsParameters?.repositoryObject;
+    if (repositoryObject?.repositoryID !== 'local') {
+      return;
+    }
+
+    delete repositoryObject.repositoryParameters?.['planid'];
+    task.executionsParameters!.description = undefined;
   }
 }

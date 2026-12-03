@@ -9,9 +9,21 @@ export const $ReportNode = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     parentID: {
       type: 'string',
       pattern: '[a-f0-9]{24}}',
+    },
+    ancestorIds: {
+      type: 'array',
+      contains: {
+        type: 'string',
+      },
     },
     name: {
       type: 'string',
@@ -51,6 +63,9 @@ export const $ReportNode = {
       contains: {
         type: 'string',
       },
+    },
+    parentSource: {
+      type: 'Enum',
     },
     resolvedArtefact: {
       type: 'AbstractArtefact',

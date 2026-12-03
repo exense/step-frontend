@@ -1,9 +1,21 @@
-@if (chartSettings) {
+@if (loading()) {
+  <step-chart-skeleton
+    [height]="config().height ?? 0"
+    [showLegend]="config().showLegend !== false"
+    [fillContainer]="!config().height"
+  />
+} @else if (requestError()) {
+  <div class="chart-state">Unable to load chart data.</div>
+} @else if (chartSettings) {
   <step-timeseries-chart
     #chart
     (zoomChange)="handleZoomChange($event)"
     (zoomReset)="handleZoomReset()"
     [settings]="chartSettings!"
-    [height]="config.height || 300"
-  />
+    [height]="config().height ?? 0"
+  >
+    <ng-template tooltipContent let-data>
+      <step-chart-standard-tooltip [data]="data" />
+    </ng-template>
+  </step-timeseries-chart>
 }

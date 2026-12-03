@@ -1,10 +1,15 @@
-@use 'projects/step-core/styles/core-mixins' as core;
 @use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-core/styles/core-mixins' as core;
+
+@mixin highlight-node($color) {
+  step-tree-node-name {
+    background: $color !important;
+  }
+}
 
 step-alt-execution-tree {
   display: block;
-  height: 60vh;
-  max-height: 60vh;
+  position: relative;
 
   @include core.reportNodeStatuses;
 
@@ -12,8 +17,28 @@ step-alt-execution-tree {
     background: transparent !important;
   }
 
-  .tree-container {
+  step-tree-node.not-significant {
+    opacity: 0.5;
+  }
+
+  .tree-panel {
     overflow: auto !important;
+    padding-right: 1rem;
+  }
+
+  step-tree {
+    --tree-node-indent-size: 1.5rem;
+    --tree-node-line-offset: 0.75rem;
+  }
+
+  step-artefact-inline-details.execution-tree-inline-details {
+    .execution-report-node-inline-details > :not(:first-child) {
+      transform: translateX(0.2rem);
+    }
+  }
+
+  .node-details-panel {
+    padding-left: 1rem;
   }
 
   step-report-node-short {
@@ -21,22 +46,119 @@ step-alt-execution-tree {
     margin-left: 0.8rem;
   }
 
+  step-tree-node.aggregated-important-node .tree-node {
+    step-tree-node-name {
+      color: var(--step-accent-color, var.$blue-600) !important;
+    }
+  }
+
+  step-tree-node.highlight .tree-node {
+    @include highlight-node(var(--step-accent-subtle-color, var.$blue-15));
+  }
+
+  .tree-node {
+    flex: 1;
+    align-items: flex-start !important;
+
+    > .no-toggle,
+    > .mat-mdc-icon-button {
+      margin-top: 0.8rem;
+    }
+
+    .node-content {
+      align-items: flex-start !important;
+      margin-bottom: 0 !important;
+      max-width: 100%;
+      min-width: 50rem;
+      overflow: hidden;
+    }
+
+    &.tree-node-selected {
+      @include highlight-node(var(--step-selection-background-color, var.$light-blue-gray));
+    }
+  }
+
+  .step-tree-node-container {
+    flex-direction: column;
+  }
+
+  .step-tree-node-container .tree-node .node-content {
+    cursor: default;
+  }
+
   step-tree-node-name {
     width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    min-height: 2rem;
+    align-items: flex-start;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    z-index: 2;
+
+    > .node-icon {
+      display: none;
+    }
     &.not-selectable {
       background: none !important;
     }
+  }
+
+  .control-icon {
+    flex: none;
+    align-self: flex-start;
+    margin-right: 0.5rem;
+    @include core.step-icon-size(1.6rem);
   }
 
   .node-name {
     display: flex;
     flex-wrap: nowrap;
     gap: 1rem;
-    align-items: center;
     width: 100%;
   }
 
   .artefact-container {
     padding: 0 1rem;
+  }
+
+  .tree-skeletons {
+    background: var.$white;
+    inset: 0;
+    overflow: hidden;
+    position: absolute;
+    z-index: 2;
+
+    &::before {
+      border-right: 1px solid var.$gray-100;
+      content: '';
+      height: 100%;
+      left: 1.5rem;
+      position: absolute;
+      top: 0;
+    }
+  }
+
+  .tree-skeleton-row {
+    align-items: center;
+    display: flex;
+    height: 4.3rem;
+    padding-left: 3.3rem;
+    width: 100%;
+
+    &.child-row {
+      padding-left: 4.8rem;
+    }
+
+    > span {
+      @include core.skeleton-background;
+      height: 3.3rem;
+      max-width: 46rem;
+      width: min(62%, 46rem);
+
+      &::after {
+        @include core.skeleton-content;
+      }
+    }
   }
 }

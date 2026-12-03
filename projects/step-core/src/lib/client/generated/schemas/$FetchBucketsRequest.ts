@@ -26,6 +26,12 @@ export const $FetchBucketsRequest = {
         type: 'string',
       },
     },
+    timeAggregation: {
+      type: 'Enum',
+    },
+    groupAggregation: {
+      type: 'Enum',
+    },
     numberOfBuckets: {
       type: 'number',
       format: 'int32',
@@ -54,6 +60,12 @@ export const $FetchBucketsRequest = {
     maxNumberOfSeries: {
       type: 'number',
       format: 'int32',
+    },
+    includeGlobalEntities: {
+      type: 'boolean',
+    },
+    metricType: {
+      type: 'string',
     },
   },
 } as const;

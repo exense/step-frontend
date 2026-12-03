@@ -21,7 +21,6 @@ type OnTouch = () => void;
 
 @Component({
   selector: 'step-json-field-input',
-  standalone: true,
   imports: [StepBasicsModule],
   templateUrl: './json-field-input.component.html',
   styleUrl: './json-field-input.component.scss',
@@ -58,13 +57,10 @@ export class JsonFieldInputComponent implements ControlValueAccessor {
   protected isDisabled = signal(false);
   protected forceFocus = signal(false);
 
-  private effLabelChange = effect(
-    () => {
-      const inputLabel = this.label();
-      this.labelModel.set(inputLabel);
-    },
-    { allowSignalWrites: true },
-  );
+  private effLabelChange = effect(() => {
+    const inputLabel = this.label();
+    this.labelModel.set(inputLabel);
+  });
 
   protected displayEnumExtraValue = computed(() => {
     const fieldType = this.fieldType();
@@ -78,7 +74,7 @@ export class JsonFieldInputComponent implements ControlValueAccessor {
     return enumItemsSet.has(fieldValue ? fieldValue.toString() : '');
   });
 
-  constructor(@Optional() protected _ngControl: NgControl) {
+  constructor(@Optional() protected _ngControl?: NgControl) {
     if (this._ngControl) {
       this._ngControl.valueAccessor = this;
     }

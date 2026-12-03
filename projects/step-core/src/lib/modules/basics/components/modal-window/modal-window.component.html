@@ -1,27 +1,39 @@
-@if (showSpinner) {
-  <div class="spinner-container">
-    <mat-spinner />
+@if (showSpinner()) {
+  <div class="spinner-container" [matTooltip]="spinnerTooltip()" [matTooltipDisabled]="!spinnerTooltip()">
+    <mat-spinner [diameter]="20" />
   </div>
 }
 
-<h1 mat-dialog-title>
-  <section class="header-title">
-    {{ title }}
-    <div #titleContent [class.without-chidlren]="!titleContent.children.length">
-      <ng-content select="[step-modal-window-title]" />
-    </div>
-  </section>
-  <section #subtitle [class.without-chidlren]="!subtitle.children.length">
-    <ng-content select="[step-modal-window-subtitle]" />
-  </section>
-</h1>
+@if (!hideHeaderSection()) {
+  <h1 data-step-testid="title-modal-window" mat-dialog-title>
+    <section class="header-title">
+      {{ title() }}
+      <div #titleContent [class.without-chidlren]="!titleContent.children.length">
+        <ng-content select="[step-modal-window-title]" />
+      </div>
+    </section>
+    <section #subtitle [class.without-chidlren]="!subtitle.children.length">
+      <ng-content select="[step-modal-window-subtitle]" />
+    </section>
+  </h1>
+}
 
-<div mat-dialog-content #dialogContent>
+<div mat-dialog-content #dialogContent class="dialog-content">
+  @if (projectScopeWarning(); as warning) {
+    <step-display-alert type="warning" title="Read-only" class="project-scope-warning">
+      <span>
+        {{ warning.message }}
+        @if (warning.action; as action) {
+          <a [href]="action.url">{{ action.label }}</a>
+        }
+      </span>
+    </step-display-alert>
+  }
   <input type="text" class="track-focus" #trackFocus />
   <ng-content select="[step-modal-window-body]" />
 </div>
 
-@if (!hideButtonsSection) {
+@if (!hideButtonsSection()) {
   <div mat-dialog-actions>
     <step-btn-group>
       <section #customButtons [class.without-children]="!customButtons.children.length">

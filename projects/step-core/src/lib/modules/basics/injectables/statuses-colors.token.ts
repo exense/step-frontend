@@ -1,18 +1,19 @@
 import { Execution } from '../../../client/step-client-module';
-import { inject, InjectionToken } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { inject, InjectionToken, DOCUMENT } from '@angular/core';
 
 type E = Pick<Required<Execution>, 'status' | 'result'>;
-type Status = E['status'] | E['result'] | 'UNKNOW' | 'DELAYED_UPDATE' | 'EMPTY';
+type Status = E['status'] | E['result'] | 'UNKNOW' | 'DELAYED_UPDATE' | 'SCHEDULED_RELOAD' | 'RELOAD_FAILED' | 'EMPTY';
 
-const COLORS: Record<Status, string> = {
+export const COLORS: Record<Status, string> = {
   EMPTY: '#e1e1e1',
   UNKNOW: '#dadada',
-  ENDED: 'gray',
-  INITIALIZING: 'gray',
+  ENDED: '#808080',
+  INITIALIZING: '#808080',
   IMPORTING: '#ff8f15',
   EXPORTING: '#ff8f15',
   DELAYED_UPDATE: '#ff8f15',
+  SCHEDULED_RELOAD: '#ff8f15',
+  RELOAD_FAILED: '#ff595b',
   RUNNING: '#0082cd',
   ABORTING: '#ff595b',
   FORCING_ABORT: '#ff595b',
@@ -20,7 +21,7 @@ const COLORS: Record<Status, string> = {
   NORUN: '#a0a0a0',
   PASSED: '#01a990',
   FAILED: '#ff595b',
-  TECHNICAL_ERROR: 'black',
+  TECHNICAL_ERROR: '#000000',
   INTERRUPTED: '#e1cc01',
   IMPORT_ERROR: '#ff595b',
   VETOED: '#cc0099',

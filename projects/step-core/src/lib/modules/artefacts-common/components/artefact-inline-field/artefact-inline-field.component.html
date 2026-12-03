@@ -1,0 +1,82 @@
+<ng-template #tplLabel>
+  @if (hasLabel()) {
+    <label #elLabel class="field-label" [class.not-resolved-text]="!isLabelResolved()"
+      >{{ itemLabel() }}{{ showColon() ? ':' : '' }}</label
+    >
+  }
+</ng-template>
+<ng-template #tplValue>
+  @if (hasValue()) {
+    <span #elValue class="field-value" [class.not-resolved-text]="!isValueResolved()">
+      {{ itemValue() }}
+    </span>
+  }
+</ng-template>
+@if (item(); as item) {
+  @if (prefix(); as prefix) {
+    <span #elPrefix class="field-prefix">{{ prefix }}</span>
+  }
+  <section class="field-content" stepUndraggedClick (undraggedClick)="displayValue($event)">
+    @if (icon(); as icon) {
+      <step-icon #elIcon class="field-icon" [name]="icon" [matTooltip]="iconTooltip()" matTooltipPosition="below" />
+    }
+    @if (hasDynamicExpression()) {
+      <step-popover [mode]="PopoverMode.HOVER" yPosition="below">
+        <section class="field-content">
+          @if (isValueFirst()) {
+            <ng-container *ngTemplateOutlet="tplValue" />
+            <ng-container *ngTemplateOutlet="tplLabel" />
+          } @else {
+            <ng-container *ngTemplateOutlet="tplLabel" />
+            <ng-container *ngTemplateOutlet="tplValue" />
+          }
+        </section>
+        <step-popover-content>
+          <section class="step-artefact-inline-field__expression-popover">
+            @if (labelExpression(); as labelExpression) {
+              <div>
+                <label>label:</label>
+                <step-icon name="zap" />
+                @if (isLabelResolved()) {
+                  <span>{{ itemLabel() }}</span>
+                } @else {
+                  <i>unresolved</i>
+                }
+              </div>
+              <div>
+                <label>label expression:</label>
+                <span class="step-artefact-inline-field__expression">{{ labelExpression }}</span>
+              </div>
+            }
+            @if (valueExpression(); as valueExpression) {
+              <div>
+                <label>value:</label>
+                <step-icon name="zap" />
+                @if (isValueResolved()) {
+                  <span>{{ itemValue() }}</span>
+                } @else {
+                  <i>unresolved</i>
+                }
+              </div>
+              <div>
+                <label>expression:</label>
+                <span class="step-artefact-inline-field__expression">{{ valueExpression }}</span>
+              </div>
+            }
+          </section>
+        </step-popover-content>
+      </step-popover>
+    } @else {
+      @if (isValueFirst()) {
+        <ng-container *ngTemplateOutlet="tplValue" />
+        <ng-container *ngTemplateOutlet="tplLabel" />
+      } @else {
+        <ng-container *ngTemplateOutlet="tplLabel" />
+        <ng-container *ngTemplateOutlet="tplValue" />
+      }
+    }
+  </section>
+  @if (suffix(); as suffix) {
+    <span #elSuffix class="field-suffix">{{ suffix }}</span>
+  }
+}

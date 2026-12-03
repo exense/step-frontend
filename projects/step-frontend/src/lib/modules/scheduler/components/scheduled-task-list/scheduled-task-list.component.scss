@@ -9,11 +9,20 @@
   cursor: pointer;
 }
 
+.scheduler-warning {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .status {
   @include core.status-shape();
   cursor: pointer;
   min-width: 50px;
   border: none;
+
+  &[disabled] {
+    cursor: default;
+  }
 
   &.scheduler-disabled {
     background-color: grey !important;

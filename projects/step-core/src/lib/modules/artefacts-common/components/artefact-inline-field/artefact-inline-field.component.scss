@@ -1,0 +1,74 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-core/styles/core-mixins' as core;
+
+step-artefact-inline-field,
+step-artefact-inline-field section.field-content {
+  display: flex;
+  gap: 0.25rem;
+  white-space: nowrap;
+  align-items: center;
+}
+
+step-artefact-inline-field {
+  .field-prefix {
+    max-width: var(--style__prefix-width, unset);
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+
+  .field-label {
+    max-width: var(--style__label-width, unset);
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+
+  .field-value {
+    max-width: var(--style__value-width, unset);
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+
+  .field-icon {
+    max-width: var(--style__icon-width, unset);
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+
+  .field-suffix {
+    max-width: var(--style__suffix-width, unset);
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+
+  label,
+  span {
+    display: block;
+  }
+
+  .expression,
+  .not-resolved-text {
+    font-family: monospace;
+  }
+}
+
+.step-artefact-inline-field {
+  &__expression-popover {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+
+    & > div {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  }
+
+  &__expression {
+    font-family: monospace;
+    max-width: 50rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

@@ -6,46 +6,114 @@ import {
   HttpInterceptor,
   HttpRequest,
   HttpResponse,
+  HttpStatusCode,
 } from '@angular/common/http';
 import { Observable, tap, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConnectionError } from '../shared/connection-error';
 import { HttpErrorLoggerService } from '../injectables/http-error-logger.service';
+import {
+  ErrorMessageHandlerService,
+  NoAccessEntityError,
+  FORBIDDEN_ACCESS_FROM_CURRENT_CONTEXT,
+  ENTITY_ACCESS_DENIED_CODE,
+} from '@exense/step-core';
 
 @Injectable()
 export class HttpErrorInterceptor implements HttpInterceptor {
-  private _snackBar = inject(MatSnackBar);
+  private _errorMessageHandler = inject(ErrorMessageHandlerService);
   private _errorLogger = inject(HttpErrorLoggerService);
 
-  private handleHttpError(error: HttpErrorResponse, skip401: boolean = false): Observable<any> {
+  private handleHttpError(error: HttpErrorResponse, skip401: boolean = false, isGetRequest: boolean): Observable<any> {
     this._errorLogger.log('Network Error', error);
-    if (error.status === 401 && skip401) {
+
+    if (error.status === HttpStatusCode.Unauthorized && skip401) {
       return throwError(() => error);
     }
 
-    let jsonError = error.error;
-    if (typeof error.error === 'string' && error.headers.get('Content-Type') === 'application/json') {
-      jsonError = JSON.parse(error.error);
-    }
-    let parsedError;
-    if (jsonError?.errorMessage) {
-      parsedError = HttpErrorInterceptor.formatError(jsonError);
-    } else if (error.name && error.message) {
-      parsedError = HttpErrorInterceptor.formatError(`${error.name}: ${error.message}`);
-    } else if (jsonError) {
-      parsedError = HttpErrorInterceptor.formatError(jsonError);
-    } else {
-      parsedError = HttpErrorInterceptor.formatError('Unknown HTTP error');
+    if (
+      error.status === HttpStatusCode.Forbidden &&
+      (error.error?.errorMessage === FORBIDDEN_ACCESS_FROM_CURRENT_CONTEXT ||
+        error.error?.errorName === ENTITY_ACCESS_DENIED_CODE)
+    ) {
+      if (!isGetRequest) {
+        const { parsedError, logMessages } = this.parseHttpError(error);
+        const formattedError = HttpErrorInterceptor.formatError(parsedError);
+        if (!!logMessages?.length) {
+          logMessages.forEach((errorMessage) => console.error(errorMessage));
+        }
+        this.showError(formattedError);
+      }
+      return throwError(() => new NoAccessEntityError(error));
     }
 
-    if (this.isConnectionError(parsedError)) {
+    const { parsedError, logMessages } = this.parseHttpError(error);
+    const formattedError = HttpErrorInterceptor.formatError(parsedError);
+
+    if (this.isConnectionError(formattedError, error)) {
       return throwError(() => new ConnectionError(error));
     }
 
-    this.showError(parsedError);
+    if (!!logMessages?.length) {
+      logMessages.forEach((errorMessage) => console.error(errorMessage));
+    }
+
+    this.showError(formattedError);
 
     return throwError(() => error);
+  }
+
+  private parseHttpError(error: HttpErrorResponse): { parsedError: string; logMessages?: string[] } {
+    const errorContentType = error.headers.get('Content-Type');
+    const isJson = errorContentType?.includes?.('application/json') ?? false;
+
+    let jsonError: any;
+
+    // For some reason internal server errors are encoded as ArrayBuffer so we have to decode them first:
+    if (error.error instanceof ArrayBuffer) {
+      try {
+        const decoder = new TextDecoder('utf-8'); // Ensure UTF-8 decoding
+        const errorString = decoder.decode(new Uint8Array(error.error));
+        if (isJson) {
+          jsonError = JSON.parse(errorString);
+        } else {
+          jsonError = { errorMessage: errorString };
+        }
+      } catch (e) {
+        jsonError = { errorMessage: 'Failed to decode error response: ' + e };
+      }
+    } else if (isJson && typeof error.error === 'string') {
+      jsonError = JSON.parse(error.error);
+    } else if (isJson) {
+      jsonError = error.error;
+    } else {
+      jsonError = { errorMessage: error.error };
+    }
+
+    const logMessages: string[] | undefined = [];
+
+    if (jsonError?.errorMessage || jsonError?.errorName) {
+      if (jsonError.errorMessage && typeof jsonError.errorMessage !== 'string') {
+        logMessages.push([`Unexpected error type. isJson=${isJson}`, jsonError.errorMessage].join(', '));
+        try {
+          logMessages.push(JSON.stringify(jsonError.errorMessage));
+        } catch (e) {}
+      }
+      return {
+        parsedError: `${jsonError.errorName ?? 'Error'}: ${jsonError.errorMessage}`,
+        logMessages,
+      };
+    }
+
+    if (error instanceof HttpErrorResponse && error.name && error.message) {
+      return { parsedError: `${error.name}: ${error.message}` };
+    }
+
+    if (jsonError) {
+      return { parsedError: JSON.stringify(jsonError) };
+    }
+
+    return { parsedError: 'Unknown HTTP error' };
   }
 
   private handleAsyncError(response: HttpEvent<any>): HttpEvent<any> {
@@ -57,33 +125,48 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return response;
   }
 
-  static formatError(error: any) {
-    let parsedError;
-    if (error?.errorName && error?.errorMessage) {
-      parsedError = `${error.errorName}: ${error.errorMessage}`;
-    } else if (error?.errorName || error?.errorMessage) {
-      parsedError = error.errorName || error.errorMessage;
-    } else if (error?.error && error?.text) {
-      parsedError = `${error.error}: ${error.text}`;
-    } else if (error?.error || error?.text) {
-      parsedError = error.error || error.text;
-    } else {
-      parsedError = error;
+  static formatError(error: any): string {
+    if (!error || (typeof error !== 'object' && !error.startsWith('{'))) {
+      /* make sure the error is no object or object parsed to string */
+      return String(error);
     }
 
-    return parsedError;
+    if (error.errorName && error.errorMessage) {
+      return `${error.errorName}: ${error.errorMessage}`;
+    }
+
+    if (error.errorName || error.errorMessage) {
+      return error.errorName ?? error.errorMessage;
+    }
+
+    if (error.error && error.text) {
+      return `${error.error}: ${error.text}`;
+    }
+
+    if ((error.error || error.text) && !error?.error?.isTrusted) {
+      return error.error ?? error.text;
+    }
+
+    return '';
   }
 
-  private showError(error: any) {
-    if (typeof error !== 'string') {
+  private showError(error: any): void {
+    if (typeof error !== 'string' || error === '') {
       this._errorLogger.log('Error with unknown format', error);
     } else {
-      this._snackBar.open(error, 'dismiss');
+      this._errorMessageHandler.showError(error);
     }
   }
 
-  private isConnectionError(error: any): boolean {
-    return typeof error === 'string' && error.endsWith(': 0 Unknown Error');
+  private isConnectionError(parsedError: string, error: HttpErrorResponse): boolean {
+    if (error.status === HttpStatusCode.BadGateway || error.status === HttpStatusCode.GatewayTimeout) {
+      return true;
+    }
+
+    return (
+      (typeof parsedError === 'string' && parsedError.endsWith(': 0 Unknown Error')) ||
+      error.error instanceof ProgressEvent
+    );
   }
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
@@ -91,7 +174,11 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       tap((response: HttpEvent<any>) => {
         this.handleAsyncError(response);
       }),
-      catchError((error) => this.handleHttpError(error, true)),
+      catchError((error) =>
+        error instanceof HttpErrorResponse
+          ? this.handleHttpError(error, true, req.method === 'GET')
+          : throwError(() => error),
+      ),
     );
   }
 }

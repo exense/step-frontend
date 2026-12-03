@@ -11,6 +11,7 @@ import { JsonFieldType } from '../../../json-forms';
   styleUrls: ['./dynamic-field.component.scss'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class DynamicFieldComponent extends DynamicFieldBaseComponent<DynamicSimpleValue> {
   readonly DynamicFieldType = JsonFieldType;
@@ -28,7 +29,7 @@ export class DynamicFieldComponent extends DynamicFieldBaseComponent<DynamicSimp
     if (fieldType !== JsonFieldType.ENUM) {
       return false;
     }
-    return !enumItemsSet.has(value ? value.toString() : '');
+    return value && !enumItemsSet.has(value.toString());
   });
 
   constructor(@Optional() _ngControl?: NgControl) {

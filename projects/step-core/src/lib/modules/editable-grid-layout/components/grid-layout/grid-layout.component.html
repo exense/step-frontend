@@ -1,0 +1,44 @@
+@if (_gridEditable.editMode()) {
+  <step-grid-background />
+}
+@if (isInitialised()) {
+  @for (item of gridItems(); track item.widgetId) {
+    @if (item.templateRef; as templateRef) {
+      <step-grid-element [elementId]="item.widgetId">
+        <ng-container *ngTemplateOutlet="templateRef; context: { heightInCells: item.heightInCells }" />
+        <step-grid-drag-handle [conditionDescription]="item.conditionDescription" />
+        @if (item.canResize) {
+          <step-grid-resizer />
+        }
+      </step-grid-element>
+    } @else {
+      <step-grid-element [elementId]="item.widgetId" class="hidden-placeholder">
+        @let description =
+          item.isSupported ? (item.conditionDescription ?? 'Widget is currently hidden for this execution') : undefined;
+        <step-grid-drag-handle [conditionDescription]="description" />
+        <div class="hidden-placeholder-info">
+          @if (item.isSupported) {
+            <span>Widget is currently hidden for this execution</span>
+            <step-icon
+              name="help-circle"
+              role="img"
+              tabindex="0"
+              aria-label="Widget visibility condition"
+              [matTooltip]="
+                item.conditionDescription ?? 'The display conditions for this widget are not met in this execution.'
+              "
+              matTooltipPosition="below"
+            />
+          } @else {
+            <step-icon name="alert-triangle" />
+            <span>Widget is not supported: {{ item.widgetType }}</span>
+          }
+        </div>
+        @if (item.canResize) {
+          <step-grid-resizer />
+        }
+      </step-grid-element>
+    }
+  }
+}
+<div #preview class="preview" [class.preview-invalid]="invalidPreview()"></div>

@@ -1,39 +1,132 @@
 @use 'projects/step-core/styles/core-variables' as var;
 
-:host {
+step-alt-report-node-keywords {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   flex: 1;
-}
 
-.details-trigger {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
+  step-table {
+    --mat-table-row-item-container-height: 3rem;
+    flex: 1;
 
-step-table {
-  --mat-table-row-item-container-height: 3rem;
-  flex: 1;
+    td {
+      vertical-align: top;
+      padding-top: 0.75rem !important;
+      padding-bottom: 0.75rem !important;
+    }
 
-  td {
-    vertical-align: top;
-    padding-top: 0.5rem !important;
+    tr.content-row {
+      td.mat-mdc-cell {
+        transition: background-color 120ms ease;
+      }
+
+      &:not(:last-child) {
+        td.mat-mdc-cell {
+          border-bottom: 1px solid var.$gray-200;
+        }
+      }
+
+      &.row-highlight,
+      &:hover {
+        td.mat-mdc-cell {
+          background: var.$highlight !important;
+        }
+      }
+    }
+
+    td.data-cell {
+      width: 100%;
+    }
+
+    td.actions-cell {
+      padding-top: 0.5rem !important;
+      padding-bottom: 0.5rem !important;
+      vertical-align: middle;
+    }
   }
-}
 
-.name {
-  width: 100%;
-}
+  .details-trigger {
+    cursor: pointer;
+    display: flex;
+    gap: 0.5rem;
+    flex-direction: column;
 
-.actions {
-  gap: 1rem;
-  margin-right: 1rem;
-  & > button {
-    width: 2rem;
-    height: 2rem;
+    .step-row-placeholder {
+      min-height: 5rem;
+      padding-left: 12.5rem;
+      color: var.$gray-500;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      background: linear-gradient(var.$gray-100, var.$gray-100) 12.5rem 2.5rem / 45% 1rem no-repeat;
+    }
+
+    .step-row-content {
+      display: grid;
+      grid-template-columns: 12rem minmax(0, 1fr);
+      column-gap: 0.5rem;
+      align-items: start;
+      width: 100%;
+    }
+
+    .step-time {
+      display: flex;
+      align-items: center;
+      height: 2rem;
+      overflow: hidden;
+    }
+
+    .step-entity {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .artefact-header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      height: 2rem;
+      margin: 0 0.5rem 0.2rem 0;
+
+      &.has-description {
+        align-items: flex-start;
+        height: auto;
+      }
+
+      .name {
+        font-weight: 500;
+        white-space: nowrap;
+        line-height: 1.5;
+        align-self: baseline;
+      }
+
+      .description {
+        min-width: 0;
+        overflow: hidden;
+        color: var.$gray-500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.5;
+        align-self: baseline;
+      }
+    }
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-right: 1rem;
+    min-height: 2rem;
+
+    & > button {
+      width: 2rem !important;
+      height: 2rem !important;
+      min-width: 2rem !important;
+      min-height: 2rem !important;
+      line-height: 2rem !important;
+    }
   }
 }
 

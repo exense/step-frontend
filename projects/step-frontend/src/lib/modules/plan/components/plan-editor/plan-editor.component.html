@@ -1,7 +1,7 @@
 <step-plan-editor-base
   stepPlanEditorKeyHandler
   [initialPlanContext]="initialPlanContext$ | async"
-  (scheduleTask)="handleTaskSchedule($event)"
+  (runPlan)="launchPlan()"
 >
   <step-plan-editor-attributes>
     <step-custom-forms
@@ -9,8 +9,8 @@
       [stDisabled]="!('plan-write' | hasRight | async)"
       [stInline]="true"
       [stEditableLabelMode]="true"
-      [stModel]="(_planEditorService.plan$ | async)!"
-      (stModelChange)="_planEditorService.handlePlanChange()"
+      [stModel]="_planEditorService.plan()"
+      (stModelChange)="handlePlanChange($any($event))"
     />
   </step-plan-editor-attributes>
 </step-plan-editor-base>

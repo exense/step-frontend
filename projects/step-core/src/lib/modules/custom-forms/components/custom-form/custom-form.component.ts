@@ -1,13 +1,13 @@
 import {
   Component,
   computed,
-  EventEmitter,
-  HostBinding,
+  DestroyRef,
   inject,
-  Input,
+  input,
+  linkedSignal,
   OnDestroy,
   OnInit,
-  Output,
+  output,
   signal,
 } from '@angular/core';
 import { AugmentedScreenService, Input as StInput, ScreenInput } from '../../../../client/step-client-module';
@@ -19,18 +19,22 @@ import { CUSTOM_FORMS_COMMON_IMPORTS } from '../../types/custom-from-common-impo
 import { ActivatedRoute } from '@angular/router';
 import {
   BehaviorSubject,
+  catchError,
   debounceTime,
   distinctUntilChanged,
+  EMPTY,
   filter,
+  finalize,
+  groupBy,
   map,
-  merge,
+  mergeMap,
   Observable,
   of,
   take,
   tap,
 } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 interface CustomFormInputsSchema {
   ids: string[];
@@ -42,46 +46,61 @@ interface CustomFormInputsSchema {
   selector: 'step-custom-forms',
   templateUrl: './custom-form.component.html',
   styleUrls: ['./custom-form.component.scss'],
-  standalone: true,
   imports: [
     CUSTOM_FORMS_COMMON_IMPORTS,
     StandardCustomFormInputComponent,
     DynamicLabelCustomFormInputComponent,
     CustomFormInputModelPipe,
   ],
+  host: {
+    '[class.editable-label-mode]': 'stEditableLabelMode()',
+    '[class.inline]': `stInline()`,
+  },
 })
 export class CustomFormComponent implements OnInit, OnDestroy {
   private _screensService = inject(AugmentedScreenService);
   private _activatedRoute = inject(ActivatedRoute);
   private _screenDataMeta = inject(ScreenDataMetaService);
   private _objectUtils = inject(ObjectUtilsService);
+  private _destroyRef = inject(DestroyRef);
 
-  private valueChange$ = new BehaviorSubject<{ inputId: string; value: string } | undefined>(undefined);
-  private valueChangeDebounced$ = this.valueChange$.pipe(debounceTime(500));
+  private readonly valueChange$ = new BehaviorSubject<{ inputId: string; value: string } | undefined>(undefined);
+  private readonly valueChangeDebounced$ = this.valueChange$.pipe(
+    groupBy((value) => value?.inputId),
+    mergeMap((group) => group.pipe(debounceTime(500))),
+  );
 
-  private changeStart$ = this.valueChange$.pipe(map(() => true));
-  private changeEnd$ = this.valueChangeDebounced$.pipe(map(() => false));
-
-  readonly changeInProgress$ = merge(this.changeStart$, this.changeEnd$).pipe(distinctUntilChanged());
+  private pendingChanges = new Set<string | undefined>([undefined]);
+  private changeInProgressState$ = new BehaviorSubject(true);
+  // eslint-disable-next-line step-lint/component-public-fields -- Preserve the public form readiness API.
+  readonly changeInProgress$ = this.changeInProgressState$.pipe(distinctUntilChanged());
+  // eslint-disable-next-line step-lint/component-public-fields -- Preserve the public form readiness API.
   readonly changeInProgress = toSignal(this.changeInProgress$, { initialValue: false });
 
-  @HostBinding('class.editable-label-mode') @Input() stEditableLabelMode = false;
-  @Input() stScreen!: string;
-  @Input() stModel!: Record<string, unknown>;
-  @Input() stDisabled: boolean = false;
-  @HostBinding('class.inline') @Input() stInline: boolean = false;
-  @Input() stExcludeFields: string[] = [];
-  @Input() required: boolean = false;
+  readonly stEditableLabelMode = input(false);
+  readonly stInline = input(false);
+  readonly stDisabled = input(false);
+  readonly required = input(false);
+  readonly stScreen = input.required<string>();
+  readonly stModel = input.required<Record<string, unknown>>();
+  readonly stExcludeFields = input<string[]>([]);
+  readonly stIncludeFieldsOnly = input<string[] | undefined>();
 
-  @Output() stModelChange = new EventEmitter<Record<string, unknown>>();
-  @Output() customInputTouch = new EventEmitter<void>();
+  readonly stModelChange = output<Record<string, unknown | string>>();
+  readonly customInputTouch = output<void>();
+  readonly loadingChange = output<boolean>();
+
+  protected readonly activationFailed = signal(false);
 
   private activeExpressionInputsKeys = new Set<string>();
-  private orderedIds = signal<string[]>([]);
-  private originalInputs = signal<Record<string, StInput>>({});
-  private visibilityFlags = signal<Record<string, boolean> | undefined>(undefined);
-  private visibilityFlagsJson = computed(() => JSON.stringify(this.visibilityFlags()));
+  private readonly orderedIds = signal<string[]>([]);
+  private readonly originalInputs = signal<Record<string, StInput>>({});
+  private readonly visibilityFlags = signal<Record<string, boolean> | undefined>(undefined);
+  private readonly screenTemplateLoading = signal(false);
 
+  private readonly internalModel = linkedSignal(() => this.stModel());
+
+  // eslint-disable-next-line step-lint/component-public-fields -- Parent templates use the visible input count.
   readonly inputs = computed(() => {
     const orderedIds = this.orderedIds();
     const originalInputs = this.originalInputs();
@@ -107,18 +126,21 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
-    this._screenDataMeta.checkMetaInformationAboutScreenInRoute(this.stScreen, this._activatedRoute);
+    this._screenDataMeta.checkMetaInformationAboutScreenInRoute(this.stScreen(), this._activatedRoute);
     this.initializeFields();
   }
 
   ngOnDestroy(): void {
     this.valueChange$.complete();
+    this.changeInProgressState$.complete();
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields -- Submit handlers wait for the form through this API.
   readyToProceed(): Observable<void> {
     if (!this.changeInProgress()) {
       return of(undefined);
     }
+
     return this.changeInProgress$.pipe(
       filter((inProgress) => !inProgress),
       take(1),
@@ -127,12 +149,25 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   }
 
   protected onInputValueChange(input: StInput, value: string): void {
+    if (this.activeExpressionInputsKeys.size) {
+      this.startScreenTemplateLoading();
+    }
+
     const inputId = input.id!;
+    this.pendingChanges.add(inputId);
+    this.changeInProgressState$.next(true);
     this.valueChange$.next({ inputId, value });
   }
 
   protected onCustomInputTouched(): void {
     this.customInputTouch.emit();
+  }
+
+  protected retryActivation(): void {
+    this.startScreenTemplateLoading();
+    this.pendingChanges.add(undefined);
+    this.changeInProgressState$.next(true);
+    this.valueChange$.next(undefined);
   }
 
   private determineCustomFormInputSchema(screenInputs: ScreenInput[]): CustomFormInputsSchema {
@@ -183,78 +218,138 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   }
 
   private initializeFields(): void {
+    this.startScreenTemplateLoading();
     this._screensService
-      .getScreenInputsByScreenIdWithCache(this.stScreen)
+      .getScreenInputsByScreenIdWithCache(this.stScreen())
       .pipe(
-        map((screenInputs) =>
-          screenInputs.filter((item) => !!item.input && !this.stExcludeFields.includes(item.input.id!)),
-        ),
-        tap((screenInputs) => this.setDefaultValues(screenInputs)),
+        map((screenInputs) => this.filterScreenInputs(screenInputs)),
         map((screenInputs) => this.determineCustomFormInputSchema(screenInputs)),
+        takeUntilDestroyed(this._destroyRef),
       )
-      .subscribe((schema) => {
-        this.orderedIds.set(schema.ids);
-        this.originalInputs.set(schema.inputs);
-        this.activeExpressionInputsKeys = schema.activeExpressionInputsKeys;
-        if (!this.activeExpressionInputsKeys.size) {
-          this.visibilityFlags.set({});
-          this.setupValueChange();
-          return;
-        }
-        const visibilityFlags: Record<string, boolean> = {};
-        this.activeExpressionInputsKeys.forEach((key) => (visibilityFlags[key] = false));
-        this.visibilityFlags.set(visibilityFlags);
-        this.setupVisibilityUpdate();
+      .subscribe({
+        next: (schema) => {
+          this.orderedIds.set(schema.ids);
+          this.originalInputs.set(schema.inputs);
+          this.activeExpressionInputsKeys = schema.activeExpressionInputsKeys;
+          if (!this.activeExpressionInputsKeys.size) {
+            this.setDefaultValues(schema.ids.map((id) => ({ input: schema.inputs[id] })));
+            this.visibilityFlags.set({});
+            this.setupValueChange();
+            this.finishScreenTemplateLoading();
+            return;
+          }
+          const visibilityFlags: Record<string, boolean> = {};
+          this.activeExpressionInputsKeys.forEach((key) => (visibilityFlags[key] = false));
+          this.visibilityFlags.set(visibilityFlags);
+          this.setupVisibilityUpdate();
+        },
+        error: () => this.finishScreenTemplateLoading(),
       });
   }
 
   private setupValueChange(): void {
-    this.valueChangeDebounced$.pipe(filter((valueChange) => !!valueChange)).subscribe((valueChange) => {
-      this._objectUtils.setObjectFieldValue(this.stModel, valueChange!.inputId, valueChange!.value);
-      this.stModelChange.emit({
-        ...this.stModel,
-      });
+    this.valueChangeDebounced$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((valueChange) => {
+      if (valueChange) {
+        const changedModel = this._objectUtils.setObjectFieldValue(
+          this.internalModel(),
+          valueChange.inputId,
+          valueChange.value,
+        );
+        this.internalModel.set(changedModel);
+        this.stModelChange.emit(changedModel);
+      }
+      this.pendingChanges.delete(valueChange?.inputId);
+      this.changeInProgressState$.next(!!this.pendingChanges.size);
     });
   }
 
   private setupVisibilityUpdate(): void {
     this.valueChangeDebounced$
       .pipe(
-        tap((valueChange) => {
+        map((valueChange) => {
+          this.pendingChanges.delete(valueChange?.inputId);
           if (!valueChange) {
-            return;
+            return undefined;
           }
-          this._objectUtils.setObjectFieldValue(this.stModel, valueChange!.inputId, valueChange!.value);
-          this.stModelChange.emit({
-            ...this.stModel,
-          });
+          const changedModel = this._objectUtils.setObjectFieldValue(
+            this.internalModel(),
+            valueChange!.inputId,
+            valueChange!.value,
+          );
+          this.internalModel.set(changedModel);
+          this.stModelChange.emit(changedModel);
+          return changedModel;
         }),
-        switchMap(() => this._screensService.getScreenInputsForScreenPost(this.stScreen, this.stModel)),
-        map((screenInputs) =>
-          screenInputs.filter((item) => !!item.input && !this.stExcludeFields.includes(item.input.id!)),
-        ),
+        switchMap((changedModel) => {
+          this.startScreenTemplateLoading();
+          this.activationFailed.set(false);
+          return this._screensService
+            .getActivatedScreenInputs(this.stScreen(), changedModel ?? this.internalModel())
+            .pipe(
+              finalize(() => this.finishScreenTemplateLoading()),
+              catchError(() => {
+                this.activationFailed.set(true);
+                return EMPTY;
+              }),
+            );
+        }),
+        map((screenInputs) => this.filterScreenInputs(screenInputs)),
+        tap((screenInputs) => this.setDefaultValues(screenInputs)),
         map((screenInputs) =>
           this.determineCustomFormInputVisibilityFlags(this.activeExpressionInputsKeys, screenInputs),
         ),
-        filter((visibilityFlags) => JSON.stringify(visibilityFlags) !== this.visibilityFlagsJson()),
+        takeUntilDestroyed(this._destroyRef),
       )
-      .subscribe((visibilityFlags) => this.visibilityFlags.set(visibilityFlags));
+      .subscribe((visibilityFlags) => {
+        this.visibilityFlags.set(visibilityFlags);
+        this.changeInProgressState$.next(!!this.pendingChanges.size);
+      });
+  }
+
+  private startScreenTemplateLoading(): void {
+    if (!this.screenTemplateLoading()) {
+      this.screenTemplateLoading.set(true);
+      this.loadingChange.emit(true);
+    }
+  }
+
+  private finishScreenTemplateLoading(): void {
+    if (this.screenTemplateLoading()) {
+      this.screenTemplateLoading.set(false);
+      this.loadingChange.emit(false);
+    }
   }
 
   private setDefaultValues(screenInputs: ScreenInput[]): void {
-    let valueHasBeenChanged = false;
-    screenInputs
+    const inputs = screenInputs
       .map((item) => item.input as StInput)
-      .filter((input) => !!input && this._objectUtils.getObjectFieldValue(this.stModel, input.id!) === undefined)
-      .forEach((input: StInput) => {
-        const defaultValue = input.type === 'CHECKBOX' ? input.defaultValue ?? false : input.defaultValue;
-        if (defaultValue !== null && defaultValue !== undefined && defaultValue !== '') {
-          this._objectUtils.setObjectFieldValue(this.stModel, input.id!, defaultValue);
-          valueHasBeenChanged = true;
-        }
-      });
-    if (valueHasBeenChanged) {
-      this.stModelChange.emit(this.stModel);
+      .filter(
+        (input) => !!input && this._objectUtils.getObjectFieldValue(this.internalModel(), input.id!) === undefined,
+      );
+
+    let valueHasBeenChanged = false;
+    let model = this.internalModel();
+    for (let item of inputs) {
+      const defaultValue = item.type === 'CHECKBOX' ? (item.defaultValue ?? false) : item.defaultValue;
+      if (defaultValue !== null && defaultValue !== undefined && defaultValue !== '') {
+        model = this._objectUtils.setObjectFieldValue(model, item.id!, defaultValue);
+        valueHasBeenChanged = true;
+      }
     }
+
+    if (valueHasBeenChanged) {
+      this.internalModel.set(model);
+      this.stModelChange.emit(model);
+    }
+  }
+
+  private filterScreenInputs(screenInputs: ScreenInput[]): ScreenInput[] {
+    const excludeFields = new Set(this.stExcludeFields());
+    let result = screenInputs.filter((item) => !!item.input && !excludeFields.has(item.input.id!));
+    if (this.stIncludeFieldsOnly()) {
+      const includeFields = new Set(this.stIncludeFieldsOnly()!);
+      result = result.filter((item) => includeFields.has(item.input!.id!));
+    }
+    return result;
   }
 }

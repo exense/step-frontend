@@ -15,7 +15,7 @@ import { map, Observable } from 'rxjs';
 import { AbstractArtefact, CallFunction, DynamicValueString } from '../../client/step-client-module';
 import { DynamicFieldObjectValue, SchemasFactoryService } from '../../modules/dynamic-forms/dynamic-forms.module';
 import { EntityTypeResolver } from '../../modules/entity/injectables/entity-type-resolver';
-import { ArtefactRefreshNotificationService } from '../../services/artefact-refresh-notification.service';
+import { ArtefactRefreshNotificationService } from '../../modules/artefacts-common/injectables/artefact-refresh-notification.service';
 import { DynamicAttributePipe } from '../../pipes/dynamic-attribute.pipe';
 import { Entity } from '../../modules/entity/types/entity';
 import { HintFor } from '../../shared/hint-for.enum';
@@ -61,6 +61,7 @@ export abstract class ReferenceArtefactNameConfig<A extends Artefact, T = any> {
   templateUrl: './reference-artefact-name.component.html',
   styleUrls: ['./reference-artefact-name.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  standalone: false,
 })
 export class ReferenceArtefactNameComponent<A extends Artefact, T = any> implements OnChanges, OnInit {
   private _schemaFactory = inject(SchemasFactoryService);
@@ -72,6 +73,7 @@ export class ReferenceArtefactNameComponent<A extends Artefact, T = any> impleme
 
   @Input() isDisabled: boolean = false;
   @Input() artefact?: A;
+  @Input() refreshTrigger?: unknown;
 
   @Output() onSave = new EventEmitter<unknown>();
 
@@ -93,10 +95,15 @@ export class ReferenceArtefactNameComponent<A extends Artefact, T = any> impleme
 
   ngOnChanges(changes: SimpleChanges): void {
     const cArtefact = changes['artefact'];
-    if (cArtefact?.previousValue !== cArtefact?.currentValue || cArtefact.firstChange) {
-      this.initArtefactName(cArtefact?.currentValue);
-      this.parseArtefactKeywordAttributes(cArtefact?.currentValue);
-      this.loadArtefactReference(cArtefact?.currentValue);
+    if (cArtefact && (cArtefact.previousValue !== cArtefact.currentValue || cArtefact.firstChange)) {
+      this.initArtefactName(cArtefact.currentValue);
+      this.parseArtefactKeywordAttributes(cArtefact.currentValue);
+      this.loadArtefactReference(cArtefact.currentValue);
+    }
+
+    const cRefreshTrigger = changes['refreshTrigger'];
+    if (cRefreshTrigger && !cRefreshTrigger.firstChange) {
+      this.loadArtefactReference(this.artefact);
     }
   }
 

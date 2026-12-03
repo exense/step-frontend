@@ -1,3 +1,6 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-core/styles/core-mixins' as m;
+
 step-table {
   height: 100%;
   display: flex;
@@ -61,17 +64,87 @@ step-table {
     height: 4.8rem;
   }
 
-  mat-paginator {
-    border-radius: 0 0 16px 16px;
+  .paginator-container {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
   }
 
   tr {
     ::ng-deep step-btn-group {
       opacity: 0.5;
     }
+
     &:hover ::ng-deep step-btn-group {
       opacity: 1;
     }
+  }
+
+  &.use-skeleton-placeholder {
+    .table-container table > tbody {
+      & > tr.no-data-row > td,
+      & > tr.content-row > td {
+        position: relative;
+
+        &::after {
+          @include m.skeleton-background;
+          content: ' ';
+          display: block;
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+        }
+
+        &::before {
+          @include m.skeleton-content;
+          content: ' ';
+          display: block;
+          margin: 1.5rem 0.8rem;
+        }
+
+        & > * {
+          opacity: 0;
+        }
+      }
+    }
+
+    &:not(.not-highlight).in-progress {
+      tr.row-highlight,
+      tr.content-row:hover {
+        & > td::after {
+          background: var.$highlight !important;
+        }
+      }
+    }
+
+    &:not(.in-progress) .table-container table > tbody {
+      & > tr.no-data-row > td,
+      & > tr.content-row > td {
+        &::after {
+          animation: skeleton-opacity 0.5s ease-out;
+          opacity: 0;
+          visibility: hidden;
+        }
+
+        &:before {
+          animation:
+            skeleton-progress 1.5s infinite,
+            skeleton-opacity 0.5s ease-out;
+          opacity: 0;
+          visibility: hidden;
+        }
+        & > * {
+          opacity: 1;
+          animation: content-fade-out 0.8s ease-out;
+        }
+      }
+    }
+  }
+
+  tr.row-deactivated {
+    opacity: 0.5;
   }
 }
 

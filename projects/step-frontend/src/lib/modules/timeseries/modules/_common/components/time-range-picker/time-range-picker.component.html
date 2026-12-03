@@ -1,74 +1,97 @@
 <div>
-  <button
-    mat-raised-button
+  <div
     class="range-btn grey-border"
     [matMenuTriggerFor]="menu"
-    [title]="compact ? 'Time Range' : ''"
     [class.compact-btn]="compact"
+    (menuClosed)="handleMenuClose()"
+    (menuOpened)="handleMenuOpen()"
   >
     @if (compact) {
-      <step-icon name="clock" />
+      <step-icon name="clock" [matTooltip]="mainPickerLabel()" />
     } @else {
-      @switch (activeSelection.type) {
-        @case ('FULL') {
-          Full time range
-        }
-        @case ('RELATIVE') {
-          {{ activeSelection.relativeSelection!.label }}
-        }
-        @case ('ABSOLUTE') {
-          Custom Selection
-        }
-        @default {}
+      <step-icon name="calendar" />
+      <div class="text" [matTooltip]="mainPickerLabel()">
+        {{ (activeSelection() && activeSelection().type === 'FULL' && fullRangeLabel) || mainPickerLabel() }}
+      </div>
+      @if (activeSelection() && activeSelection().type === 'ABSOLUTE' && hasFullRangeOption()) {
+        <div class="suffix-icon warn">
+          <step-icon name="alert-circle" matTooltip="Not full range is selected"> </step-icon>
+        </div>
       }
     }
-  </button>
+  </div>
   <mat-menu #menu="matMenu" class="time-selector-menu">
     <div (click)="$event.stopPropagation()">
       <div class="time-selector-container">
         <div class="left-section">
-          <div class="title bottom-gap">Absolute time range</div>
           <div class="bottom-gap">
             <step-form-field>
               <step-label>From</step-label>
-              <input type="text" [(ngModel)]="fromDateString" />
+              <input type="text" [(ngModel)]="fromDateString" (blur)="onFromInputLeave()" (focus)="lockInputs()" />
               <step-suffix class="icon-suffix">
                 <step-icon name="calendar" (click)="fromPicker.open()"></step-icon>
               </step-suffix>
             </step-form-field>
-            <input class="hidden-input" [stepDatePicker]="fromPicker" (dateChange)="setFromDate($event)" />
+            <input
+              class="hidden-input"
+              [(ngModel)]="fromDate"
+              [stepDatePicker]="fromPicker"
+              (dateChange)="setFromDate($event); fromPicker.close()"
+            />
             <step-date-picker #fromPicker></step-date-picker>
           </div>
           <div class="bottom-gap">
             <step-form-field>
               <step-label>To</step-label>
-              <input type="text" [(ngModel)]="toDateString" />
+              <input type="text" [(ngModel)]="toDateString" (blur)="onToInputLeave()" (focus)="lockInputs()" />
               <step-suffix class="icon-suffix">
                 <step-icon name="calendar" (click)="toPicker.open()"></step-icon>
               </step-suffix>
             </step-form-field>
-            <input class="hidden-input" [stepDatePicker]="toPicker" (dateChange)="setToDate($event)" />
+            <input
+              class="hidden-input"
+              [(ngModel)]="toDate"
+              [stepDatePicker]="toPicker"
+              (dateChange)="setToDate($event); toPicker.close()"
+            />
             <step-date-picker #toPicker></step-date-picker>
           </div>
-          <button (click)="applyAbsoluteInterval()" mat-raised-button color="primary">Apply time range</button>
+          <div class="timezone-container">{{ timezone }}</div>
         </div>
-        <div class="right-section" (click)="closeMenu()">
-          <div class="title">Relative time ranges</div>
-          @for (rangeOption of selectOptions; track rangeOption.relativeSelection?.label) {
+        <div class="right-section">
+          @for (rangeOption of selectOptions(); track rangeOption) {
             <div
-              (click)="onRelativeSelectionSelected(rangeOption)"
+              (click)="onRelativeOrFullSelectionSelected(rangeOption)"
               class="time-option"
-              [class.active]="rangeOption.relativeSelection?.timeInMs === activeSelection.relativeSelection?.timeInMs"
+              [class.full-range]="rangeOption.type === 'FULL'"
+              [class.active]="rangeOption.type === 'FULL' && draftSelection()?.type === 'FULL'"
             >
               {{ rangeOption.relativeSelection?.label }}
               {{ rangeOption.type === 'FULL' ? 'Full Range' : '' }}
             </div>
           }
+          <div (click)="$event.stopPropagation()" style="margin-top: 2rem">
+            <div class="custom-time-option" [class.active]="draftSelection()?.type === 'RELATIVE'">
+              <span>Last</span>
+              <input [(ngModel)]="otherOptionValue" type="number" />
+              <select [(ngModel)]="otherOptionUnit" id="timeUnit" class="time-unit-select">
+                @for (item of timeUnitOptions; track item) {
+                  <option [value]="item">
+                    {{ TIME_UNIT_LABELS_PLURAL[item] }}
+                  </option>
+                }
+              </select>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="timezone-container">
-        <div></div>
-        <div>{{ timezone }}</div>
+      <div class="footer">
+        <div class="left-section">
+          <button (click)="applyAbsoluteInterval()" mat-stroked-button color="secondary">Apply absolute range</button>
+        </div>
+        <div class="right-section">
+          <button (click)="applyRelativeTimeRange()" mat-stroked-button color="secondary">Apply relative range</button>
+        </div>
       </div>
     </div>
   </mat-menu>

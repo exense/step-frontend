@@ -1,10 +1,61 @@
 @use 'projects/step-core/styles/core-variables' as var;
 
+@mixin round-borders($radius) {
+  border-radius: $radius;
+  border: 0.1rem solid var.$gray-300;
+
+  .mat-mdc-button-base,
+  .mat-mdc-outlined-button {
+    border-radius: 0;
+
+    &:not(:last-of-type):first-of-type {
+      border-radius: $radius 0 0 $radius;
+    }
+
+    &:not(:first-of-type):last-of-type {
+      border-radius: 0 $radius $radius 0;
+    }
+
+    &:only-of-type {
+      border-radius: $radius;
+    }
+
+    &:not(:last-of-type) {
+      border-right: 0.1rem solid var.$gray-300;
+    }
+  }
+}
+
+@mixin round-corners($radius) {
+  border-radius: $radius;
+
+  .mat-mdc-button-base,
+  .mat-mdc-outlined-button {
+    border-radius: 0;
+
+    &:not(:last-of-type):first-of-type {
+      border-radius: $radius 0 0 $radius;
+    }
+
+    &:not(:first-of-type):last-of-type {
+      border-radius: 0 $radius $radius 0;
+    }
+
+    &:only-of-type {
+      border-radius: $radius;
+    }
+  }
+}
+
 step-btn-group {
   display: inline-flex;
 
   &.without-borders,
+  &.with-form-field-borders,
+  &.with-round-borders,
+  &.with-round-corners,
   &.with-borders {
+    .mat-mdc-button-base,
     .mat-mdc-outlined-button {
       border: 0;
       border-radius: 0;
@@ -17,37 +68,44 @@ step-btn-group {
         display: flex;
       }
     }
+
+    .mat-mdc-icon-button .mat-mdc-button-persistent-ripple {
+      border-radius: inherit;
+    }
+
+    &.shrink {
+      .mat-mdc-button-base,
+      .mat-mdc-outlined-button {
+        padding: 0 0.8rem;
+      }
+    }
   }
 
   &.without-borders {
+    .mat-mdc-button-base,
     .mat-mdc-outlined-button {
       border-radius: 2.8rem;
       width: 3.6rem;
     }
+
+    &.with-form-field-corners {
+      .mat-mdc-button-base,
+      .mat-mdc-outlined-button {
+        border-radius: var(--form-field-border-radius, 0.8rem);
+      }
+    }
   }
 
   &.with-borders {
-    border-radius: 0.8rem;
-    border: 1px solid var.$gray-300;
-
-    .mat-mdc-outlined-button {
-      border-radius: 0;
-
-      &:not(:last-of-type):first-of-type {
-        border-radius: 0.8rem 0 0 0.8rem;
-      }
-
-      &:not(:first-of-type):last-of-type {
-        border-radius: 0 0.8rem 0.8rem 0;
-      }
-
-      &:only-of-type {
-        border-radius: 0.8rem;
-      }
-
-      &:not(:last-of-type) {
-        border-right: 0.1rem solid var.$gray-300;
-      }
-    }
+    @include round-borders(0.8rem);
+  }
+  &.with-form-field-borders {
+    @include round-borders(var(--form-field-border-radius, 0.8rem));
+  }
+  &.with-round-borders {
+    @include round-borders(1.6rem);
+  }
+  &.with-round-corners {
+    @include round-corners(1.6rem);
   }
 }

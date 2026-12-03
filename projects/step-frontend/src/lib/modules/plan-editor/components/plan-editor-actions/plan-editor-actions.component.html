@@ -1,14 +1,15 @@
 <step-btn-group class="with-borders">
-  <button
-    *ngIf="hasUndo"
-    type="button"
-    mat-stroked-button
-    [matTooltip]="captions.revertAll"
-    matTooltipPosition="below"
-    (click)="discardAll.emit()"
-  >
-    Discard All
-  </button>
+  @if (hasUndo) {
+    <button
+      type="button"
+      mat-stroked-button
+      [matTooltip]="captions.revertAll"
+      matTooltipPosition="below"
+      (click)="discardAll.emit()"
+    >
+      Discard All
+    </button>
+  }
 
   <button
     type="button"
@@ -39,12 +40,14 @@
     mat-stroked-button
     (click)="clone.emit()"
     [matTooltip]="captions.duplicate"
+    [disabled]="!('plan-write' | hasRight: !!planContext?.entity?.customFields?.['readOnly'] | async)"
     matTooltipPosition="below"
   >
     <step-icon name="copy" />
   </button>
 
   <button
+    *stepNonIde
     type="button"
     mat-stroked-button
     (click)="export.emit()"
@@ -69,9 +72,10 @@
   <button
     type="button"
     mat-stroked-button
-    [class]="isInteractiveSessionActive ? 'activeMode' : ''"
+    [class.active]="isInteractiveSessionActive"
     (click)="toggleInteractiveSession()"
     [matTooltip]="isInteractiveSessionActive ? captions.stopInteractive : captions.startInteractive"
+    [disabled]="!('interactive' | hasRight: !!planContext?.entity?.customFields?.['readOnly'] | async)"
     matTooltipPosition="below"
   >
     <step-icon name="bug-01" />
@@ -82,6 +86,7 @@
       type="button"
       mat-stroked-button
       (click)="reset.emit()"
+      [disabled]="!('interactive' | hasRight | async)"
       [matTooltip]="captions.resetInteractive"
       matTooltipPosition="below"
     >
@@ -90,6 +95,25 @@
   }
   <span class="interactive-trigger" #interactiveSessionTrigger [matMenuTriggerFor]="interactiveSessionMenu"></span>
 </step-btn-group>
+
+@if (_interactiveSession.hasExecutionParameters()) {
+  <step-btn-group class="with-borders">
+    <button
+      type="button"
+      mat-stroked-button
+      matTooltip="Set target execution parameters"
+      [class.active]="targetExecutionParameters && Object.keys(targetExecutionParameters).length > 0"
+      (click)="toggleTargetParameterSelection()"
+    >
+      <step-icon name="sliders" />
+    </button>
+    <span
+      class="interactive-trigger"
+      #targetExecutionParameterTrigger
+      [matMenuTriggerFor]="targetExecutionParameterMenu"
+    ></span>
+  </step-btn-group>
+}
 
 @if (showExecuteButton) {
   <step-btn-group class="with-borders">
@@ -100,31 +124,23 @@
       type="button"
       mat-stroked-button
       color="primary"
-      [matMenuTriggerFor]="executionMenu"
-      [matTooltip]="captions.start"
+      matTooltip="Execute this plan"
       matTooltipPosition="below"
+      (click)="runPlan.emit()"
     >
       <step-icon name="play-circle" />
     </button>
   </step-btn-group>
 }
 
-<mat-menu #executionMenu="matMenu">
-  <span class="execution-menu" mat-menu-item [disableRipple]="true" (click)="$event.stopImmediatePropagation()">
-    <step-execution-commands
-      [description]="description"
-      [repositoryObjectRef]="repositoryObjectRef"
-      (scheduleTask)="scheduleTask.emit($event)"
-    />
-  </span>
-</mat-menu>
-<mat-menu #interactiveSessionMenu="matMenu">
+<mat-menu #interactiveSessionMenu="matMenu" class="execution-menu">
   <span class="execution-menu" mat-menu-item [disableRipple]="true" (click)="$event.stopImmediatePropagation()">
     <div class="interactive-parameters">
-      @if (_interactiveSession.executionParameters) {
+      @if (_interactiveSession.hasExecutionParameters()) {
         <step-custom-forms
           #interactiveSessionCustomForm
-          [stModel]="_interactiveSession.executionParameters"
+          [stModel]="_interactiveSession.executionParameters()!"
+          (stModelChange)="setInteractiveSessionExecutionParameters($event)"
           stScreen="executionParameters"
         />
       }
@@ -133,12 +149,36 @@
           type="button"
           mat-stroked-button
           (click)="startInteractiveSession()"
+          [disabled]="!('interactive' | hasRight | async)"
           [matTooltip]="captions.startInteractive"
           matTooltipPosition="below"
         >
           {{ captions.startInteractiveShort }}
         </button>
       </step-btn-group>
+    </div>
+  </span>
+</mat-menu>
+
+<mat-menu #targetExecutionParameterMenu="matMenu" class="execution-menu">
+  <span class="execution-menu" mat-menu-item [disableRipple]="true" (click)="$event.stopImmediatePropagation()">
+    <div class="interactive-parameters">
+      <span
+        ><b>Target Execution Parameters (advanced)</b><br />Display the right Keyword or Plan version in the editor<br />(See
+        <a
+          href="https://step.dev/knowledgebase/devops/automation-packages-overview/#deploy-multiple-versions-of-the-same-automation-package"
+          target="_blank"
+          >Automation Packages: Versions</a
+        >).</span
+      >
+      @if (_interactiveSession.hasExecutionParameters()) {
+        <step-custom-forms
+          #interactiveSessionCustomForm
+          [stModel]="targetExecutionParameters || {}"
+          (stModelChange)="setTargetExecutionParameters($event)"
+          stScreen="executionParameters"
+        />
+      }
     </div>
   </span>
 </mat-menu>

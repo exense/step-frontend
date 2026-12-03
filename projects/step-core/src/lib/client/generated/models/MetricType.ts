@@ -8,9 +8,12 @@ import type { MetricRenderingSettings } from './MetricRenderingSettings';
 
 export type MetricType = {
   customFields?: Record<string, any>;
+  metadata?: Record<string, any>;
   name: string;
   displayName: string;
   description?: string;
+  instrumentType: string;
+  samplingMode: 'EVENT_DRIVEN' | 'SAMPLED';
   attributes: Array<MetricAttribute>;
   unit?: string;
   defaultAggregation: MetricAggregation;

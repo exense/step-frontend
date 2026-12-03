@@ -1,14 +1,14 @@
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output, ViewEncapsulation } from '@angular/core';
 import { filter, map, startWith } from 'rxjs';
 import { FindReferencesResponse, ReferencesService } from '../../../../client/step-client-module';
 import { TableFetchLocalDataSource } from '../../../table/table.module';
 import { StepBasicsModule, IsUsedBySearchType, ProjectNamePipe } from '../../../basics/step-basics.module';
 import { TableModule } from '../../../table/table.module';
-import { PlanLinkComponent } from '../../../plan-common';
+import { PlanLinkComponent } from '../../../plan-common/components/plan-link/plan-link.component';
 import { EntityModule } from '../../../entity/entity.module';
-import { KeywordsCommonModule } from '../../../keywords-common/keywords-common.module';
 import { NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KEYWORDS_COMMON_IMPORTS } from '../../../keywords-common';
 
 interface FindReferenceWithLinkContext extends FindReferencesResponse {
   linkContext?: {
@@ -23,9 +23,9 @@ interface FindReferenceWithLinkContext extends FindReferencesResponse {
   selector: 'step-is-used-by-list',
   templateUrl: './is-used-by-list.component.html',
   styleUrls: ['./is-used-by-list.component.scss'],
-  imports: [StepBasicsModule, TableModule, PlanLinkComponent, KeywordsCommonModule, EntityModule],
+  imports: [StepBasicsModule, TableModule, PlanLinkComponent, KEYWORDS_COMMON_IMPORTS, EntityModule],
   providers: [ProjectNamePipe],
-  standalone: true,
+  encapsulation: ViewEncapsulation.None,
 })
 export class IsUsedByListComponent implements OnInit {
   private _referencesService = inject(ReferencesService);
@@ -42,20 +42,24 @@ export class IsUsedByListComponent implements OnInit {
   entityType: string = '';
 
   readonly searchableReferences = new TableFetchLocalDataSource(
-    () =>
-      this._referencesService
+    () => {
+      if (this.type === 'AUTOMATION_PACKAGE') {
+        throw new Error('This component can not be use with automation package type');
+      }
+      return this._referencesService
         .findReferences({
           searchType: this.type,
           searchValue: this.id,
         })
-        .pipe(map((result) => result.map((item) => this.createReferenceWithLinkContext(item)))),
+        .pipe(map((result) => result.map((item) => this.createReferenceWithLinkContext(item))));
+    },
     TableFetchLocalDataSource.configBuilder<FindReferencesResponse>()
       .addSearchStringPredicate('project', (element) => this._projectName.transform(element))
       .addSortStringPredicate('project', (element) => this._projectName.transform(element))
       .build(),
   );
 
-  readonly emptyResults$ = this.searchableReferences.total$.pipe(
+  readonly emptyResults$ = this.searchableReferences.totalFiltered$.pipe(
     map((total) => total === 0),
     startWith(false),
   );

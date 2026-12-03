@@ -1,6 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Observable, filter, map } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
 import {
   ConfirmationDialogComponent,
   ConfirmationDialogData,
@@ -21,6 +21,31 @@ import {
   MessagesListDialogData,
   MessagesListDialogResult,
 } from '../components/messages-list-dialog/messages-list-dialog.component';
+import { AlertType } from '../types/alert-type.enum';
+
+export interface WarningDialogOptions {
+  cancelButtonLabel?: string;
+  confirmButtonLabel?: string;
+  confirmationMessage?: string;
+  maxWidth?: string;
+  panelClass?: string;
+  cancelButtonAppearance?: 'flat' | 'stroked';
+  confirmButtonAppearance?: 'flat' | 'stroked';
+  cancelButtonColor?: 'primary';
+  confirmButtonColor?: 'primary';
+}
+
+export interface ErrorDialogOptions {
+  cancelButtonLabel?: string;
+  confirmButtonLabel?: string;
+  disableClose?: boolean;
+}
+
+export interface EnterValueOptions {
+  confirmButtonLabel?: string;
+  multiline?: boolean;
+  subtitle?: string;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -28,7 +53,7 @@ import {
 export class DialogsService {
   private _matDialog = inject(MatDialog);
 
-  enterValue(title: string, value: string, multiline?: boolean): Observable<string> {
+  enterValue(title: string, value: string, options?: EnterValueOptions): Observable<string> {
     const dialogRef = this._matDialog.open<
       EnterTextValueDialogComponent,
       EnterTextValueDialogData,
@@ -37,7 +62,7 @@ export class DialogsService {
       data: {
         title,
         value,
-        multiline,
+        ...options,
       },
     });
 
@@ -45,14 +70,18 @@ export class DialogsService {
     return dialogRef.afterClosed().pipe(filter((result) => result !== undefined)) as Observable<string>;
   }
 
-  showWarning(message: string): Observable<boolean> {
+  showWarning(message: string, options?: WarningDialogOptions): Observable<boolean> {
+    const { maxWidth, panelClass, ...dialogOptions } = options ?? {};
     const dialogRef = this._matDialog.open<
       ConfirmationDialogComponent,
       ConfirmationDialogData,
       ConfirmationDialogResult
     >(ConfirmationDialogComponent, {
+      ...(maxWidth ? { maxWidth } : {}),
+      ...(panelClass ? { panelClass } : {}),
       data: {
         message,
+        ...dialogOptions,
       },
     });
 
@@ -105,17 +134,37 @@ export class DialogsService {
     return dialogRef.afterClosed().pipe(map((result) => !!result)) as Observable<boolean>;
   }
 
-  showErrorMsg(messageHTML: string): Observable<boolean> {
+  showErrorMsg(messageHTML: string, options?: ErrorDialogOptions): Observable<boolean> {
     const dialogRef = this._matDialog.open<MessageDialogComponent, MessageDialogData, MessageDialogResult>(
       MessageDialogComponent,
       {
         data: {
           messageHTML,
+          title: 'Error',
+          hideCancelButton: !options?.cancelButtonLabel,
+          cancelButtonLabel: options?.cancelButtonLabel,
+          confirmButtonLabel: options?.confirmButtonLabel,
         },
+        disableClose: options?.disableClose,
       },
     );
 
     // Explicitly map to a boolean to ensure consistency
+    return dialogRef.afterClosed().pipe(map((result) => !!result)) as Observable<boolean>;
+  }
+
+  showMsg(messageHTML: string, hideOkButton: boolean = true): Observable<boolean> {
+    const dialogRef = this._matDialog.open<MessageDialogComponent, MessageDialogData, MessageDialogResult>(
+      MessageDialogComponent,
+      {
+        data: {
+          messageHTML,
+          hideOkButton: hideOkButton,
+          alertType: AlertType.MINIMALIST,
+        },
+      },
+    );
+
     return dialogRef.afterClosed().pipe(map((result) => !!result)) as Observable<boolean>;
   }
 }

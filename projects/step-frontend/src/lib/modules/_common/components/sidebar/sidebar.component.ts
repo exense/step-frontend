@@ -2,13 +2,13 @@ import { Location } from '@angular/common';
 import {
   AfterViewInit,
   Component,
+  computed,
   ElementRef,
   inject,
   NgZone,
   OnDestroy,
-  QueryList,
-  ViewChild,
-  ViewChildren,
+  viewChild,
+  viewChildren,
   ViewEncapsulation,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,19 +22,16 @@ import {
   BookmarkService,
   MENU_ITEMS,
   BookmarkNavigatorService,
+  AuthService,
+  IDE_MODE,
 } from '@exense/step-core';
 import { VersionsDialogComponent } from '../versions-dialog/versions-dialog.component';
 import { combineLatest, first, map, startWith } from 'rxjs';
 import { SidebarStateService } from '../../injectables/sidebar-state.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DisplayMenuEntry } from '../../types/display-menu-entry.type';
 
 const MIDDLE_BUTTON = 1;
-
-export type DisplayMenuEntry = Pick<MenuEntry, 'id' | 'title' | 'icon' | 'isCustom'> & {
-  isBookmark?: boolean;
-  hasChildren?: boolean;
-  children?: DisplayMenuEntry[];
-};
 
 const BOOKMARKS_ROOT = 'bookmarks-root';
 
@@ -43,14 +40,17 @@ const BOOKMARKS_ROOT = 'bookmarks-root';
   templateUrl: './sidebar.component.html',
   styleUrls: ['./sidebar.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  standalone: false,
 })
 export class SidebarComponent implements AfterViewInit, OnDestroy {
   private _navigator = inject(NavigatorService);
   private _viewRegistryService = inject(ViewRegistryService);
   private _zone = inject(NgZone);
-  public _viewStateService = inject(ViewStateService);
+  protected _viewStateService = inject(ViewStateService);
   private _matDialog = inject(MatDialog);
   private _bookmarkNavigator = inject(BookmarkNavigatorService);
+  private _authService = inject(AuthService);
+  protected readonly _isIdeMode = inject(IDE_MODE);
   private _bookmarkMenuItems$ = inject(BookmarkService).bookmarks$.pipe(
     startWith([]),
     map(
@@ -64,7 +64,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
               position: element.customFields!['position'] || 100,
               parentId: BOOKMARKS_ROOT,
               weight: 1000 + bookmarks!.length,
-              isEnabledFct(): boolean {
+              isVisibleFunction(): boolean {
+                return true;
+              },
+              isEnabledFunction(): boolean {
                 return true;
               },
             };
@@ -76,8 +79,14 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   );
   private _location = inject(Location);
 
-  @ViewChildren('mainMenuCheckBox') mainMenuCheckBoxes?: QueryList<ElementRef>;
-  @ViewChild('tabs') tabs?: ElementRef<HTMLElement>;
+  protected readonly mainMenuCheckBoxes = viewChildren<ElementRef<HTMLInputElement>>('mainMenuCheckBox');
+  private readonly categories = viewChild<ElementRef<HTMLElement>>('categories');
+
+  protected readonly beforeCategoriesDashlets = computed(() =>
+    this._viewRegistryService
+      .getDashlets('menu/sidebar/before-categories')
+      .filter((dashlet) => !dashlet.isEnabledFunction || dashlet.isEnabledFunction()),
+  );
 
   private locationStateSubscription = this._location.subscribe((popState: any) => {
     this.openMainMenuBasedOnActualView();
@@ -86,8 +95,8 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   private _sideBarState = inject(SidebarStateService);
   private _customMenuEntries = inject(CustomMenuEntriesService);
   private _menuItems$ = inject(MENU_ITEMS).pipe(takeUntilDestroyed());
-  readonly _isSmallScreen$ = inject(IS_SMALL_SCREEN);
-  readonly displayMenuItems$ = combineLatest([
+  protected readonly _isSmallScreen$ = inject(IS_SMALL_SCREEN);
+  protected readonly displayMenuItems$ = combineLatest([
     this._menuItems$,
     this._customMenuEntries.customMenuEntries$,
     this._bookmarkMenuItems$,
@@ -100,7 +109,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     map((menuItems) => this.createMenuItemsTree(menuItems)),
   );
 
-  readonly isOpened$ = this._sideBarState.isOpened$;
+  protected readonly isOpened$ = this._sideBarState.isOpened$;
 
   ngAfterViewInit(): void {
     this._sideBarState.initialize();
@@ -108,7 +117,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       setTimeout(() => {
         // zero timout is used, to create a macrotasks
         // that will be invoked after menu render
-        this._sideBarState.initializeProjectsReadOnly();
         if (this._sideBarState.openedMenuItems) {
           this.initializeMainMenuItemsFromState();
         } else {
@@ -149,18 +157,24 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   }
 
   private openMainMenu(mainMenuKey: string, isOpened: boolean = true): void {
-    const checkbox = this.mainMenuCheckBoxes?.find((item) => item.nativeElement.getAttribute('name') === mainMenuKey);
+    const checkbox = this.mainMenuCheckBoxes().find((item) => item.nativeElement.getAttribute('name') === mainMenuKey);
     if (checkbox) {
       checkbox.nativeElement.checked = isOpened;
     }
     this._sideBarState.setMenuItemState(mainMenuKey, isOpened);
   }
 
-  toggleMenuItem(item: HTMLInputElement): void {
+  protected toggleMenuItem(item: HTMLInputElement): void {
     this._sideBarState.setMenuItemState(item.getAttribute('name')!, item.checked);
   }
 
-  navigateTo(viewId: string, $event: MouseEvent, isBookmark?: boolean): void {
+  protected navigateTo(viewId: string, $event: MouseEvent, isBookmark?: boolean, isEnabled: boolean = true): void {
+    if (!isEnabled) {
+      $event.preventDefault();
+      $event.stopPropagation();
+      return;
+    }
+
     const isOpenInSeparateTab = $event.ctrlKey || $event.button === MIDDLE_BUTTON || $event.metaKey;
 
     if (isBookmark) {
@@ -178,30 +192,32 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  removeCustomEntry(id: string, $event: MouseEvent): void {
+  protected removeCustomEntry(id: string, $event: MouseEvent): void {
     $event.preventDefault();
     $event.stopPropagation();
     $event.stopImmediatePropagation();
     this._customMenuEntries.remove(id);
   }
 
-  toggleOpenClose() {
+  protected toggleOpenClose(): void {
     this._sideBarState.toggleIsOpened();
   }
 
-  showVersionsDialog(): void {
-    this._matDialog.open(VersionsDialogComponent);
+  protected showVersionsDialog(): void {
+    this._authService
+      .hasRight$('admin-ui-menu')
+      .subscribe((hasRight) => hasRight && this._matDialog.open(VersionsDialogComponent));
   }
 
-  handleScroll($event: Event): void {
+  protected handleScroll($event: Event): void {
     this._zone.runOutsideAngular(() => {
       const scrollTop = ($event.target as HTMLElement).scrollTop;
-      this.tabs!.nativeElement.setAttribute('style', `--scrollOffset: -${scrollTop}px`);
+      this.categories()?.nativeElement.setAttribute('style', `--scrollOffset: -${scrollTop}px`);
     });
   }
 
   private createMenuItemsTree(menuItems: MenuEntry[]): DisplayMenuEntry[] {
-    const weightCompare = (a: MenuEntry, b: MenuEntry) => {
+    const weightCompare = (a: MenuEntry, b: MenuEntry): number => {
       if (!a.weight) {
         return 1;
       }
@@ -211,17 +227,27 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       return a.weight - b.weight;
     };
 
-    const convert = ({ id, title, icon, isCustom, parentId }: MenuEntry): DisplayMenuEntry => ({
+    const convert = ({
       id,
       title,
       icon,
       isCustom,
+      parentId,
+      isActiveFunction,
+      isEnabledFunction,
+    }: MenuEntry): DisplayMenuEntry => ({
+      id,
+      title,
+      icon,
+      isCustom,
+      isEnabled: isEnabledFunction(),
       isBookmark: parentId === BOOKMARKS_ROOT,
+      isActiveFunction: isActiveFunction,
     });
 
-    const findChildren = (parent: DisplayMenuEntry) => {
+    const findChildren = (parent: DisplayMenuEntry): void => {
       const children = menuItems
-        .filter((item) => item?.parentId === parent.id && item.isEnabledFct())
+        .filter((item) => item?.parentId === parent.id && item.isVisibleFunction?.())
         .sort(weightCompare)
         .map(convert);
 
@@ -231,7 +257,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     };
 
     const result = menuItems
-      .filter((item) => item && !item.parentId && item.isEnabledFct())
+      .filter((item) => item && !item.parentId && item.isVisibleFunction?.())
       .sort(weightCompare)
       .map(convert);
 

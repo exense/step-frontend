@@ -1,0 +1,6 @@
+@if (agentsCount() > 1) {
+  <span>{{ agentsCount() }} agents </span>
+  <a href="#" class="more" (click)="openModal($event)"> (show) </a>
+} @else {
+  <span>{{ agentsString() }}</span>
+}

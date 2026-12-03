@@ -1,4 +1,4 @@
-import { BehaviorSubject, merge, Observable, skip, Subject, Subscription } from 'rxjs';
+import { BehaviorSubject, map, merge, Observable, skip, Subject, Subscription } from 'rxjs';
 import { DashboardItem, Execution, MetricAttribute, MetricType, TimeRange } from '@exense/step-core';
 import { TimeSeriesContextParams } from './time-series-context-params';
 import { TsFilteringMode } from '../filter/ts-filtering-mode.enum';
@@ -10,10 +10,11 @@ import { OQLBuilder } from '../oql-builder';
 import { TimeSeriesSyncGroup } from './time-series-sync-group';
 import { SeriesStroke } from './series-stroke';
 import { DashboardTimeRangeSettings } from '../../../../components/dashboard/dashboard-time-range-settings';
+import { TimeRangePickerSelection } from '../time-selection/time-range-picker-selection';
 
 export interface TsCompareModeSettings {
   enabled: boolean;
-  context?: TimeSeriesContext;
+  context?: TimeSeriesContext; // compare context
 }
 
 /**
@@ -29,7 +30,7 @@ export class TimeSeriesContext {
   /**
    * General observable which emits when any part of the context has been change.
    */
-  readonly stateChange$: Observable<void>;
+  readonly settingsChange$: Observable<void>;
   private stateChangeInternal$ = new Subject<void>();
   inProgress$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
@@ -38,13 +39,13 @@ export class TimeSeriesContext {
   private readonly fullTimeRangeChange$ = new Subject<TimeRange>();
   private readonly selectedTimeRangeChange$ = new Subject<TimeRange>();
   timeRangeSettings: DashboardTimeRangeSettings;
+  timeRangeSettingsChange = new Subject<DashboardTimeRangeSettings>();
 
   private readonly activeGroupings$: BehaviorSubject<string[]>;
 
   private readonly filterSettings$: BehaviorSubject<TsFilteringSettings>;
   private readonly chartsResolution$: BehaviorSubject<number>;
   private readonly chartsLockedState$ = new BehaviorSubject<boolean>(false);
-  private readonly refreshInterval$: BehaviorSubject<number>;
 
   public readonly colorsPool: TimeseriesColorsPool;
 
@@ -72,25 +73,22 @@ export class TimeSeriesContext {
     this.dashboardAttributes$ = new BehaviorSubject<Record<string, MetricAttribute>>(attributes);
     this.colorsPool = params.colorsPool || new TimeseriesColorsPool();
     this.chartsResolution$ = new BehaviorSubject<number>(params.resolution || 0);
-    this.refreshInterval$ = new BehaviorSubject<number>(params.refreshInterval || 0);
     params.metrics?.forEach((m) => (this.indexedMetrics[m.name] = m));
 
-    // any specific context change will trigger the main stateChange
-    this.stateChange$ = merge(
+    this.settingsChange$ = merge(
       this.compareModeChange$.pipe(skip(1)),
-      this.inProgress$.pipe(skip(1)),
+      this.inProgress$.pipe(skip(1)), // TODO
       this.activeGroupings$.pipe(skip(1)),
       this.filterSettings$.pipe(skip(1)),
       this.chartsResolution$.pipe(skip(1)),
-      this.chartsLockedState$.pipe(skip(1)),
-      this.refreshInterval$.pipe(skip(1)),
+      this.chartsLockedState$.pipe(skip(1)), // TODO
       this.fullTimeRangeChange$,
       this.selectedTimeRangeChange$,
       this.stateChangeInternal$,
     ) as Observable<void>;
   }
 
-  getTimeRangeSettings() {
+  getTimeRangeSettings(): DashboardTimeRangeSettings {
     return this.timeRangeSettings;
   }
 
@@ -98,26 +96,33 @@ export class TimeSeriesContext {
     return this.indexedMetrics[key];
   }
 
-  getRefreshInterval(): number {
-    return this.refreshInterval$.getValue();
-  }
-
-  updateRefreshInterval(value: number) {
-    this.refreshInterval$.next(value);
-  }
-
-  updateTimeRangeSettings(settings: DashboardTimeRangeSettings) {
+  updateTimeRangeSettings(settings: DashboardTimeRangeSettings): void {
+    settings.fullRange = TimeSeriesUtils.removeFloatingDigits(settings.fullRange);
+    settings.selectedRange = TimeSeriesUtils.removeFloatingDigits(settings.selectedRange);
     this.timeRangeSettings = settings;
     this.stateChangeInternal$.next();
-    // this.fullTimeRangeChange$.next(settings.fullRange);
+    this.timeRangeSettingsChange.next(settings);
+    this.fullTimeRangeChange$.next(settings.fullRange);
   }
 
-  onRefreshIntervalChange(): Observable<number> {
-    return this.refreshInterval$.asObservable();
-  }
-
-  updateDefaultFullTimeRange(range: Partial<TimeRange>) {
-    this.timeRangeSettings.defaultFullRange = range;
+  /**
+   * If there is a selection before changing the full range, and it fits inside it, the selection will not be reset. Otherwise it does.
+   * @param range
+   */
+  updateFullTimeRange(range: TimeRange, resetSelection?: boolean): void {
+    range = TimeSeriesUtils.removeFloatingDigits(range);
+    const current = this.timeRangeSettings.fullRange;
+    if (!resetSelection && current?.from === range.from && current?.to === range.to) {
+      return;
+    }
+    const isFullRangeSelected = this.isFullRangeSelected() || resetSelection;
+    const previousSelection = this.timeRangeSettings.selectedRange;
+    if (isFullRangeSelected || !TimeSeriesUtils.intervalIsInside(range, previousSelection)) {
+      // reset it
+      this.timeRangeSettings.selectedRange = range;
+    }
+    this.timeRangeSettings.fullRange = range;
+    this.fullTimeRangeChange$.next(this.timeRangeSettings.fullRange);
   }
 
   getSyncGroups(): TimeSeriesSyncGroup[] {
@@ -139,7 +144,6 @@ export class TimeSeriesContext {
   destroy(): void {
     this.inProgress$.complete();
     this.fullTimeRangeChange$.complete();
-    this.refreshInterval$.complete();
     this.selectedTimeRangeChange$.complete();
     this.activeGroupings$.complete();
     this.filterSettings$.complete();
@@ -161,7 +165,7 @@ export class TimeSeriesContext {
     return syncGroup;
   }
 
-  updateEditMode(enabled: boolean) {
+  updateEditMode(enabled: boolean): void {
     this.editMode$.next(enabled);
   }
 
@@ -199,11 +203,11 @@ export class TimeSeriesContext {
     return Object.values(this.dashboardAttributes$.getValue());
   }
 
-  enableCompareMode(context: TimeSeriesContext) {
+  enableCompareMode(context: TimeSeriesContext): void {
     this.compareModeChange$.next({ enabled: true, context: context });
   }
 
-  disableCompareMode() {
+  disableCompareMode(): void {
     this.compareModeChange$.getValue()?.context?.destroy();
     this.compareModeChange$.next({ enabled: false });
   }
@@ -224,11 +228,11 @@ export class TimeSeriesContext {
     return this.chartsResolution$.getValue();
   }
 
-  setInProgress(inProgress: boolean) {
+  setInProgress(inProgress: boolean): void {
     this.inProgress$.next(inProgress);
   }
 
-  inProgressChange() {
+  inProgressChange(): Observable<boolean> {
     return this.inProgress$.asObservable();
   }
 
@@ -240,8 +244,10 @@ export class TimeSeriesContext {
     this.chartsLockedState$.next(state);
   }
 
-  updateFullRange(range: TimeRange, emitEvent = true) {
+  updateFullRangeAndSelection(range: TimeRange, emitEvent = true): void {
+    this.timeRangeSettings.timeRangeSelection = { type: 'ABSOLUTE', absoluteSelection: range };
     this.timeRangeSettings.fullRange = range;
+    this.timeRangeSettings.selectedRange = range;
     if (emitEvent) {
       this.fullTimeRangeChange$.next(range);
     } else {
@@ -249,7 +255,8 @@ export class TimeSeriesContext {
     }
   }
 
-  updateSelectedRange(range: TimeRange, emitEvent = true) {
+  updateSelectedRange(range: TimeRange, emitEvent = true): void {
+    range = TimeSeriesUtils.removeFloatingDigits(range);
     this.timeRangeSettings.selectedRange = range;
     if (emitEvent) {
       this.selectedTimeRangeChange$.next(range);
@@ -266,7 +273,7 @@ export class TimeSeriesContext {
     return this.selectedTimeRangeChange$.asObservable();
   }
 
-  isFullRangeSelected() {
+  isFullRangeSelected(): boolean {
     return (
       this.timeRangeSettings.fullRange.from === this.timeRangeSettings.selectedRange.from &&
       this.timeRangeSettings.fullRange.to === this.timeRangeSettings.selectedRange.to
@@ -297,19 +304,19 @@ export class TimeSeriesContext {
           ? filteringSettings.oql!.replace('attributes.', '')
           : filteringSettings.oql!
         : FilterUtils.filtersToOQL(
-            filteringSettings.filterItems,
+            [...filteringSettings.filterItems, ...(filteringSettings.hiddenFilters || [])],
             undefined,
             TimeSeriesUtils.ATTRIBUTES_REMOVAL_FUNCTION,
           );
     const selectedTimeRange = this.getSelectedTimeRange();
     return new OQLBuilder()
-      .open('and')
+      .append(this.getFilteringSettings().hiddenFiltersOql)
       .append(`(begin < ${Math.trunc(selectedTimeRange.to!)} and begin > ${Math.trunc(selectedTimeRange.from!)})`)
       .append(filtersOql)
       .build();
   }
 
-  resetZoom() {
+  resetZoom(): void {
     this.timeRangeSettings.selectedRange = this.timeRangeSettings.fullRange;
     this.selectedTimeRangeChange$.next(this.timeRangeSettings.selectedRange);
   }
@@ -322,7 +329,7 @@ export class TimeSeriesContext {
     return this.filterSettings$.asObservable().pipe(skip(1));
   }
 
-  updateGrouping(grouping: string[]) {
+  updateGrouping(grouping: string[]): void {
     this.activeGroupings$.next(grouping);
   }
 

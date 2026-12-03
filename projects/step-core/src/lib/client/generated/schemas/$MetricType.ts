@@ -9,6 +9,12 @@ export const $MetricType = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     name: {
       type: 'string',
       isRequired: true,
@@ -19,6 +25,14 @@ export const $MetricType = {
     },
     description: {
       type: 'string',
+    },
+    instrumentType: {
+      type: 'string',
+      isRequired: true,
+    },
+    samplingMode: {
+      type: 'Enum',
+      isRequired: true,
     },
     attributes: {
       type: 'array',

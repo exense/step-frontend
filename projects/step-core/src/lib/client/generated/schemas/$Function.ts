@@ -9,6 +9,12 @@ export const $Function = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     attributes: {
       type: 'dictionary',
       contains: {
@@ -36,6 +42,9 @@ export const $Function = {
     managed: {
       type: 'boolean',
     },
+    activationExpression: {
+      type: 'Expression',
+    },
     useCustomTemplate: {
       type: 'boolean',
     },
@@ -43,6 +52,9 @@ export const $Function = {
       type: 'string',
     },
     description: {
+      type: 'string',
+    },
+    automationPackageFile: {
       type: 'string',
     },
     id: {

@@ -1,0 +1,39 @@
+@use 'projects/step-core/styles/core-mixins' as core;
+@use 'projects/step-core/styles/core-variables' as var;
+
+:host {
+  @include core.table-container;
+}
+
+.header {
+  @include core.table-header;
+}
+
+.cell-actions {
+  width: 20rem;
+}
+
+.bulk-selection-cell {
+  width: 6rem;
+}
+
+.header-btn {
+  border-radius: 2rem;
+}
+
+step-icon.maven {
+  stroke: none !important;
+  fill: var(--step-text-color, var.$blue-700) !important;
+}
+
+.resource-info {
+  div:nth-child(2n) {
+    margin-bottom: 1rem;
+  }
+}
+
+.name-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

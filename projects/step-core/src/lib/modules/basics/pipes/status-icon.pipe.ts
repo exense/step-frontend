@@ -2,9 +2,10 @@ import { Pipe, PipeTransform } from '@angular/core';
 
 @Pipe({
   name: 'statusIcon',
+  standalone: false,
 })
 export class StatusIconPipe implements PipeTransform {
-  transform(status?: string): string {
+  transform(status: string | null | undefined): string {
     switch (status) {
       case 'PASSED':
       case 'ENDED':
@@ -12,8 +13,8 @@ export class StatusIconPipe implements PipeTransform {
       case 'FAILED':
       case 'TECHNICAL_ERROR':
       case 'IMPORT_ERROR':
-      case 'ABORTING':
         return 'x-square';
+      case 'ABORTING':
       case 'INITIALIZING':
       case 'IMPORTING':
       case 'EXPORTING':
@@ -21,7 +22,8 @@ export class StatusIconPipe implements PipeTransform {
       case 'ESTIMATING':
       case 'PROVISIONING':
       case 'DEPROVISIONING':
-        return 'refresh-cw';
+      case 'FORCING_ABORT':
+        return 'step-refresh';
       default:
         return 'square';
     }

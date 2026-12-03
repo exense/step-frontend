@@ -3,6 +3,7 @@ import {
   GridService,
   STORE_ALL,
   TableFetchLocalDataSource,
+  TableIndicatorMode,
   tablePersistenceConfigProvider,
   TokenGroupCapacity,
 } from '@exense/step-core';
@@ -14,6 +15,7 @@ import { FlatObjectStringFormatPipe } from '../../pipes/flat-object-format.pipe'
   templateUrl: './token-group-list.component.html',
   styleUrls: ['./token-group-list.component.scss'],
   providers: [tablePersistenceConfigProvider('tokenGroupList', STORE_ALL)],
+  standalone: false,
 })
 export class TokenGroupListComponent {
   private _gridService = inject(GridService);
@@ -22,7 +24,7 @@ export class TokenGroupListComponent {
     () => this._gridService.getUsageByIdentity(this.getCheckedKeyList()),
     TableFetchLocalDataSource.configBuilder<TokenGroupCapacity>()
       .addSearchStringPredicate('key', (item) => FlatObjectStringFormatPipe.format(item.key!))
-      .build()
+      .build(),
   );
 
   readonly checkedMap: Record<string, boolean | undefined> = { url: true };
@@ -48,4 +50,6 @@ export class TokenGroupListComponent {
     }
     return checkedKeyList;
   }
+
+  protected readonly TableIndicatorMode = TableIndicatorMode;
 }

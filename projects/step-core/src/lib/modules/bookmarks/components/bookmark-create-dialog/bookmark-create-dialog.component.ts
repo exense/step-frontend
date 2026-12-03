@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgForm } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -15,7 +15,6 @@ import { BookmarkService } from '../../injectables/bookmark.service';
   templateUrl: './bookmark-create-dialog.component.html',
   styleUrls: ['./bookmark-create-dialog.component.scss'],
   imports: [StepBasicsModule],
-  standalone: true,
 })
 export class BookmarkCreateDialogComponent implements OnInit {
   private _router = inject(Router);
@@ -30,8 +29,7 @@ export class BookmarkCreateDialogComponent implements OnInit {
 
   protected bookmark: Partial<Bookmark> = {};
 
-  @ViewChild('formContainer', { static: false })
-  private form!: NgForm;
+  private readonly form = viewChild.required<NgForm>('formContainer');
 
   ngOnInit(): void {
     this._userApi.getMyUser().subscribe((user) => {
@@ -50,10 +48,9 @@ export class BookmarkCreateDialogComponent implements OnInit {
     };
   }
 
-  @HostListener('keydown.enter')
   save(): void {
-    if (this.form.control.invalid) {
-      this.form.control.markAllAsTouched();
+    if (this.form().control.invalid) {
+      this.form().control.markAllAsTouched();
       return;
     }
     if (this._data) {

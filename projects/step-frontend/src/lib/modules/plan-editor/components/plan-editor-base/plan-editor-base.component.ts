@@ -1,15 +1,17 @@
 import {
   Component,
   DestroyRef,
-  EventEmitter,
+  effect,
   forwardRef,
   inject,
-  Input,
-  OnChanges,
+  Injector,
+  input,
+  OnDestroy,
   OnInit,
-  Output,
-  SimpleChanges,
-  ViewChild,
+  output,
+  Type,
+  untracked,
+  viewChild,
   ViewEncapsulation,
 } from '@angular/core';
 import { FormControl } from '@angular/forms';
@@ -36,10 +38,14 @@ import {
   PlanEditorPersistenceStateService,
   AugmentedPlansService,
   CommonEntitiesUrlsService,
-  ExecutiontTaskParameters,
+  CustomComponent,
+  CustomRegistryService,
+  CustomRegistryType,
   PlanContext,
+  AuthService,
+  PlanReferencePolicyService,
 } from '@exense/step-core';
-import { catchError, debounceTime, filter, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, debounceTime, filter, map, Observable, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { KeywordCallsComponent } from '../../../execution/components/keyword-calls/keyword-calls.component';
 import { ArtefactTreeNodeUtilsService } from '../../injectables/artefact-tree-node-utils.service';
 import { InteractiveSessionService } from '../../injectables/interactive-session.service';
@@ -48,6 +54,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { PlanSourceDialogComponent } from '../plan-source-dialog/plan-source-dialog.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ArtefactTreeStateService } from '../../injectables/artefact-tree-state.service';
 
 const PLAN_SIZE = 'PLAN_SIZE';
 const PLAN_CONTROLS_SIZE = 'PLAN_CONTROLS_SIZE';
@@ -72,7 +79,11 @@ export interface ActionsConfig {
       provide: ArtefactRefreshNotificationService,
       useExisting: ArtefactTreeNodeUtilsService,
     },
-    TreeStateService,
+    ArtefactTreeStateService,
+    {
+      provide: TreeStateService,
+      useExisting: ArtefactTreeStateService,
+    },
     PlanHistoryService,
     InteractiveSessionService,
     {
@@ -88,14 +99,16 @@ export interface ActionsConfig {
       useExisting: forwardRef(() => PlanEditorBaseComponent),
     },
   ],
+  standalone: false,
 })
+/* eslint-disable step-lint/component-public-fields -- This editor exposes its existing template API and implements injected editor service contracts. */
 export class PlanEditorBaseComponent
   implements
     OnInit,
-    OnChanges,
     PlanInteractiveSessionService,
     PlanArtefactResolverService,
-    PlanContextInitializerService
+    PlanContextInitializerService,
+    OnDestroy
 {
   readonly _interactiveSession = inject(InteractiveSessionService);
   private _treeState = inject<TreeStateService<AbstractArtefact, ArtefactTreeNode>>(TreeStateService);
@@ -105,7 +118,6 @@ export class PlanEditorBaseComponent
   private _dialogsService = inject(DialogsService);
   private _functionActions = inject(FunctionActionsService);
   private _artefactService = inject(ArtefactService);
-  public _planEditService = inject(PlanEditorService);
   private _activatedRoute = inject(ActivatedRoute);
   private _planOpen = inject(PlanOpenService);
   private _planEditorPersistenceState = inject(PlanEditorPersistenceStateService);
@@ -113,6 +125,13 @@ export class PlanEditorBaseComponent
   private _router = inject(Router);
   private _commonEntitiesUrls = inject(CommonEntitiesUrlsService);
   private _destroyRef = inject(DestroyRef);
+  private _auth = inject(AuthService);
+  private _injector = inject(Injector);
+  private _customRegistryService = inject(CustomRegistryService);
+  public _planEditorService = inject(PlanEditorService);
+  private _planReferencePolicy = inject(PlanReferencePolicyService);
+
+  private planTypeChangeTerminator$?: Subject<void>;
 
   private get artefactIdFromUrl(): string | undefined {
     const { artefactId } = this._activatedRoute.snapshot.queryParams ?? {};
@@ -120,22 +139,22 @@ export class PlanEditorBaseComponent
   }
 
   private get currentPlanId(): string | undefined {
-    return this.initialPlanContext?.id;
+    return untracked(() => this.initialPlanContext())?.id;
   }
 
-  @Input() initialPlanContext?: PlanContext | null;
-  @Input() actionsConfig?: ActionsConfig = {
+  readonly initialPlanContext = input<PlanContext | null>();
+  readonly actionsConfig = input<ActionsConfig | undefined>({
     showExecuteButton: true,
     showExportSourceButton: true,
-  };
-  @Output() scheduleTask = new EventEmitter<ExecutiontTaskParameters>();
+  });
+  readonly runPlan = output();
 
   selectedTab = 'controls';
 
   readonly isInteractiveSessionActive$ = this._interactiveSession.isActive$;
   readonly showInteractiveWarning$ = this.isInteractiveSessionActive$.pipe(debounceTime(300));
 
-  planTypes$ = this._planApi.getArtefactTemplates().pipe(
+  readonly planTypes$ = this._planApi.getArtefactTemplates().pipe(
     map((planTypes) => {
       return planTypes.map((planType) => ({
         planType,
@@ -143,7 +162,7 @@ export class PlanEditorBaseComponent
       }));
     }),
   );
-  planTypeControl = new FormControl<{ planType: string; icon: string } | null>(null);
+  protected planTypeControl = new FormControl<{ planType: string; icon: string } | null>(null);
   protected componentTabs = [
     { id: 'controls', label: 'Controls' },
     { id: 'keywords', label: 'Keywords' },
@@ -152,26 +171,39 @@ export class PlanEditorBaseComponent
   protected repositoryObjectRef?: RepositoryObjectReference;
 
   protected planClass?: string;
-  @ViewChild('keywordCalls', { read: KeywordCallsComponent, static: false })
-  private keywords?: KeywordCallsComponent;
+  private readonly keywords = viewChild('keywordCalls', { read: KeywordCallsComponent });
 
   protected planSize = this._planEditorPersistenceState.getPanelSize(PLAN_SIZE);
   protected planControlsSize = this._planEditorPersistenceState.getPanelSize(PLAN_CONTROLS_SIZE);
 
+  private effectCheckAccessToPlanTypeControl = effect(() => {
+    this._planEditorService.plan();
+    const isReadonly = this._planEditorService.isReadonly();
+    untracked(() => {
+      if (!isReadonly && this._auth.hasRight('plan-write', this._injector)) {
+        this.planTypeControl.enable({ emitEvent: false });
+      } else {
+        this.planTypeControl.disable({ emitEvent: false });
+      }
+    });
+  });
+
+  private readonly initialPlanContextEffect = effect(() => {
+    const context = this.initialPlanContext();
+    untracked(() => {
+      this.initializeContext(context ?? undefined, true);
+      this.repositoryObjectRef = this._planEditorApi.createRepositoryObjectReference(context?.id);
+    });
+  });
+
   ngOnInit(): void {
     this._interactiveSession.init();
     this.initConsoleTabToggle();
-    this.initPlanTypeChanges();
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    const cPlanCtx = changes['initialPlanContext'];
-    if (cPlanCtx?.previousValue !== cPlanCtx?.currentValue || cPlanCtx?.firstChange) {
-      this.initializeContext(cPlanCtx?.currentValue, true);
-      this.repositoryObjectRef = this._planEditorApi.createRepositoryObjectReference(
-        (cPlanCtx?.currentValue as PlanContext)?.id,
-      );
-    }
+  ngOnDestroy(): void {
+    this.terminatePlanTypeChanges();
+    this._planEditorService.removeStrategy();
   }
 
   handlePlanSizeChange(size: number): void {
@@ -183,15 +215,15 @@ export class PlanEditorBaseComponent
   }
 
   addControl(artefactTypeId: string): void {
-    this._planEditService.addControl(artefactTypeId);
+    this._planEditorService.addControl(artefactTypeId);
   }
 
   addKeywords(keywordIds: string[]): void {
-    this._planEditService.addKeywords(keywordIds);
+    this._planEditorService.addKeywords(keywordIds);
   }
 
   addPlans(planIds: string[]): void {
-    this._planEditService.addPlans(planIds);
+    this._planEditorService.addPlans(planIds);
   }
 
   exportPlan(): void {
@@ -199,7 +231,7 @@ export class PlanEditorBaseComponent
       return;
     }
     this._planEditorApi
-      .exportPlan(this.currentPlanId, `${this._planEditService.planContext!.entity!.attributes!['name']}.sta`)
+      .exportPlan(this.currentPlanId, `${this._planEditorService.planContext()!.entity!.attributes!['name']}.sta`)
       .subscribe();
   }
 
@@ -208,7 +240,7 @@ export class PlanEditorBaseComponent
       return;
     }
 
-    const name = this._planEditService.planContext!.entity!.attributes!['name'];
+    const name = this._planEditorService.planContext()!.entity!.attributes!['name'];
 
     this._dialogsService
       .enterValue('Clone plan as', `${name}_Copy`)
@@ -251,14 +283,18 @@ export class PlanEditorBaseComponent
     }
 
     const artefact = this._treeState.getSelectedNodes()[0]?.originalArtefact;
-    const isPlan = artefact._class === 'CallPlan';
-    const isKeyword = artefact._class === 'CallKeyword';
+    const isPlan = artefact?._class === 'CallPlan';
+    const isKeyword = artefact?._class === 'CallKeyword';
+
+    if (isPlan && !this._planReferencePolicy.canNavigateToReferencedPlan(artefact)) {
+      return;
+    }
 
     const NO_DATA = 'NO_DATA';
 
     if (isPlan) {
       this._planEditorApi
-        .lookupPlan(this._planEditService.planContext!.id!, artefact!.id!)
+        .lookupPlan(this._planEditorService.planContext()!.id!, artefact!.id!)
         .pipe(
           map((plan) => plan || NO_DATA),
           catchError((err) => {
@@ -316,9 +352,8 @@ export class PlanEditorBaseComponent
     }
 
     this._interactiveSession.execute(this.currentPlanId!, artefactIds).subscribe(() => {
-      if (this.keywords) {
-        this.keywords._leafReportsDataSource.reload();
-      }
+      const keywords = untracked(() => this.keywords());
+      keywords?._leafReportsDataSource?.reload?.();
     });
   }
 
@@ -331,7 +366,7 @@ export class PlanEditorBaseComponent
       this.synchronizeDynamicName(context.plan.root);
     }
 
-    this.planClass = context.plan._class;
+    this.terminatePlanTypeChanges();
     this.planTypeControl.setValue(
       {
         planType: context!.plan!.root!._class,
@@ -339,10 +374,11 @@ export class PlanEditorBaseComponent
       },
       { emitEvent: false },
     );
+    this.setupPlanTypeChanges();
 
     const planOpenState = this._planOpen.getLastPlanOpenState();
-    const artefactId = preselectArtefact ? planOpenState?.artefactId ?? this.artefactIdFromUrl : undefined;
-    this._planEditService.init(context!, artefactId);
+    const artefactId = preselectArtefact ? (planOpenState?.artefactId ?? this.artefactIdFromUrl) : undefined;
+    this.initializeEditorContext(context, artefactId);
     if (planOpenState?.startInteractive) {
       this.startInteractive();
     }
@@ -383,25 +419,57 @@ export class PlanEditorBaseComponent
     (artefact.children || []).forEach((child) => this.synchronizeDynamicName(child));
   }
 
-  private initPlanTypeChanges(): void {
+  private terminatePlanTypeChanges(): void {
+    this.planTypeChangeTerminator$?.next?.();
+    this.planTypeChangeTerminator$?.complete?.();
+    this.planTypeChangeTerminator$ = undefined;
+  }
+
+  private setupPlanTypeChanges(): void {
+    this.terminatePlanTypeChanges();
+    this.planTypeChangeTerminator$ = new Subject<void>();
     this.planTypeControl.valueChanges
       .pipe(
-        takeUntilDestroyed(this._destroyRef),
         map((item) => {
-          const context = this._planEditService.planContext;
+          const context = untracked(() => this._planEditorService.planContext());
           return { item, context };
         }),
-        filter(({ item, context }) => !!item && !!context),
+        filter(({ item, context }) => !!item && !!context && !this._planEditorService.isReadonly()),
         map(({ item, context }) => {
           const contextCopy = this._planEditorApi.createContextDuplicate(context!);
           contextCopy.plan.root!._class = item!.planType;
           return contextCopy;
         }),
         switchMap((context) => this._planEditorApi.savePlan(context)),
+        takeUntil(this.planTypeChangeTerminator$),
       )
       .subscribe((context) => {
-        this.planClass = context!.plan!._class;
-        this._planEditService.init(context);
+        this.initializeEditorContext(context);
       });
   }
+
+  private resolveEditorComponent(planClass?: string): Type<CustomComponent> | undefined {
+    if (!planClass) {
+      return undefined;
+    }
+
+    return this._customRegistryService.getRegisteredItem(CustomRegistryType.PLAN_TYPE, planClass)?.component;
+  }
+
+  private initializeEditorContext(context: PlanContext, selectedArtefactId?: string): void {
+    const previousComponent = this.resolveEditorComponent(this.planClass);
+    const nextComponent = this.resolveEditorComponent(context.plan._class);
+
+    if (previousComponent !== nextComponent) {
+      this._planEditorService.removeStrategy();
+    }
+
+    this.planClass = context.plan._class;
+    this._planEditorService.init(context, selectedArtefactId);
+  }
+
+  setTargetExecutionParameters(executionParameters: Record<string, string>): void {
+    this._planEditorService.setTargetExecutionParameters(executionParameters);
+  }
 }
+/* eslint-enable step-lint/component-public-fields */

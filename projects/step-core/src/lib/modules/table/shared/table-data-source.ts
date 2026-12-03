@@ -1,4 +1,3 @@
-import { PageEvent } from '@angular/material/paginator';
 import { Sort } from '@angular/material/sort';
 import { Observable } from 'rxjs';
 import { SearchValue } from './search-value';
@@ -6,23 +5,28 @@ import {
   StepDataSource,
   StepDataSourceReloadOptions,
   TableRequestData,
-} from '../../../client/table/step-table-client.module';
-import { TableParameters } from '../../../client/generated';
+  TableParameters,
+} from '../../../client/step-client-module';
+import { StepPageEvent } from '../types/step-page-event';
 
 export interface TableFilterOptions {
-  search?: { [key: string]: SearchValue };
+  search?: Record<string, SearchValue>;
   filter?: string;
   params?: TableParameters;
 }
 export interface TableGetDataOptions extends TableFilterOptions {
-  page?: PageEvent;
+  page?: StepPageEvent;
   sort?: Sort;
+  calculateCounts?: boolean;
+  isForce?: boolean;
+  hideProgress?: boolean;
+  immediateHideProgress?: boolean;
 }
 
 export interface TableDataSource<T> extends StepDataSource<T> {
   readonly inProgress$: Observable<boolean>;
-  readonly total$: Observable<number>;
-  readonly totalFiltered$: Observable<number>;
+  readonly hasNext$: Observable<boolean>;
+  readonly totalFiltered$: Observable<number | null>;
   readonly forceNavigateToFirstPage$: Observable<unknown>;
   getTableData(options?: TableGetDataOptions): void;
   getFilterRequest(options?: TableFilterOptions): TableRequestData | undefined;

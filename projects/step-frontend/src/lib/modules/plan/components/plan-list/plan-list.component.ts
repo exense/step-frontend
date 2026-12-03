@@ -1,17 +1,22 @@
 import { Component, forwardRef, inject } from '@angular/core';
 import {
   AugmentedPlansService,
-  AutoDeselectStrategy,
   DialogParentService,
   DialogsService,
   Plan,
   IsUsedByDialogService,
-  selectionCollectionProvider,
+  entitySelectionStateProvider,
   STORE_ALL,
   tablePersistenceConfigProvider,
   tableColumnsConfigProvider,
+  ExecutiontTaskParameters,
+  ScheduledTaskTemporaryStorageService,
+  IDE_MODE,
+  AutomationPackagePermission,
 } from '@exense/step-core';
 import { map, of, pipe, switchMap, tap } from 'rxjs';
+import { SchedulerInvokerService } from '../../../execution/services/scheduler-invoker.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'step-plan-list',
@@ -24,20 +29,30 @@ import { map, of, pipe, switchMap, tap } from 'rxjs';
       entityScreenDefaultVisibleFields: ['attributes.name'],
     }),
     tablePersistenceConfigProvider('planList', STORE_ALL),
-    ...selectionCollectionProvider<string, Plan>('id', AutoDeselectStrategy.DESELECT_ON_UNREGISTER),
+    ...entitySelectionStateProvider<string, Plan>('id'),
     {
       provide: DialogParentService,
       useExisting: forwardRef(() => PlanListComponent),
     },
+    {
+      provide: SchedulerInvokerService,
+      useExisting: forwardRef(() => PlanListComponent),
+    },
   ],
+  standalone: false,
 })
-export class PlanListComponent implements DialogParentService {
+export class PlanListComponent implements DialogParentService, SchedulerInvokerService {
+  private _router = inject(Router);
+  private _scheduledTaskTemporaryStorage = inject(ScheduledTaskTemporaryStorageService);
   private _isUsedByDialogs = inject(IsUsedByDialogService);
   private _dialogs = inject(DialogsService);
+  protected readonly _isIdeMode = inject(IDE_MODE);
 
-  readonly _plansApiService = inject(AugmentedPlansService);
+  protected readonly _plansApiService = inject(AugmentedPlansService);
 
-  readonly dataSource = this._plansApiService.getPlansTableDataSource();
+  protected readonly dataSource = this._plansApiService.getPlansTableDataSource();
+
+  readonly returnParentUrl = '/plans/list';
 
   private updateDataSourceAfterChange = pipe(
     tap((changeResult?: Plan | boolean | string[]) => {
@@ -51,7 +66,7 @@ export class PlanListComponent implements DialogParentService {
     this.dataSource.reload();
   }
 
-  duplicatePlan(id: string): void {
+  protected duplicatePlan(id: string): void {
     this._plansApiService
       .clonePlan(id)
       .pipe(
@@ -61,7 +76,7 @@ export class PlanListComponent implements DialogParentService {
       .subscribe();
   }
 
-  deletePlan(plan: Plan): void {
+  protected deletePlan(plan: Plan): void {
     const name = plan.attributes?.['name'];
     this._dialogs
       .showDeleteWarning(1, `Plan "${name}"`)
@@ -74,7 +89,14 @@ export class PlanListComponent implements DialogParentService {
       .subscribe();
   }
 
-  lookUp(id: string, name: string): void {
+  protected lookUp(id: string, name: string): void {
     this._isUsedByDialogs.displayDialog(`Plan "${name}" is used by`, 'PLAN_ID', id);
   }
+
+  openScheduler(task: ExecutiontTaskParameters): void {
+    const temporaryId = this._scheduledTaskTemporaryStorage.set(task);
+    this._router.navigate(['/', 'plans', 'list', 'schedule', temporaryId]);
+  }
+
+  protected readonly AutomationPackagePermission = AutomationPackagePermission;
 }

@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.chart-container {
+  position: relative;
+  width: min(26rem, 100%);
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  .total-value {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    pointer-events: none;
+    cursor: default;
+    & > span {
+      font-size: 2rem;
+      font-weight: bold;
+      pointer-events: auto;
+    }
+  }
+}
+
+canvas {
+  position: relative;
+  width: 100% !important;
+  height: 100% !important;
+  cursor: pointer;
+}

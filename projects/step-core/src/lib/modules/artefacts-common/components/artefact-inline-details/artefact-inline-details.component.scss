@@ -1,0 +1,14 @@
+step-artefact-inline-details {
+  max-width: 100%;
+  width: 100%;
+  overflow: visible;
+}
+
+step-artefact-inline-details.overflow {
+  min-height: 1.6rem;
+  position: relative;
+  step-custom-item-render {
+    position: absolute;
+    overflow: hidden;
+  }
+}

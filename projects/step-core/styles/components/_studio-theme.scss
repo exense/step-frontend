@@ -1,0 +1,36 @@
+@use '../core-variables' as var;
+
+@mixin studio-theme() {
+  step-sidebar .sidebar:not(.sidebar-closed) #sidebar-logo-and-burgermenu {
+    > .sidebar-logo-container {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      left: 8rem;
+      width: auto;
+      padding: 0;
+    }
+
+    .sidebar-logo {
+      flex: 0 0 8.5rem;
+      width: 8.5rem;
+      height: 2.4rem;
+      margin: 0;
+      transform: none;
+    }
+
+    .studio-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.4rem 1rem;
+      border-radius: 1.6rem 0.8rem 1.6rem 0.8rem;
+      background-color: var(--step-accent-color, var.$blue-600);
+      color: var.$white;
+      font-family: Roboto, Arial, sans-serif;
+      font-size: 1.3rem;
+      font-weight: 500;
+      line-height: 1.6rem;
+      white-space: nowrap;
+    }
+  }
+}

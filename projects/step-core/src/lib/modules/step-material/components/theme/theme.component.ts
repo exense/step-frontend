@@ -6,8 +6,9 @@ import {
   Injector,
   ViewContainerRef,
   ViewEncapsulation,
+  DOCUMENT,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+
 import { ThemeRegisterService } from '../../services/theme-register.service';
 
 @Component({
@@ -16,6 +17,7 @@ import { ThemeRegisterService } from '../../services/theme-register.service';
   styles: [],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class ThemeComponent implements AfterViewInit {
   private _view = inject(ViewContainerRef);

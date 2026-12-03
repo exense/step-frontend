@@ -4,11 +4,13 @@ import {
   AgentTokenSelectionCriteriaForm,
   agentTokenSelectionCriteriaFormCreate,
 } from '../../types/agent-token-selection-criteria.form';
+import { StepBasicsModule } from '../../../basics/step-basics.module';
 
 @Component({
   selector: 'step-agent-token-selection-criteria',
   templateUrl: './agent-token-selection-criteria.component.html',
   styleUrls: ['./agent-token-selection-criteria.component.scss'],
+  imports: [StepBasicsModule],
 })
 export class AgentTokenSelectionCriteriaComponent {
   @Input() tokenSelectionCriteria!: FormArray<AgentTokenSelectionCriteriaForm>;

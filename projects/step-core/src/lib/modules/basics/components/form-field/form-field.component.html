@@ -1,8 +1,8 @@
 <div
   class="label-container"
-  [class.show-required-marker]="showRequiredMarker"
-  [class.align-left]="alignLabelAddon === 'near'"
-  [class.align-fill]="alignLabelAddon === 'fill'"
+  [class.show-required-marker]="showRequiredMarker()"
+  [class.align-left]="alignLabelAddon() === 'near'"
+  [class.align-fill]="alignLabelAddon() === 'fill'"
   [class.without-children]="!label.children.length && !labelAddon.children.length"
 >
   <label #label>
@@ -15,6 +15,7 @@
     <ng-content select="step-label-addon"></ng-content>
   </div>
 </div>
+<ng-content select="step-description"></ng-content>
 <div class="form-field-content">
   <ng-content></ng-content>
 </div>

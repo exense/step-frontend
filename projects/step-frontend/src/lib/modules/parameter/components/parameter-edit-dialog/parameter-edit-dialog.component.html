@@ -1,5 +1,5 @@
 <form #parameterForm="ngForm">
-  <step-modal-window [title]="modalTitle" [@fadeInOut]="animationState">
+  <step-modal-window [title]="modalTitle">
     <div step-modal-window-body>
       @if (error) {
         <step-alert type="danger">{{ error }}</step-alert>
@@ -67,6 +67,15 @@
                 [(ngModel)]="parameter.value!.value"
                 name="protectedValue"
               />
+              <step-suffix
+                class="button-suffix"
+                matTooltip="Protected values cannot use dynamic expressions."
+                matTooltipPosition="below"
+              >
+                <button type="button" mat-stroked-button [disabled]="true" aria-label="Use a dynamic expression">
+                  <step-icon name="zap" />
+                </button>
+              </step-suffix>
             </step-form-field>
           } @else {
             <step-form-field>
@@ -74,12 +83,16 @@
             </step-form-field>
           }
 
-          <step-form-field class="protect-field">
+          <step-form-field
+            class="protect-field"
+            matTooltip="Dynamic values cannot be protected. Switch to a constant value first."
+            [matTooltipDisabled]="!parameter.value?.dynamic"
+          >
             <mat-checkbox
               color="primary"
               [ngModel]="parameter.protectedValue"
               (ngModelChange)="setProtectedValue($event)"
-              [disabled]="protectedParameter"
+              [disabled]="protectedParameter || !!parameter.value?.dynamic"
               name="protected"
             >
               <span>Protect parameter value</span>
@@ -101,18 +114,18 @@
               <div [matMenuTriggerFor]="activationMenu">
                 <button mat-flat-button color="primary">Wizard</button>
                 <mat-menu #activationMenu="matMenu">
-                  <button [disabled]="!!parameter?.activationExpression?.script" mat-menu-item (click)="addCondition()">
+                  <button [disabled]="!!parameter.activationExpression?.script" mat-menu-item (click)="addCondition()">
                     {{ 'Add condition' }}
                   </button>
                   <button
-                    [disabled]="!parameter?.activationExpression?.script"
+                    [disabled]="!parameter.activationExpression?.script"
                     mat-menu-item
                     (click)="addCondition('OR')"
                   >
                     {{ 'Add OR condition' }}
                   </button>
                   <button
-                    [disabled]="!parameter?.activationExpression?.script"
+                    [disabled]="!parameter.activationExpression?.script"
                     mat-menu-item
                     (click)="addCondition('AND')"
                   >
@@ -140,11 +153,14 @@
         }
       }
     </div>
-    <div step-modal-window-buttons>
+    <div step-modal-window-buttons [stepEntityRef]="parameter">
       <button type="button" mat-stroked-button mat-dialog-close>Cancel</button>
       <button
         [hidden]="isEditMode"
-        [disabled]="parameter.scope === 'GLOBAL' && !('param-global-write' | hasRight | async)"
+        [disabled]="
+          !('param-write' | hasRight | async) ||
+          (parameter.scope === 'GLOBAL' && !('param-global-write' | hasRight | async))
+        "
         type="button"
         mat-stroked-button
         (click)="saveAndNext()"
@@ -152,7 +168,10 @@
         Save & next
       </button>
       <button
-        [disabled]="parameter.scope === 'GLOBAL' && !('param-global-write' | hasRight | async)"
+        [disabled]="
+          !('param-write' | hasRight | async) ||
+          (parameter.scope === 'GLOBAL' && !('param-global-write' | hasRight | async))
+        "
         type="button"
         mat-flat-button
         color="primary"

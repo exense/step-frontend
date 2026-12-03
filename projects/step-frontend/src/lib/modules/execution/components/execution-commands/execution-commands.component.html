@@ -1,10 +1,14 @@
-@if (displayParametersForm) {
-  @if (executionParameters) {
-    <step-custom-forms [stModel]="executionParameters" stScreen="executionParameters" />
-  }
+@if (displayParametersForm()) {
+  <step-custom-forms
+    [(stModel)]="executionParameters"
+    stScreen="executionParameters"
+    (loadingChange)="setScreenTemplateLoading($event)"
+  />
   <step-execution-actions
-    [execution]="execution"
-    [isExecutionIsolated]="isExecutionIsolated"
+    [execution]="execution()"
+    [isExecutionIsolated]="isExecutionIsolated()"
+    [tooltips]="tooltips()"
+    [disabled]="screenTemplateLoading()"
     (execute)="execute($event)"
     (schedule)="schedule()"
     (stop)="stop()"
@@ -13,9 +17,11 @@
   />
 } @else {
   <step-execution-actions
-    [execution]="execution"
-    [isExecutionIsolated]="isExecutionIsolated"
-    [allowExecuteWithContent]="!!executionParameters"
+    [execution]="execution()"
+    [isExecutionIsolated]="isExecutionIsolated()"
+    [allowExecuteWithContent]="!!executionParameters()"
+    [tooltips]="tooltips()"
+    [disabled]="screenTemplateLoading()"
     (execute)="execute($event)"
     (schedule)="schedule()"
     (stop)="stop()"
@@ -23,12 +29,22 @@
     (copyLink)="copyExecutionServiceAsCurlToClipboard()"
   >
     <step-execution-actions-execute-content>
-      @if (executionParameters) {
-        <section class="execution-params-popover">
-          <step-custom-forms [stModel]="executionParameters" stScreen="executionParameters" />
-          <button type="button" mat-flat-button color="primary" (click)="execute(false)">Execute</button>
-        </section>
-      }
+      <section class="execution-params-popover">
+        <step-custom-forms
+          [(stModel)]="executionParameters"
+          stScreen="executionParameters"
+          (loadingChange)="setScreenTemplateLoading($event)"
+        />
+        <button
+          type="button"
+          mat-flat-button
+          color="primary"
+          (click)="execute(false)"
+          [disabled]="screenTemplateLoading()"
+        >
+          Execute
+        </button>
+      </section>
     </step-execution-actions-execute-content>
   </step-execution-actions>
 }

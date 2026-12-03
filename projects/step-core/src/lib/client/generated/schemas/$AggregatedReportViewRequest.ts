@@ -6,5 +6,23 @@ export const $AggregatedReportViewRequest = {
     range: {
       type: 'Range',
     },
+    resolveSingleInstanceReport: {
+      type: 'boolean',
+    },
+    selectedReportNodeId: {
+      type: 'string',
+    },
+    filterResolvedPlanNodes: {
+      type: 'boolean',
+    },
+    filterArtefactClasses: {
+      type: 'array',
+      contains: {
+        type: 'string',
+      },
+    },
+    fetchCurrentOperations: {
+      type: 'boolean',
+    },
   },
 } as const;

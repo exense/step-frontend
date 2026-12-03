@@ -1,0 +1,280 @@
+@use 'projects/step-core/styles/core-variables' as var;
+
+step-attachment-dialog {
+  h1[mat-dialog-title] {
+    padding: 0.6rem 1.6rem 0.4rem !important;
+
+    .header-title {
+      margin-top: 0.6rem;
+      padding-left: 0;
+    }
+  }
+
+  .dialog-content {
+    max-height: none;
+    overflow: visible;
+    padding-bottom: 0 !important;
+  }
+
+  .mat-mdc-dialog-actions {
+    min-height: auto;
+    padding: 1.2rem !important;
+  }
+
+  div[step-modal-window-title] {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .attachment-dialog-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+
+    button.active {
+      background: var(--step-accent-soft-color, var.$blue-10);
+
+      step-icon {
+        color: var(--step-accent-color, var.$dark-blue);
+      }
+    }
+  }
+
+  .streaming-info {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 1rem;
+    div {
+      font-size: 1.2rem;
+    }
+  }
+
+  button.rounded-icon-button {
+    padding: 0;
+    min-width: 36px;
+    border-radius: 2rem;
+
+    &.active {
+      background: var(--step-accent-soft-color, var.$blue-10);
+      border: none;
+
+      step-icon {
+        color: var(--step-accent-color, var.$dark-blue);
+      }
+    }
+  }
+
+  div[step-modal-window-body] {
+    width: 100%;
+    height: 68vh;
+  }
+
+  &.small {
+    step-modal-window {
+      width: auto;
+    }
+    div[step-modal-window-body] {
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  .media-container {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .image-container {
+    &.zoomed {
+      align-items: flex-start;
+      cursor: zoom-out;
+      overflow: auto;
+    }
+
+    &.can-zoom:not(.zoomed) {
+      cursor: zoom-in;
+    }
+  }
+
+  .video-container {
+    overflow: hidden;
+  }
+
+  video,
+  img {
+    margin: 0 auto;
+  }
+
+  img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+
+    &.zoomed {
+      width: 100%;
+      max-height: none;
+    }
+  }
+
+  video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  step-rich-editor {
+    height: 100%;
+    width: 100%;
+  }
+
+  .text-attachment-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+
+    &.loading {
+      step-rich-editor {
+        visibility: hidden;
+      }
+    }
+  }
+
+  .markdown-attachment-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    padding: 1.6rem;
+    background: var.$white;
+    color: var.$gray-700;
+
+    &.loading markdown {
+      visibility: hidden;
+    }
+
+    markdown {
+      display: block;
+      max-width: 96rem;
+      margin: 0;
+      font-size: 1.4rem;
+      line-height: 1.5;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      margin: 0 0 1rem;
+      line-height: 1.25;
+    }
+
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    table {
+      margin: 0 0 1rem;
+    }
+
+    pre,
+    code {
+      font-family: var.$code-font;
+    }
+
+    pre {
+      overflow: auto;
+      padding: 1rem;
+      background: var.$gray-100;
+      border-radius: 0.4rem;
+    }
+
+    blockquote {
+      padding-left: 1rem;
+      border-left: 0.4rem solid var.$gray-300;
+      color: var.$gray-500;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    th,
+    td {
+      padding: 0.5rem;
+      border: 0.1rem solid var.$gray-300;
+    }
+  }
+
+  .text-attachment-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var.$gray-100;
+  }
+
+  .rendered-attachment-frame {
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+
+  .rendered-attachment-loading {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var.$gray-100;
+  }
+
+  .max-width-600 {
+    max-width: 600px;
+  }
+
+  step-alert.incomplete {
+    padding: 0.5rem;
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+    font-weight: normal;
+    user-select: none;
+  }
+}
+
+.mat-mdc-dialog-panel.trace {
+  step-attachment-dialog {
+    step-modal-window {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    div.dialog-content {
+      flex: 1;
+      max-height: unset;
+      div[step-modal-window-body] {
+        height: 99%;
+      }
+    }
+  }
+}

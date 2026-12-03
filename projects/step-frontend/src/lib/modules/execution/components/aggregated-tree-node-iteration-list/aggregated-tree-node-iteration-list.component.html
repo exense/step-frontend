@@ -1,0 +1,92 @@
+<step-alt-report-node-performance [node]="currentAggregatedNode()" [statusFilter]="statusFilter()" />
+<section class="execution-report-node-details" matSort [matSortDisableClear]="true" stepElementSize>
+  <div class="container-title">Iterations</div>
+  <div class="iteration-controls">
+    <div class="sort-container">
+      <button
+        class="sort-handler"
+        type="button"
+        mat-icon-button
+        (click)="toggleSort()"
+        matTooltip="Sort by start time"
+        matTooltipPosition="below"
+      >
+        <step-icon [name]="sort() === 'asc' ? 'arrow-up' : 'arrow-down'" />
+      </button>
+    </div>
+    <step-form-field class="status-filter">
+      <step-select
+        [ngModel]="dropdownStatuses()"
+        (ngModelChange)="handleStatusChange($event)"
+        [items]="statusOptions()"
+        [multiple]="true"
+        [useClear]="false"
+        [useSearch]="false"
+        emptyPlaceholder="Status"
+      />
+    </step-form-field>
+    <step-form-field>
+      <step-prefix class="icon-prefix">
+        <step-icon name="search" />
+      </step-prefix>
+      <input type="text" class="search-input" [formControl]="searchCtrl" placeholder="Search" />
+    </step-form-field>
+    <step-alt-execution-report-settings widgetType="executionTree" />
+  </div>
+  <step-table
+    #table
+    [dataSource]="dataSource()"
+    [tableParams]="keywordParameters()"
+    [indicatorMode]="TableIndicatorMode.SPINNER"
+    [highlightedItem]="selectedReportNode()"
+    class="paddingless no-border hide-header no-highlight"
+  >
+    <ng-container matColumnDef="executionTime">
+      <th mat-header-cell *matHeaderCellDef></th>
+      <td class="data-cell" mat-cell *matCellDef="let element">
+        <div class="details-trigger" stepUndraggedClick (undraggedClick)="openNodeDetails(element)">
+          <step-artefact-inline-details
+            parentElementSize
+            [offset]="100"
+            [reportInfo]="element"
+            [details]="details()"
+            class="shift-rows smaller-view indent-call-keyword-inline"
+          >
+            <ng-container *stepArtefactInlineDetailsHeader>
+              <div class="larger-view artefact-header">
+                <step-alt-execution-time
+                  mode="text"
+                  displayFormat="time"
+                  [preserveDurationSpace]="true"
+                  [startTime]="element.executionTime"
+                  [duration]="element | reportNodeDuration"
+                  [isRunning]="element.status === 'RUNNING'"
+                  [singleUnit]="true"
+                  [popoverMode]="PopoverMode.HOVER"
+                />
+                <step-report-node-icon [node]="element" />
+                <step-status class="details-trigger" [status]="element.status" [iconMode]="true" />
+                <span class="name">{{ element.name }}</span>
+              </div>
+            </ng-container>
+          </step-artefact-inline-details>
+        </div>
+      </td>
+    </ng-container>
+    <ng-container *stepTablePaginatorPrefix>
+      @if (totalItems() >= 1000) {
+        <step-alert [type]="AlertType.WARNING">
+          <step-icon name="alert-triangle" />
+          Only the first 1000 iterations are show
+        </step-alert>
+      } @else if (showCountWarning()) {
+        <step-icon
+          name="alert-triangle"
+          class="warning-explanation"
+          matTooltip="The count here is exact, based on raw data, while in the tree, the time-series aggregation groups and adjusts counts according to the time resolution."
+          matTooltipPosition="below"
+        />
+      }
+    </ng-container>
+  </step-table>
+</section>

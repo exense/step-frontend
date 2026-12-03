@@ -1,0 +1,89 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-core/styles/core-mixins' as core;
+
+step-artefact-inline-field-list {
+  display: flex;
+  align-items: center;
+
+  .invisible-items {
+    visibility: hidden;
+    height: 0;
+    width: 0;
+  }
+
+  &.bold-labels {
+    step-artefact-inline-field {
+      label {
+        font-weight: 500;
+      }
+    }
+  }
+
+  section.list {
+    display: flex;
+
+    .prefix-container:empty {
+      display: none;
+    }
+
+    step-artefact-inline-field-list-prefix {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    step-artefact-inline-field {
+      z-index: 2;
+    }
+
+    &.vertical {
+      flex-direction: column;
+      width: 100%;
+
+      &.two-columns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 2rem;
+        align-items: start;
+
+        step-artefact-inline-field {
+          min-width: 0;
+          width: 100%;
+          margin-bottom: 0;
+        }
+      }
+
+      step-artefact-inline-field {
+        &:not(:last-child) {
+          margin-bottom: var(--style__margin, 0rem);
+        }
+        section {
+          max-width: unset;
+        }
+      }
+    }
+
+    &.hide-icons {
+      step-icon.field-icon {
+        display: none;
+      }
+    }
+
+    &:not(.vertical) {
+      align-items: center;
+      step-artefact-inline-field {
+        &:not(:last-child) {
+          margin-right: var(--style__margin, 0rem);
+        }
+        step-icon.field-icon {
+          @include core.step-icon-size(1.6rem);
+        }
+      }
+    }
+  }
+
+  step-icon.more-icon {
+    @include core.step-icon-size(1.6rem);
+  }
+}

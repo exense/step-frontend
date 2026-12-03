@@ -1,7 +1,7 @@
 <step-modal-window [title]="modalTitle">
   <div step-modal-window-body>
     @if (screenInput.input; as model) {
-      <step-form-field alignLabelAddon="near">
+      <step-form-field alignLabelAddon="near" [showRequiredMarker]="true">
         <step-label>ID</step-label>
         <step-label-addon>
           <step-icon
@@ -9,7 +9,12 @@
             matTooltip="Keys containing 'pwd' or 'password' will be automatically protected"
           />
         </step-label-addon>
-        <input type="text" [(ngModel)]="model.id" />
+        <input type="text" [(ngModel)]="model.id" required #attributeInput="ngModel" />
+        @if (attributeInput.touched && attributeInput.errors) {
+          <step-error>
+            <step-errors-list [errors]="attributeInput.errors" [keysDictionary]="errorsDictionary" />
+          </step-error>
+        }
       </step-form-field>
       <step-form-field>
         <step-label>Label</step-label>
@@ -21,14 +26,11 @@
       </step-form-field>
       <step-form-field>
         <step-label>Type</step-label>
-        <mat-select [(ngModel)]="model.type">
-          <mat-option *ngFor="let opt of ALLOWED_TYPES" [value]="opt">
-            {{ opt }}
-          </mat-option>
-        </mat-select>
+        <step-select [(ngModel)]="model.type" [items]="ALLOWED_TYPES" [useClear]="false" />
       </step-form-field>
-      <step-screen-input-dropdown-options *ngIf="model.type === 'DROPDOWN'" [model]="model">
-      </step-screen-input-dropdown-options>
+      @if (model.type === 'DROPDOWN') {
+        <step-screen-input-dropdown-options [model]="model" />
+      }
       <step-form-field alignLabelAddon="near">
         <step-label>Default value</step-label>
         <step-label-addon>
@@ -81,8 +83,16 @@
       </mat-expansion-panel>
     }
   </div>
-  <div step-modal-window-buttons>
+  <div step-modal-window-buttons [stepEntityRef]="screenInput">
     <button type="button" mat-stroked-button mat-dialog-close>Cancel</button>
-    <button type="button" mat-flat-button color="primary" (click)="save()">Save</button>
+    <button
+      type="button"
+      mat-flat-button
+      color="primary"
+      (click)="save()"
+      [disabled]="!('screenInputs-write' | hasRight | async)"
+    >
+      Save
+    </button>
   </div>
 </step-modal-window>

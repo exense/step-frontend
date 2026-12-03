@@ -1,0 +1,27 @@
+<section class="data-container container">
+  <div class="container-title">
+    @if (isScheduledExecution()) {
+      <span>Schedule Execution History</span>
+      <step-icon
+        class="help-icon"
+        matTooltip="Shows the results of this step in previous executions of the same schedule. Each circle represents one scheduled plan execution. If the step was executed multiple times within a plan, the success and failure ratio is displayed as a pie chart."
+        name="help-circle"
+      />
+    } @else {
+      <span>Execution History</span>
+      <step-icon
+        class="help-icon"
+        matTooltip="Shows the results of this step in previous plan executions. Each circle represents one plan execution. If the step was executed multiple times within a plan, the success and failure ratio is displayed as a pie chart."
+        name="help-circle"
+      />
+    }
+  </div>
+  @if (!isExternalPlanExecution()) {
+    <step-aggregated-tree-node-history
+      [artefactHashContainer]="artefactHashContainer()"
+      [previousExecutionsCount]="previousExecutionsCount()"
+    />
+  } @else {
+    <span class="external-plan-warning">Execution history is not available for external plan repositories.</span>
+  }
+</section>

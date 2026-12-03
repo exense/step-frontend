@@ -23,6 +23,7 @@ const NUMBER_OPERATORS = [
   templateUrl: './assert.component.html',
   styleUrls: ['./assert.component.scss'],
   providers: [ArtefactFormChangeHelperService],
+  standalone: false,
 })
 export class AssertComponent extends BaseArtefactComponent<AssertArtefact> implements AfterViewInit {
   private _destroyRef = inject(DestroyRef);
@@ -47,8 +48,6 @@ export class AssertComponent extends BaseArtefactComponent<AssertArtefact> imple
     createOperatorTypeEntry(OperatorType.GREATER_THAN_OR_EQUALS, 'greater than or equals'),
     createOperatorTypeEntry(OperatorType.IS_NULL, 'is null'),
   ];
-
-  readonly trackByOperatorType: TrackByFunction<OperatorTypeEntry> = (index, item) => item.key;
 
   override ngAfterViewInit(): void {
     super.ngAfterViewInit();

@@ -1,69 +1,73 @@
-import { Component, computed, effect, input, model, signal, untracked, ViewEncapsulation } from '@angular/core';
-import { PageEvent } from '@angular/material/paginator';
+import { Component, computed, effect, input, model, output, signal, ViewEncapsulation } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
+import { StepPageEvent } from '../../types/step-page-event';
+import { StepBasicsModule } from '../../../basics/step-basics.module';
+import { EDITABLE_LABELS_EXPORTS } from '../../../editable-labels';
 
 @Component({
   selector: 'step-paginator',
   templateUrl: './paginator.component.html',
   styleUrl: './paginator.component.scss',
   encapsulation: ViewEncapsulation.None,
+  imports: [StepBasicsModule, ...EDITABLE_LABELS_EXPORTS],
 })
 export class PaginatorComponent {
-  /** @Input() **/
-  pageSizeOptions = input([], {
+  readonly showPageSizeOptions = input(true);
+
+  readonly pageSizeOptions = input([], {
     transform: (value?: number[] | null) => value ?? [],
   });
 
-  protected areOptionsEditable = computed(() => this.pageSizeOptions().length > 1);
+  protected readonly areOptionsEditable = computed(() => this.pageSizeOptions().length > 1);
 
-  protected effectSetSizeOptions = effect(
-    () => {
-      const options = this.pageSizeOptions();
-      if (!this.pageSize()) {
-        this.pageSize.set(options[0] ?? 0);
-      }
-    },
-    { allowSignalWrites: true },
-  );
+  protected effectSetSizeOptions = effect(() => {
+    const options = this.pageSizeOptions();
+    if (!this.pageSize()) {
+      this.pageSize.set(options[0] ?? 0);
+    }
+  });
 
-  /** @Input() **/
-  lengthInput = input(0, {
+  readonly usePagesCount = input(true);
+  readonly hasNext = input(false);
+
+  readonly lengthInput = input(0, {
     alias: 'length',
     transform: (value: number | undefined | null) => value ?? 0,
   });
 
   // Synchronize input with signal value
-  private effectLengthInput = effect(
-    () => {
-      this.length.set(this.lengthInput());
-    },
-    { allowSignalWrites: true },
-  );
+  private effectLengthInput = effect(() => {
+    this.length.set(this.lengthInput());
+  });
 
-  /** @Input() **/
-  isPageDisabled = input(false, {
+  readonly isPageDisabled = input(false, {
     alias: 'disabled',
     transform: (value: boolean | undefined | null) => !!value,
   });
 
   readonly length = signal(0);
-  pageSize = model(0);
+  readonly pageSize = model(0);
   readonly pageIndex = signal(0);
 
-  private pageEvent = computed<PageEvent>(() => {
+  readonly pageChange = output<StepPageEvent>();
+
+  private readonly pageEvent = computed<StepPageEvent>(() => {
     const pageIndex = this.pageIndex();
     const pageSize = this.pageSize();
-    const length = untracked(() => this.length());
     return {
       pageIndex,
       pageSize,
-      length,
     };
+  });
+
+  private pageEventEffect = effect(() => {
+    const pageEvent = this.pageEvent();
+    this.pageChange.emit(pageEvent);
   });
 
   readonly page$ = toObservable(this.pageEvent);
 
-  private pagesCount = computed(() => {
+  private readonly pagesCount = computed(() => {
     const length = this.length();
     const pageSize = this.pageSize();
     if (pageSize <= 0) {
@@ -76,24 +80,46 @@ export class PaginatorComponent {
     return result;
   });
 
-  protected canGoPrev = computed(() => this.pageIndex() > 0);
-  protected canGoNext = computed(() => this.pageIndex() < this.pagesCount() - 1);
+  protected readonly canGoPrev = computed(() => this.pageIndex() > 0);
+  protected readonly canGoNext = computed(() => {
+    const [usePagesCount, pageIndex, pagesCount, hasNext] = [
+      this.usePagesCount(),
+      this.pageIndex(),
+      this.pagesCount(),
+      this.hasNext(),
+    ];
+    if (usePagesCount) {
+      return pageIndex < pagesCount - 1;
+    }
+    return hasNext;
+  });
 
-  protected pageLabel = computed(() => {
-    const [pageIndex, pageSize, pagesCount, length] = [
+  protected readonly pageLabel = computed(() => {
+    const [pageIndex, pageSize, pagesCount, length, usePagesCount] = [
       this.pageIndex(),
       this.pageSize(),
       this.pagesCount(),
       this.length(),
+      this.usePagesCount(),
     ];
 
-    if (!length) {
+    if (usePagesCount && !length) {
       return '';
     }
 
     const from = pageIndex * pageSize;
-    const to = pageIndex < pagesCount - 1 ? from + pageSize : length;
-    return `${from + 1} - ${to} of ${length}`;
+    let to = from + pageSize;
+
+    if (usePagesCount && length > 0 && pageIndex >= pagesCount - 1) {
+      to = length;
+    }
+
+    const total = usePagesCount && length > 0 ? `${length}` : 'many';
+
+    if (pageSize === 1) {
+      return `${to} of ${total}`;
+    }
+    return `${from + 1} - ${to} of ${total}`;
   });
 
   next(): void {

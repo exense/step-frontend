@@ -1,0 +1,92 @@
+<section class="header" [class.small-screen]="!!(_isSmallScreen$ | async)">
+  <div class="title">
+    <h3 data-step-testid="task-or-plan-title">
+      @if (_state.task(); as task) {
+        <entity-icon entityName="tasks" [entity]="task"></entity-icon>
+      }
+      @if (_state.plan(); as plan) {
+        <entity-icon entityName="plans" [entity]="plan" [iconMode]="true"></entity-icon>
+      }
+
+      <div>{{ viewTitle() }}</div>
+
+      @if ((_state.lastExecution$ | async)?.execution; as lastExecution) {
+        @if (_state.viewType() === 'plan' && _state.plan() !== null) {
+          <a
+            class="plan-link"
+            [routerLink]="['/plans/editor', lastExecution.planId]"
+            matTooltip="Navigate to plan"
+            matTooltipPosition="right"
+          >
+            <step-icon name="external-link" />
+          </a>
+        }
+      }
+      @if (_state.viewType() === 'repository') {
+        @if (_state.execution(); as execution) {
+          @if (execution.executionParameters?.repositoryObject; as repositoryParams) {
+            @if (repositoryParams.repositoryID !== 'local') {
+              <step-alt-execution-repository [repositoryParams]="repositoryParams" />
+            }
+          }
+          <step-alt-execution-repository-link [execution]="execution" />
+        }
+      }
+    </h3>
+  </div>
+  <div class="sub-title">
+    @if (_state.lastExecution$ | async; as lastExecutionResponse) {
+      @if (lastExecutionResponse.execution; as lastExecution) {
+        <step-alt-execution-time
+          popoverTitle="Last execution"
+          [startTime]="lastExecution.startTime"
+          [endTime]="lastExecution.endTime"
+          [isRunning]="lastExecution.status === 'RUNNING'"
+          [status]="lastExecution?.result"
+        >
+          <step-alt-execution-time-popover-title>
+            <div style="margin-bottom: 1rem">Last Execution</div>
+          </step-alt-execution-time-popover-title>
+        </step-alt-execution-time>
+      } @else {
+        <div>No execution</div>
+      }
+    }
+    @if (_state.task(); as task) {
+      <span class="cron-label" matTooltip="Cron expression">
+        {{ task.cronExpression }}
+      </span>
+      @if (nextExecutionDate$ | async; as nextExecutionDate) {
+        <span class="next-execution-label" matTooltip="Next execution">
+          <span class="label">
+            <step-icon name="clock"></step-icon>
+          </span>
+          <span>{{ nextExecutionDate | date: DateFormat.DATE }}</span>
+        </span>
+      }
+    }
+  </div>
+  <div class="controls">
+    <step-autorefresh-toggle
+      [interval]="_state.refreshInterval()"
+      (refresh)="_state.triggerRefresh()"
+      (intervalChange)="handleRefreshIntervalChange($event)"
+    />
+    @if (_state.activeTimeRangeSelection()) {
+      <div class="range-picker">
+        <step-time-range-picker
+          (selectionChange)="_state.updateTimeRangeSelection($event)"
+          [selectOptions]="timeRangeOptions"
+          [activeSelection]="_state.activeTimeRangeSelection()!"
+          [activeTimeRange]="(_state.timeRange$ | async) || undefined"
+        />
+      </div>
+    }
+  </div>
+</section>
+
+<step-cross-execution-tabs />
+
+<section class="main">
+  <router-outlet />
+</section>

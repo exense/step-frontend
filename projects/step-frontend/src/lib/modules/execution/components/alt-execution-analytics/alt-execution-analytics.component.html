@@ -1,1 +1,12 @@
-<step-execution-page [execution]="(_state.execution$ | async)!" />
+@if (_state.execution$ | async; as execution) {
+  @if (!isLoading) {
+    <step-execution-dashboard
+      #dashboard
+      [execution]="execution!"
+      [initialTimeRange]="(_state.timeRange$ | async)!"
+      (contextSettingsChanged)="handleDashboardSettingsChange($event)"
+      (contextSettingsInit)="handleDashboardSettingsInit($event)"
+      (fullRangeUpdateRequest)="handleFullRangeChangeRequest($event)"
+    />
+  }
+}

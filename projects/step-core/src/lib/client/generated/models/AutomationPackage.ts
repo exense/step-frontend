@@ -2,9 +2,26 @@
 /* tslint:disable */
 /* eslint-disable */
 
+import type { Expression } from './Expression';
+
 export type AutomationPackage = {
   customFields?: Record<string, any>;
+  metadata?: Record<string, any>;
   attributes?: Record<string, string>;
-  status?: 'DELAYED_UPDATE';
+  creationDate?: string;
+  creationUser?: string;
+  lastModificationDate?: string;
+  lastModificationUser?: string;
+  status?: 'DELAYED_UPDATE' | 'SCHEDULED_RELOAD' | 'RELOAD_FAILED' | 'EDITING';
+  versionName?: string;
+  activationExpression?: Expression;
+  automationPackageResource?: string;
+  automationPackageLibraryResource?: string;
+  automationPackageResourceRevision?: string;
+  automationPackageLibraryResourceRevision?: string;
+  functionsAttributes?: Record<string, string>;
+  plansAttributes?: Record<string, string>;
+  tokenSelectionCriteria?: Record<string, string>;
+  executeFunctionsLocally?: boolean;
   id?: string;
 };

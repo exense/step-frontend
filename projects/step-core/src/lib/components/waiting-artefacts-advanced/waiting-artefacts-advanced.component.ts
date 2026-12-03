@@ -1,9 +1,8 @@
 import { Component, Input, OnChanges, SimpleChanges, ViewChild } from '@angular/core';
 import { AbstractArtefact, DynamicValueBoolean } from '../../client/step-client-module';
-import { BaseArtefactComponent } from '../base-artefact/base-artefact.component';
+import { BaseArtefactComponent } from '../../modules/artefacts-common/components/base-artefact.component';
 import { NgForm } from '@angular/forms';
-import { ArtefactContext } from '../../shared';
-import { ArtefactFormChangeHelperService } from '../../services/artefact-form-change-helper.service';
+import { ArtefactFormChangeHelperService, ArtefactContext } from '../../modules/plan-common';
 
 export interface WaitingArtefactsAdvancedArtefact extends AbstractArtefact {
   releaseTokens: DynamicValueBoolean;
@@ -14,6 +13,7 @@ export interface WaitingArtefactsAdvancedArtefact extends AbstractArtefact {
   templateUrl: './waiting-artefacts-advanced.component.html',
   styleUrls: ['./waiting-artefacts-advanced.component.scss'],
   providers: [ArtefactFormChangeHelperService],
+  standalone: false,
 })
 export class WaitingArtefactsAdvancedComponent
   extends BaseArtefactComponent<WaitingArtefactsAdvancedArtefact>

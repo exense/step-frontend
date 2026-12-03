@@ -1,7 +1,13 @@
-import { NgModule } from '@angular/core';
+import { inject, NgModule } from '@angular/core';
 import {
+  AugmentedKeywordsService,
+  canLeaveComponent,
+  checkEntityGuardFactory,
+  CommonEntitiesUrlsService,
+  EntityRefDirective,
   FunctionType,
   FunctionTypeRegistryService,
+  MultipleProjectsService,
   SimpleOutletComponent,
   StepCoreModule,
   ViewRegistryService,
@@ -10,12 +16,12 @@ import { ScriptEditorComponent } from './components/script-editor/script-editor.
 import './components/script-editor/script-editor.component';
 import { FunctionTypeScriptComponent } from './components/function-type-script/function-type-script.component';
 import './components/function-type-script/function-type-script.component';
-import { canDeactivateFn } from './guards/can-deactivate-function';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
+import { ActivatedRouteSnapshot } from '@angular/router';
 
 @NgModule({
   declarations: [ScriptEditorComponent, FunctionTypeScriptComponent],
-  imports: [StepCoreModule, NgxMatSelectSearchModule],
+  imports: [StepCoreModule, NgxMatSelectSearchModule, EntityRefDirective],
   exports: [ScriptEditorComponent, FunctionTypeScriptComponent],
 })
 export class ScriptEditorModule {
@@ -35,7 +41,29 @@ export class ScriptEditorModule {
         {
           path: ':id',
           component: ScriptEditorComponent,
-          canDeactivate: [canDeactivateFn],
+          canActivate: [
+            checkEntityGuardFactory({
+              entityType: 'keyword',
+              getEntity: (id) => inject(AugmentedKeywordsService).getFunctionByIdCached(id),
+              getEditorUrl: (id) => `/script-editor/${id}`,
+              getListUrl: () => inject(CommonEntitiesUrlsService).keywordListUrl(),
+              isMatchEditorUrl: (url) => url.includes('/script-editor'),
+            }),
+          ],
+          resolve: {
+            keyword: (route: ActivatedRouteSnapshot) => {
+              const id = route.params['id'];
+              return inject(AugmentedKeywordsService).getFunctionByIdCached(id);
+            },
+          },
+          canDeactivate: [
+            canLeaveComponent,
+            () => {
+              inject(MultipleProjectsService).cleanupProjectMessage();
+              inject(AugmentedKeywordsService).cleanupCache();
+              return true;
+            },
+          ],
         },
       ],
     });

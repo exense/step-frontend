@@ -6,5 +6,8 @@ export interface MenuEntry {
   parentId?: string;
   isCustom?: boolean;
 
-  isEnabledFct(): boolean;
+  isVisibleFunction?(): boolean;
+  isEnabledFunction(): boolean;
+  isActiveFunction?(url: string): boolean;
+  isCleanupOnReload?: boolean;
 }

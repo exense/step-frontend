@@ -1,9 +1,7 @@
 import {
-  AfterViewInit,
   Component,
+  computed,
   contentChild,
-  ContentChild,
-  DestroyRef,
   effect,
   ElementRef,
   EventEmitter,
@@ -12,25 +10,33 @@ import {
   HostListener,
   inject,
   input,
-  Input,
+  OnDestroy,
   Output,
-  ViewChild,
+  signal,
+  TrackByFunction,
+  viewChild,
   ViewEncapsulation,
+  DOCUMENT,
 } from '@angular/core';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TreeActionsService } from '../../services/tree-actions.service';
 import { TreeStateService } from '../../services/tree-state.service';
-import { TreeAction } from '../../shared/tree-action';
-import { TreeNode } from '../../shared/tree-node';
+import { TreeAction } from '../../types/tree-action';
+import { TreeNode } from '../../types/tree-node';
 import { TreeNodeTemplateDirective } from '../../directives/tree-node-template.directive';
 import { TreeNodeTemplateContainerService } from '../../services/tree-node-template-container.service';
-import { DragDataService, DropInfo } from '../../../drag-drop';
-import { filter } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TreeFlatNode } from '../../shared/tree-flat-node';
+import { TreeFlatNode } from '../../types/tree-flat-node';
 import { TreeFocusStateService } from '../../services/tree-focus-state.service';
-import { DOCUMENT } from '@angular/common';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { TreeNodeDetailsTemplateDirective } from '../../directives/tree-node-details-template.directive';
+import { TreeNodeNameTemplateDirective } from '../../directives/tree-node-name-template.directive';
+import { TreeNodeComponent } from '../tree-node/tree-node.component';
+import { TreeNodeActionsPipe } from '../../pipes/tree-node-actions.pipe';
+import { StepMaterialModule } from '../../../step-material/step-material.module';
+import { OriginalNodePipe } from '../../pipes/original-node.pipe';
+import { TreeVirtualScrollDirective } from '../../directives/tree-virtual-scroll.directive';
+import { TreeAutoChooseVirtualScrollDirective } from '../../directives/tree-auto-choose-virtual-scroll.directive';
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 
 @Component({
   selector: 'step-tree',
@@ -43,29 +49,55 @@ import { TreeNodeDetailsTemplateDirective } from '../../directives/tree-node-det
     },
   ],
   encapsulation: ViewEncapsulation.None,
+  imports: [StepMaterialModule, TreeNodeComponent, TreeNodeActionsPipe, AsyncPipe, NgTemplateOutlet, OriginalNodePipe],
 })
-export class TreeComponent<N extends TreeNode> implements AfterViewInit, TreeNodeTemplateContainerService {
-  private _destroyRef = inject(DestroyRef);
+export class TreeComponent<N extends TreeNode> implements TreeNodeTemplateContainerService, OnDestroy {
+  private static readonly SCROLL_TO_NODE_MAX_ATTEMPTS = 5;
+
   private _treeActions = inject(TreeActionsService, { optional: true });
   private _treeFocusState = inject(TreeFocusStateService, { optional: true });
   private _elRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private _doc = inject(DOCUMENT);
 
-  readonly _treeState = inject<TreeStateService<any, N>>(TreeStateService);
+  protected readonly _stepTreeVirtualScroll = inject(TreeVirtualScrollDirective, { optional: true });
+  protected readonly _strepTreeAutoChooseVirtualScroll = inject(TreeAutoChooseVirtualScrollDirective, {
+    optional: true,
+  });
+  protected readonly _treeState = inject<TreeStateService<any, N>>(TreeStateService);
 
-  readonly contextMenuPosition = { x: 0, y: 0 };
+  protected readonly itemTrackBy: TrackByFunction<N> = (index, item) => item.id;
+  protected readonly virtualScrollSkeletonRows = [0, 1, 2, 3, 4, 5, 6, 7];
+  protected readonly showVirtualScrollSkeletons = signal(false);
+  private virtualScrollSkeletonTimeout?: ReturnType<typeof setTimeout>;
+  private scrollToNodeCorrectionFrame?: number;
+
+  private readonly applyVirtualScrollFrom =
+    this._strepTreeAutoChooseVirtualScroll?.applyVirtualScrollFrom ?? signal(undefined);
+  private readonly displayedItems = computed(() => this._treeState.flatTree()?.length ?? 0);
+
+  protected readonly hasVirtualScroll = computed(() => {
+    const applyVirtualScrollFrom = this.applyVirtualScrollFrom();
+    const displayedItems = this.displayedItems();
+    if (typeof applyVirtualScrollFrom === 'number') {
+      return displayedItems >= applyVirtualScrollFrom;
+    }
+    return !!this._stepTreeVirtualScroll;
+  });
+
+  protected readonly contextMenuPosition = { x: 0, y: 0 };
 
   @HostBinding('class.in-focus')
   private isTreeInFocus = false;
 
-  @ViewChild(DragDataService, { static: true }) private dragData!: DragDataService;
-
-  @ViewChild('nodeContextMenuTrigger', { static: true, read: MatMenuTrigger }) contextMenuTrigger!: MatMenuTrigger;
+  private readonly contextMenuTrigger = viewChild.required('nodeContextMenuTrigger', { read: MatMenuTrigger });
+  private readonly virtualScrollViewport = viewChild('virtualViewport', { read: CdkVirtualScrollViewport });
 
   readonly treeNodeTemplate = contentChild(TreeNodeTemplateDirective);
+  readonly treeNodeNameTemplate = contentChild(TreeNodeNameTemplateDirective);
   readonly treeNodeDetailsTemplate = contentChild(TreeNodeDetailsTemplateDirective);
 
-  @Input() dragDisabled: boolean = false;
+  /** @Input() **/
+  readonly dragDisabled = input<boolean>(false);
 
   /** @Input() **/
   readonly forceFocus = input<boolean>(false);
@@ -74,22 +106,13 @@ export class TreeComponent<N extends TreeNode> implements AfterViewInit, TreeNod
 
   @Output() nodeDblClick = new EventEmitter<{ node: N | TreeNode; event: MouseEvent }>();
 
-  protected openedMenuNodeId?: string;
+  openedMenuNodeId?: string;
 
-  private forceFocusChange = effect(() => {
+  private readonly forceFocusChange = effect(() => {
     if (this.forceFocus()) {
       this.setFocus(true);
     }
   });
-
-  ngAfterViewInit(): void {
-    this.dragData.dragData$
-      .pipe(
-        filter((dragItemId) => !!dragItemId),
-        takeUntilDestroyed(this._destroyRef),
-      )
-      .subscribe((dragItemId) => this._treeState.selectNode(dragItemId as string, undefined, true));
-  }
 
   openContextMenu({ event, nodeId }: { event: MouseEvent; nodeId: string }): void {
     const node = this._treeState.findNodeById(nodeId);
@@ -106,48 +129,95 @@ export class TreeComponent<N extends TreeNode> implements AfterViewInit, TreeNod
     event.preventDefault();
     this.contextMenuPosition.x = event.clientX;
     this.contextMenuPosition.y = event.clientY;
-    this.contextMenuTrigger.menuData = { node, multipleNodes };
-    this.contextMenuTrigger.openMenu();
+    const contextMenuTrigger = this.contextMenuTrigger();
+    contextMenuTrigger.menuData = { node, multipleNodes };
+    contextMenuTrigger.openMenu();
     this.openedMenuNodeId = nodeId;
   }
 
-  handleContextAction(action: TreeAction, node?: N): void {
+  protected handleContextAction(action: TreeAction, node?: N): void {
     const actionId = action.id;
-    const multipleNodes = this.contextMenuTrigger.menuData.multipleNodes;
+    const multipleNodes = this.contextMenuTrigger().menuData.multipleNodes;
     this.treeContextAction.emit({ actionId, node, multipleNodes });
   }
 
-  handleDblClick(flatNode: TreeFlatNode, event: MouseEvent): void {
+  protected handleDblClick(flatNode: TreeFlatNode, event: MouseEvent): void {
     const node = this._treeState.findNodeById(flatNode.id)!;
     this.nodeDblClick.emit({ node, event });
   }
 
-  handleContextClose(): void {
+  protected handleContextClose(): void {
     this.openedMenuNodeId = undefined;
   }
 
-  handleDropNode(event: DropInfo): void {
-    if (!this._treeState.rootNodeId()) {
-      return;
-    }
-    const newParentId = (event.droppedArea ?? this._treeState.rootNodeId()) as string;
-    const dropAdditionalInfo = event.additionalInfo as string | undefined;
-
-    if (!this._treeState.canInsertTo(newParentId)) {
+  protected handleVirtualScrollActivity(): void {
+    if (!this.hasVirtualScroll()) {
       return;
     }
 
-    if (!dropAdditionalInfo) {
-      this._treeState.insertSelectedNodesTo(newParentId);
-    } else if (dropAdditionalInfo === 'first') {
-      this._treeState.insertSelectedNodesTo(newParentId, { insertAtFirstPosition: true });
-    } else {
-      const insertAfterSiblingId = dropAdditionalInfo as string;
-      this._treeState.insertSelectedNodesTo(newParentId, { insertAfterSiblingId });
-    }
+    this.showVirtualScrollSkeletons.set(true);
+    clearTimeout(this.virtualScrollSkeletonTimeout);
+    this.virtualScrollSkeletonTimeout = setTimeout(() => this.showVirtualScrollSkeletons.set(false), 180);
   }
 
-  private setFocus(isInFocus: boolean) {
+  scrollToNode(nodeId?: string): void {
+    if (!nodeId) {
+      return;
+    }
+    if (!this.hasVirtualScroll()) {
+      this.nativeScroll(nodeId);
+      return;
+    }
+
+    const index = this._treeState.indexOf(nodeId);
+    if (index < 0) {
+      return;
+    }
+
+    this.handleVirtualScrollActivity();
+    this.scrollToNodeWhenRendered(nodeId, index, 'smooth');
+  }
+
+  private nativeScroll(nodeId: string, behavior: ScrollBehavior = 'smooth'): void {
+    const nodeElement = this._elRef.nativeElement.querySelector<HTMLElement>(`[data-tree-node-id="${nodeId}"]`);
+    nodeElement?.scrollIntoView?.({ behavior, block: 'nearest' });
+  }
+
+  private scrollToNodeWhenRendered(nodeId: string, index: number, behavior: ScrollBehavior, attempt = 0): void {
+    const viewport = this.virtualScrollViewport();
+    if (!viewport) {
+      return;
+    }
+
+    this.cancelScrollToNodeCorrection();
+    viewport.scrollToIndex(index, attempt === 0 ? behavior : 'instant');
+
+    this.scrollToNodeCorrectionFrame = requestAnimationFrame(() => {
+      const range = viewport.getRenderedRange();
+      const isRendered = index >= range.start && index < range.end;
+      if (!isRendered && attempt < TreeComponent.SCROLL_TO_NODE_MAX_ATTEMPTS) {
+        this.scrollToNodeWhenRendered(nodeId, index, 'instant', attempt + 1);
+        return;
+      }
+
+      this.nativeScroll(nodeId, isRendered ? behavior : 'instant');
+    });
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.virtualScrollSkeletonTimeout);
+    this.cancelScrollToNodeCorrection();
+  }
+
+  private cancelScrollToNodeCorrection(): void {
+    if (this.scrollToNodeCorrectionFrame === undefined) {
+      return;
+    }
+    cancelAnimationFrame(this.scrollToNodeCorrectionFrame);
+    this.scrollToNodeCorrectionFrame = undefined;
+  }
+
+  private setFocus(isInFocus: boolean): void {
     this.isTreeInFocus = isInFocus;
     this._treeFocusState?.setTreeFocus(isInFocus);
   }

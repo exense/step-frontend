@@ -1,0 +1,90 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-core/styles/core-mixins' as core;
+@use 'projects/step-frontend/styles/common-mixins' as common;
+
+step-aggregated-tree-node-drilldown {
+  background: var.$white;
+
+  step-stack-view {
+    background: var.$white;
+  }
+
+  step-split-gutter {
+    background: var.$white;
+  }
+
+  step-split-area {
+    > section > step-view-item > section,
+    > section > step-view-group > section {
+      background: var.$white;
+    }
+
+    &:first-of-type {
+      > section > step-view-item > section,
+      > section > step-view-group > section {
+        border-top-left-radius: 1rem;
+        border-bottom-left-radius: 1rem;
+      }
+    }
+
+    &:last-of-type {
+      > section > step-view-item > section,
+      > section > step-view-group > section {
+        border-top-right-radius: 1rem;
+        border-bottom-right-radius: 1rem;
+      }
+    }
+  }
+
+  .stack-view-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+
+    &.with-subtitle > div {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+  }
+
+  step-btn-group.report-filter-button {
+    @include common.report-filter-button-size;
+  }
+
+  .root-content {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+
+    step-alt-execution-tree {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 30rem;
+      overflow: auto;
+
+      step-tree {
+        flex: 1;
+        min-height: 0;
+        padding-left: 0;
+        padding-bottom: 0;
+        overflow: auto;
+      }
+    }
+  }
+
+  .breadcrumb-title {
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    white-space: nowrap;
+  }
+
+  .miniature {
+    step-icon {
+      @include core.step-icon-size(2.5rem, true);
+    }
+  }
+}

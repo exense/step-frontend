@@ -1,23 +1,33 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { AltExecutionStateService } from './alt-execution-state.service';
-import { AltReportNodesStateService } from './alt-report-nodes-state.service';
-import { ReportNode } from '@exense/step-core';
+import { AltReportNodesSummaryStateService } from './alt-report-nodes-summary-state.service';
+import { Execution, FetchBucketsRequest, ReportNode, TimeRange } from '@exense/step-core';
+import { Observable } from 'rxjs';
+import { KeywordParameters } from '../shared/keyword-parameters';
+import { AltExecutionRefreshActivity } from '../shared/alt-execution-refresh-activity.enum';
 
 @Injectable()
-export class AltKeywordNodesStateService extends AltReportNodesStateService {
-  constructor(_executionState: AltExecutionStateService) {
-    super(_executionState.keywordsDataSource$, 'statusDistributionForFunctionCalls', 'keywords');
+export class AltKeywordNodesStateService extends AltReportNodesSummaryStateService<ReportNode> {
+  constructor() {
+    super(
+      inject(AltExecutionStateService).keywordsDataSource$,
+      'keywords',
+      AltExecutionRefreshActivity.KEYWORDS_SUMMARY,
+    );
+    this.tableParams$ = inject(AltExecutionStateService).keywordParameters$;
   }
 
-  private visibleDetailsInternal = signal<Record<string, boolean>>({});
+  protected readonly statusDistributionViewId = 'statusDistributionForFunctionCalls';
 
-  readonly visibleDetails = this.visibleDetailsInternal.asReadonly();
-
-  toggleDetail(node: ReportNode): void {
-    const isVisible = !!this.visibleDetailsInternal()[node.id!];
-    this.visibleDetailsInternal.update((value) => ({
-      ...value,
-      [node.id!]: !isVisible,
-    }));
+  protected override createFetchBucketRequest(execution: Execution, timeRange: TimeRange): FetchBucketsRequest {
+    return {
+      start: timeRange.from,
+      end: timeRange.to,
+      numberOfBuckets: 1,
+      oqlFilter: `(attributes.type = CallFunction) and (attributes.executionId = ${execution.id})`,
+      groupDimensions: ['status'],
+    };
   }
+
+  readonly tableParams$: Observable<KeywordParameters>;
 }

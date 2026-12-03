@@ -1,4 +1,8 @@
-<step-modal-window [title]="isNew() ? 'New schedule' : 'Edit schedule'" [showSpinner]="showProgress()">
+<step-modal-window
+  [title]="isNew() ? 'New schedule' : 'Edit schedule'"
+  [showSpinner]="showProgress() || isScreenTemplateLoading()"
+  [spinnerTooltip]="isScreenTemplateLoading() ? 'Loading screen templates' : ''"
+>
   <div step-modal-window-body>
     @if (error(); as error) {
       <step-alert type="danger">
@@ -11,7 +15,11 @@
         <input type="text" placeholder="Name" formControlName="name" />
       </step-form-field>
       @if (isLocal()) {
-        <step-select-plan [showRequiredMarker]="true" formControlName="plan" />
+        <step-select-plan
+          [showRequiredMarker]="true"
+          [errorsDictionary]="planErrorsDictionary"
+          formControlName="plan"
+        />
       } @else {
         <step-form-field>
           <step-label>Repository</step-label>
@@ -96,7 +104,7 @@
                       <step-icon name="watch" />
                     </button>
                   </step-suffix>
-                  <input type="text" placeholder="Description (optional)" formControlName />
+                  <input type="text" placeholder="Description (optional)" formControlName="description" />
                   <step-suffix class="button-suffix">
                     <button mat-button (click)="removeExclusion(i)">
                       <step-icon name="x" />
@@ -111,7 +119,11 @@
       <section>
         <mat-slide-toggle color="primary" formControlName="active">Enable Schedule</mat-slide-toggle>
       </section>
-      <step-custom-form-wrapper formControlName="customExecutionsParameters" stScreen="executionParameters" />
+      <step-custom-form-wrapper
+        formControlName="customExecutionsParameters"
+        stScreen="executionParameters"
+        (loadingChange)="onScreenTemplateLoading($event)"
+      />
       @if (!hideUser) {
         <step-form-field alignLabelAddon="near">
           <step-label>User</step-label>
@@ -147,8 +159,20 @@
       }
     </form>
   </div>
-  <div step-modal-window-buttons>
-    <button type="button" mat-stroked-button mat-dialog-close>Cancel</button>
-    <button type="button" mat-flat-button color="primary" (click)="save()">Save</button>
+  <div step-modal-window-buttons [stepEntityRef]="task">
+    <button type="button" mat-stroked-button mat-dialog-close [disabled]="isSaving()">Cancel</button>
+    <button
+      type="button"
+      mat-flat-button
+      color="primary"
+      (click)="save()"
+      [disabled]="isScreenTemplateLoading() || isSaving() || !('task-write' | hasRight | async)"
+      [attr.aria-busy]="isSaving()"
+    >
+      @if (isSaving()) {
+        <step-button-spinner label="Saving schedule" />
+      }
+      Save
+    </button>
   </div>
 </step-modal-window>

@@ -49,10 +49,12 @@
 }
 
 @mixin highlight($highlight-color) {
+  step-select,
   mat-select,
   input,
   pre,
   step-array-input,
+  step-password,
   step-simple-object-input,
   step-autocomplete-input,
   mat-date-range-input,
@@ -69,14 +71,17 @@
   }
 
   & > .form-field-content {
+    & > step-select,
     & > mat-select,
     & > step-multi-level-select,
     & > input,
     & > pre,
     & > step-array-input,
+    & > step-password,
     & > step-simple-object-input,
     & > step-autocomplete-input,
     & > mat-date-range-input,
+    & > step-rich-editor,
     & > textarea {
       border-color: $highlight-color;
     }
@@ -213,6 +218,7 @@
         }
       }
       & > .form-field-content {
+        & > step-select,
         & > mat-select,
         & > step-multi-level-select,
         & > mat-radio-group,
@@ -222,13 +228,21 @@
         & > input,
         & > pre,
         & > step-array-input,
+        & > step-password,
         & > step-simple-object-input,
         & > step-autocomplete-input,
+        & > step-rich-editor,
         & > textarea,
-        step-rich-editor,
         & > step-suffix,
         & > step-prefix {
           border-color: $primary-color;
+        }
+
+        & > step-suffix,
+        & > step-prefix {
+          &:has(button[mat-flat-button].mat-primary) {
+            border: hidden;
+          }
         }
 
         & > step-suffix.icon-suffix,
@@ -257,6 +271,7 @@
       width: 100%;
       z-index: 1;
 
+      & > step-select,
       & > mat-select,
       & > step-multi-level-select,
       & > mat-radio-group,
@@ -266,8 +281,10 @@
       & > input,
       & > pre,
       & > step-array-input,
+      & > step-password,
       & > step-simple-object-input,
       & > step-autocomplete-input,
+      & > step-rich-editor,
       & > textarea {
         border-color: $border-color;
         font-weight: 400;
@@ -277,6 +294,16 @@
         margin-bottom: 0;
         box-sizing: border-box;
         outline: none;
+        &[disabled] {
+          background-color: var.$gray-100;
+        }
+      }
+
+      & > step-rich-editor {
+        padding: 0;
+        & > div {
+          border-radius: var(--form-field-border-radius);
+        }
       }
 
       & > mat-radio-group {
@@ -289,6 +316,7 @@
         padding: 0;
       }
 
+      & > step-select,
       & > mat-select,
       & > step-multi-level-select,
       & > mat-radio-group,
@@ -298,6 +326,7 @@
       & > input,
       pre,
       step-array-input,
+      step-password,
       step-simple-object-input,
       step-autocomplete-input,
       step-rich-editor,
@@ -329,6 +358,11 @@
         align-items: center;
         max-width: 200px;
         padding: 0 12px;
+
+        &.step-suffix--primary {
+          background-color: var(--step-accent-color, var.$dark-blue);
+          color: white;
+        }
       }
 
       step-prefix {

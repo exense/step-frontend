@@ -1,10 +1,22 @@
-import { Component, EventEmitter, inject, Input, Output, viewChild, ViewChild, ViewEncapsulation } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  inject,
+  Input,
+  model,
+  Output,
+  viewChild,
+  ViewChild,
+  ViewEncapsulation,
+} from '@angular/core';
 import {
   PlanContext,
   RepositoryObjectReference,
   ViewRegistryService,
   ExecutiontTaskParameters,
   CustomFormComponent,
+  ExecutionParameters,
+  PopoverMode,
 } from '@exense/step-core';
 import { InteractiveSessionService } from '../../injectables/interactive-session.service';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -15,6 +27,7 @@ import { of } from 'rxjs';
   templateUrl: './plan-editor-actions.component.html',
   styleUrls: ['./plan-editor-actions.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  standalone: false,
 })
 export class PlanEditorActionsComponent {
   protected _interactiveSession = inject(InteractiveSessionService);
@@ -26,7 +39,6 @@ export class PlanEditorActionsComponent {
   @Input() hasUndo?: boolean | null;
   @Input() hasRedo?: boolean | null;
   @Input() isInteractiveSessionActive?: boolean | null;
-  @Input() description?: string;
   @Input() repositoryObjectRef?: RepositoryObjectReference;
   @Input() showExecuteButton?: boolean;
   @Input() showExportSourceButton?: boolean;
@@ -40,9 +52,12 @@ export class PlanEditorActionsComponent {
   @Output() reset = new EventEmitter<void>();
   @Output() stop = new EventEmitter<void>();
   @Output() showSource = new EventEmitter<void>();
-  @Output() scheduleTask = new EventEmitter<ExecutiontTaskParameters>();
+  @Output() runPlan = new EventEmitter<void>();
+  @Output() targetExecutionParametersChange = new EventEmitter<Record<string, string>>();
 
   @ViewChild('interactiveSessionTrigger', { read: MatMenuTrigger }) private interactiveSessionTrigger?: MatMenuTrigger;
+  @ViewChild('targetExecutionParameterTrigger', { read: MatMenuTrigger })
+  private targetExecutionParameterMenu?: MatMenuTrigger;
 
   private customForm = viewChild('interactiveSessionCustomForm', { read: CustomFormComponent });
 
@@ -53,12 +68,12 @@ export class PlanEditorActionsComponent {
     duplicate: 'Duplicate this plan',
     showSource: "Show plan's YAML source",
     export: 'Export this plan',
-    start: 'Execute this plan',
     resetInteractive: 'Reset the session of the interactive mode',
     startInteractiveShort: 'Start interactive session',
     startInteractive: 'Start an interactive session to debug this plan',
     stopInteractive: 'Stop interactive mode',
   };
+  protected targetExecutionParameters?: ExecutionParameters;
 
   protected startInteractiveSession(): void {
     const customForm = this.customForm();
@@ -75,11 +90,34 @@ export class PlanEditorActionsComponent {
       return;
     }
 
-    if (this._interactiveSession.executionParameters) {
+    if (this._interactiveSession.hasExecutionParameters()) {
       this.interactiveSessionTrigger!.openMenu();
       return;
     }
 
     this.startInteractive.emit();
   }
+
+  protected toggleTargetParameterSelection(): void {
+    if (this._interactiveSession.hasExecutionParameters()) {
+      this.targetExecutionParameterMenu!.openMenu();
+      return;
+    }
+  }
+
+  setInteractiveSessionExecutionParameters(parameters?: Record<string, unknown>) {
+    this._interactiveSession.executionParameters.set(parameters);
+  }
+
+  setTargetExecutionParameters(parameters?: Record<string, unknown>) {
+    const nonEmptyParameters = Object.fromEntries(
+      Object.entries(parameters ?? {}).filter(([, value]) => value !== undefined),
+    ) as Record<string, unknown>;
+
+    this.targetExecutionParameters = nonEmptyParameters;
+    this.targetExecutionParametersChange.emit(nonEmptyParameters as Record<string, string>);
+  }
+
+  protected readonly Object = Object;
+  protected readonly PopoverMode = PopoverMode;
 }

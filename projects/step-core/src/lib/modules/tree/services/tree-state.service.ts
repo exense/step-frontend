@@ -1,10 +1,12 @@
-import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { map, Observable, of, Subject, tap } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
-import { TreeNode } from '../shared/tree-node';
+import { TreeNode } from '../types/tree-node';
 import { TreeNodeUtilsService } from './tree-node-utils.service';
-import { TreeStateInitOptions } from '../shared/tree-state-init-options.interface';
+import { TreeStateInitOptions } from '../types/tree-state-init-options.interface';
 import { TreeFlattenerService } from './tree-flattener.service';
+import { TreeFlatNode } from '../types/tree-flat-node';
+import { toObservable } from '@angular/core/rxjs-interop';
 
 const DEFAULT_OPTIONS: TreeStateInitOptions = {
   expandAllByDefault: true,
@@ -17,18 +19,18 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
 
   private originalRoot?: T;
 
-  private editNodeIdInternal = signal<string | undefined>(undefined);
+  private readonly editNodeIdInternal = signal<string | undefined>(undefined);
   readonly editNodeId = this.editNodeIdInternal.asReadonly();
 
   private treeUpdateInternal$ = new Subject<T>();
   readonly treeUpdate$ = this.treeUpdateInternal$.asObservable();
 
-  private rootNode = signal<N | undefined>(undefined);
-  private hideRootInternal = signal(false);
-  private selectedInsertionParentId = signal<string | undefined>(undefined);
-  private treeData = computed(() => this._treeFlattener.flattenTree(this.rootNode()));
-  private selectedNodeIdsInternal = signal<string[]>([]);
-  private expandedNodeIdsInternal = signal<string[]>([]);
+  protected readonly rootNode = signal<N | null | undefined>(null);
+  private readonly hideRootInternal = signal(false);
+  private readonly selectedInsertionParentId = signal<string | undefined>(undefined);
+  protected readonly treeData = computed(() => this._treeFlattener.flattenTree(this.rootNode()));
+  private readonly selectedNodeIdsInternal = signal<string[]>([]);
+  private readonly expandedNodeIdsInternal = signal<string[]>([]);
 
   readonly flatTree = computed(() => {
     const { tree } = this.treeData();
@@ -40,9 +42,19 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     return tree.filter((node) => !node.parentPath.some((id) => collapsedNodeIds.includes(id)));
   });
 
+  private readonly flatTreeNodeIndexes = computed(() => {
+    const flatTree = this.flatTree();
+    return flatTree.reduce((res, item, index) => {
+      res.set(item.id, index);
+      return res;
+    }, new Map<string, number>());
+  });
+
   readonly hideRoot = this.hideRootInternal.asReadonly();
   readonly selectedNodeIds = this.selectedNodeIdsInternal.asReadonly();
   readonly expandedNodeIds = this.expandedNodeIdsInternal.asReadonly();
+  readonly isInitialized = computed(() => this.rootNode() !== null);
+  readonly isInitialized$ = toObservable(this.isInitialized);
 
   readonly selectedForInsertCandidate = computed(() => {
     const selectedNodeIds = this.selectedNodeIdsInternal();
@@ -64,14 +76,19 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     return ids.map((id) => accessCache.get(id) as N);
   });
 
-  init(root: T, options: TreeStateInitOptions = {}): void {
+  init(root?: T, options: TreeStateInitOptions = {}): void {
     const { selectedNodeIds, expandAllByDefault, hideRoot } = { ...DEFAULT_OPTIONS, ...options };
     this.hideRootInternal.set(!!hideRoot);
+    const previousRootId = this.rootNode()?.id;
     this.originalRoot = root;
-    const rootNode = this._treeNodeUtils.convertItem(root);
+    const rootNode = !!root ? this._treeNodeUtils.convertItem(root) : undefined;
     this.rootNode.set(rootNode);
 
-    if (!this.selectedInsertionParentId()) {
+    if (!rootNode) {
+      return;
+    }
+
+    if (!this.selectedInsertionParentId() || previousRootId !== rootNode.id) {
       this.selectedInsertionParentId.set(rootNode.id);
     }
 
@@ -84,6 +101,12 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     } else if (hideRoot) {
       this.expandNode(rootNode.id).subscribe();
     }
+  }
+
+  cleanup(): boolean {
+    this.originalRoot = undefined;
+    this.rootNode.set(undefined);
+    return true;
   }
 
   isMultipleNodesSelected(): boolean {
@@ -145,12 +168,21 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     }
   }
 
+  indexOf(nodeOrId: N | TreeNode | string): number {
+    const nId = typeof nodeOrId === 'string' ? nodeOrId : nodeOrId.id;
+    const indexCache = this.flatTreeNodeIndexes();
+    return indexCache.get(nId) ?? -1;
+  }
+
   selectNode(nodeOrId: N | TreeNode | string, $event?: MouseEvent, preventIfAlreadySelected: boolean = false): void {
     let nId = typeof nodeOrId === 'string' ? nodeOrId : nodeOrId.id;
 
     const selectedNodeIds = new Set(this.selectedNodeIdsInternal());
 
     if (preventIfAlreadySelected && selectedNodeIds.has(nId)) {
+      if (this.selectedInsertionParentId() !== nId) {
+        this.selectedInsertionParentId.set(nId);
+      }
       return;
     }
 
@@ -200,12 +232,17 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     }
   }
 
-  insertSelectedNodesTo(
+  notifyPotentialInsert?(potentialParentId: string): void;
+  notifyInsertionComplete?(): void;
+
+  insertNodesTo(
+    insertCandidatesIds: string[],
     newParentId: string,
     insertParams?: { insertAtFirstPosition?: boolean; insertAfterSiblingId?: string },
   ): void {
-    const selectedNodeIds = this.selectedNodeIdsInternal().filter((nodeId) => nodeId !== this.rootNode()?.id);
-    if (selectedNodeIds.length === 0) {
+    const { accessCache } = this.treeData();
+    const nodesIds = insertCandidatesIds.filter((nodeId) => nodeId !== this.rootNode()?.id && accessCache.has(nodeId));
+    if (nodesIds.length === 0) {
       return;
     }
 
@@ -214,8 +251,8 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
       return;
     }
 
-    const nodesToAdd = selectedNodeIds.map((nodeId) => this.findNodeById(nodeId)).filter((x) => !!x) as N[];
-    const children = ([...parent.children!] as N[]).filter((child) => !selectedNodeIds.includes(child.id));
+    const nodesToAdd = nodesIds.map((nodeId) => this.findNodeById(nodeId)).filter((x) => !!x) as N[];
+    const children = ([...parent.children!] as N[]).filter((child) => !nodesIds.includes(child.id));
 
     if (!insertParams) {
       children.push(...nodesToAdd);
@@ -239,14 +276,15 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     }
   }
 
-  canInsertTo(nodeId: string): boolean {
-    const nodesIds = this.selectedNodeIdsInternal().filter((nodeId) => nodeId !== this.rootNode()?.id);
+  canInsertTo(insertCandidatesIds: string[], newParentId: string): boolean {
+    const { accessCache } = this.treeData();
+    const nodesIds = insertCandidatesIds.filter((nodeId) => nodeId !== this.rootNode()?.id && accessCache.has(nodeId));
 
     if (nodesIds.length === 0) {
       return false;
     }
 
-    return this.isPossibleToInsert(nodeId, nodesIds);
+    return this.isPossibleToInsert(newParentId, nodesIds);
   }
 
   moveSelectedNodesIn(direction: 'prevSibling' | 'nextSibling'): void {
@@ -416,7 +454,7 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
         })
         .sort((a, b) => a.index - b.index);
 
-      const calcNodesForMovement = () => {
+      const calcNodesForMovement = (): { nodes: N[]; before: N[]; after: N[] } => {
         const nodes = nodesIndices.map((nodeIndex) => nodeIndex.node);
         const before = children.filter((child, index) => index < nodesIndices[0].index);
         const after = children.filter((child, index) => index > nodesIndices[nodesIndices.length - 1].index);
@@ -586,7 +624,9 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
 
     const path = [nodeId];
     let node = this.findNodeById(nodeId);
-    while (!!node?.parentId) {
+    const visitedNodes: Array<string> = [];
+    while (!!node?.parentId && !visitedNodes.includes(node?.parentId)) {
+      visitedNodes.push(node.parentId);
       path.unshift(node.parentId);
       node = this.findNodeById(node.parentId);
     }
@@ -614,12 +654,64 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     this.expandedNodeIdsInternal.set([]);
   }
 
+  expandSubTree(subRootNodeId: string): void {
+    const { accessCache } = this.treeData();
+    if (!accessCache.get(subRootNodeId)) {
+      return;
+    }
+
+    const idsToExpand = this.getSubTree(subRootNodeId)
+      .filter((node) => node.hasChild)
+      .map((node) => node.id);
+    idsToExpand.unshift(subRootNodeId);
+
+    this.expandedNodeIdsInternal.update((expanded) => {
+      const unique = new Set([...expanded, ...idsToExpand]);
+      return Array.from(unique);
+    });
+  }
+
+  collapseSubTree(subRootNodeId: string): void {
+    const { accessCache } = this.treeData();
+    if (!accessCache.get(subRootNodeId)) {
+      return;
+    }
+
+    const subTreeIds = this.getSubTree(subRootNodeId)
+      .filter((node) => node.hasChild)
+      .map((node) => node.id);
+    subTreeIds.unshift(subRootNodeId);
+
+    const idsToCollapse = new Set(subTreeIds);
+
+    this.expandedNodeIdsInternal.update((expanded) => expanded.filter((id) => !idsToCollapse.has(id)));
+  }
+
   getSelectedNodes(): N[] {
     return this.selectedNodes();
   }
 
   getExpandedNodeIds(): string[] {
     return this.expandedNodeIdsInternal();
+  }
+
+  findSubtreeRootsAmongIds(nodeIds: string[]): string[] {
+    const ids = new Set(nodeIds);
+    const result: string[] = [];
+    const rootNode = this.rootNode();
+    if (!rootNode) {
+      return [];
+    }
+    const nodesToVisit = [rootNode];
+    while (nodesToVisit.length > 0) {
+      const current = nodesToVisit.shift()!;
+      if (ids.has(current.id)) {
+        result.push(current.id);
+        continue;
+      }
+      nodesToVisit.push(...((current.children ?? []) as N[]));
+    }
+    return result;
   }
 
   ngOnDestroy(): void {
@@ -659,6 +751,9 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
   }
 
   private isPossibleToInsert(newParentId: string, idsToInsert: string[]): boolean {
+    if (idsToInsert.includes(newParentId)) {
+      return false;
+    }
     const parentNode = this.treeData().tree.find((node) => node.id === newParentId);
     if (!parentNode) {
       return false;
@@ -667,16 +762,22 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
     return !isPossibleNodeCycleExits;
   }
 
-  private refresh(): void {
+  protected isRefreshInProgress = false;
+
+  protected refresh(options: { emitTreeUpdate?: boolean } = {}): void {
+    this.isRefreshInProgress = true;
     const root = this._treeNodeUtils.convertItem(this.originalRoot!);
     this.rootNode.set(root);
-    this.treeUpdateInternal$.next(this.originalRoot!);
+    if (options.emitTreeUpdate !== false) {
+      this.treeUpdateInternal$.next(this.originalRoot!);
+    }
+    setTimeout(() => (this.isRefreshInProgress = false), 500);
   }
 
   private expandPath(path: string[]): Observable<boolean> {
     const checkChildren = !!this._treeNodeUtils.hasChildren && !!this._treeNodeUtils.loadChildren;
 
-    const expandChild = (nodeId: string) => {
+    const expandChild = (nodeId: string): Observable<boolean> => {
       if (this.isNodeExpanded(nodeId)) {
         return of(true);
       }
@@ -759,5 +860,26 @@ export class TreeStateService<T, N extends TreeNode> implements OnDestroy {
       return res;
     }, [] as string[]);
     this.selectedNodeIdsInternal.set(selectedOrdered);
+  }
+
+  protected getSubTree(subTreeRootId: string): TreeFlatNode[] {
+    const { tree } = this.treeData();
+    const subRootIndex = tree.findIndex((node) => node.id === subTreeRootId);
+    if (subRootIndex < 0) {
+      return [];
+    }
+
+    const subRootLevel = tree[subRootIndex].parentPath.length;
+    const result: TreeFlatNode[] = [];
+    for (let i = subRootIndex + 1; i < tree.length; i++) {
+      const node = tree[i];
+      const level = node.parentPath.length;
+      if (level <= subRootLevel) {
+        break;
+      }
+      result.push(node);
+    }
+
+    return result;
   }
 }

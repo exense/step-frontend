@@ -13,7 +13,7 @@
             (click)="fixLabelFocus($event)"
             [(ngModel)]="labelModel"
             (blur)="labelChange.emit(labelModel())"
-            [tabindex]="tabIndex"
+            [tabindex]="tabIndex()"
             (focusin)="forceFocus.set(true)"
             (focusout)="forceFocus.set(false)"
           />
@@ -30,20 +30,20 @@
   @if (!dynamic()) {
     @switch (fieldType()) {
       @case (DynamicFieldType.ENUM) {
-        <mat-select
+        <step-select
           [disabled]="isDisabled()"
           [ngModel]="value()"
           (ngModelChange)="handleValueChange($event)"
           (blur)="handleBlur()"
           [tabIndex]="tabIndex()"
+          [items]="enumItems()"
         >
-          @if (displayEnumExtraValue()) {
-            <mat-option [value]="value()">{{ value() }}</mat-option>
-          }
-          @for (item of enumItems(); track item) {
-            <mat-option [value]="item">{{ item }}</mat-option>
-          }
-        </mat-select>
+          <step-select-extra-options>
+            @if (displayEnumExtraValue()) {
+              <mat-option [value]="value()">{{ value() }}</mat-option>
+            }
+          </step-select-extra-options>
+        </step-select>
       }
       @case (DynamicFieldType.BOOLEAN) {
         <mat-radio-group
@@ -54,6 +54,7 @@
           (blur)="handleBlur()"
           (focusin)="forceFocus.set(true)"
           (focusout)="forceFocus.set(false)"
+          [disabled]="isDisabled()"
         >
           <mat-radio-button [value]="true" [tabIndex]="tabIndex()">True</mat-radio-button>
           <mat-radio-button [value]="false" [tabIndex]="tabIndex()">False</mat-radio-button>

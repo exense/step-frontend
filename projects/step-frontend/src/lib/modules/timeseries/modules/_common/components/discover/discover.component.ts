@@ -14,7 +14,6 @@ export interface DiscoverDialogData {
   selector: 'step-ts-discover',
   templateUrl: './discover.component.html',
   styleUrls: ['./discover.component.scss'],
-  standalone: true,
   imports: [COMMON_IMPORTS, DiscoverAttributeStatsComponent],
 })
 export class DiscoverComponent implements OnInit {
@@ -22,7 +21,6 @@ export class DiscoverComponent implements OnInit {
   private _matDialogRef = inject<MatDialogRef<DiscoverComponent>>(MatDialogRef);
   readonly DateFormat = DateFormat;
   pageSize = 50;
-  pageSizeOptions = [20, 50, 100];
   dataSource: MatTableDataSource<Measurement> = new MatTableDataSource();
   skip = 0;
   hasMore = true;

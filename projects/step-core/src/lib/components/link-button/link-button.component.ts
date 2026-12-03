@@ -4,6 +4,7 @@ import { from } from 'rxjs';
 
 @Component({
   template: '',
+  standalone: false,
 })
 export abstract class LinkButtonComponent implements OnInit {
   private _router = inject(Router);
@@ -17,7 +18,7 @@ export abstract class LinkButtonComponent implements OnInit {
   }
 
   @HostListener('click')
-  private handleClick(): void {
+  protected handleClick(): void {
     if (!this.url) {
       return;
     }

@@ -1,20 +1,47 @@
+@use 'projects/step-core/styles/core-variables' as var;
+
 :host {
   width: 100%;
   position: relative;
+  font-size: 1.2rem;
+}
+
+.name {
+  cursor: pointer;
+  padding: 0rem 0.6rem;
+  border-radius: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  align-self: baseline;
+}
+
+.description {
+  min-width: 0;
+  overflow: hidden;
+  color: var.$gray-500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.5;
+  align-self: baseline;
+}
+
+.keyword-description {
+  white-space: nowrap;
 }
 
 .aggregated-info {
   display: flex;
   flex-wrap: nowrap;
-  gap: 1rem;
-  align-items: center;
-  position: absolute;
-  top: -1rem;
-  left: 0;
-  right: 0.5rem;
+  gap: 0.2rem;
+  cursor: pointer;
+
+  .node-header {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+  }
 }
 
-step-artefact-inline-details {
-  overflow: hidden;
-  width: 100%;
+step-aggregated-status {
+  align-self: flex-start;
 }

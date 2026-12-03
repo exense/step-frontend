@@ -2,7 +2,7 @@ import { HttpClient, HttpEvent } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, of, OperatorFunction, tap } from 'rxjs';
 import { Execution, KeywordsService } from '../../generated';
-import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table/step-table-client.module';
+import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table';
 import { Keyword } from '../shared/keyword';
 import { HttpOverrideResponseInterceptorService } from './http-override-response-interceptor.service';
 import { HttpRequestContextHolderService } from './http-request-context-holder.service';
@@ -24,7 +24,19 @@ export class AugmentedKeywordsService extends KeywordsService implements HttpOve
     return this;
   }
 
-  createFilteredTableDataSource(filter?: string[]): StepDataSource<Keyword> {
+  createFilteredTableDataSource(filter?: string[], automationPackageId?: string): StepDataSource<Keyword> {
+    let filters: Parameters<typeof this._dataSourceFactory.createDataSource>[2] = undefined;
+
+    if (filter) {
+      filters = filters ?? {};
+      filters['type'] = filter;
+    }
+
+    if (automationPackageId) {
+      filters = filters ?? {};
+      filters['customFields.automationPackageId'] = { value: `^${automationPackageId}$`, regex: true };
+    }
+
     return this._dataSourceFactory.createDataSource(
       AugmentedKeywordsService.FUNCTIONS_TABLE_ID,
       {
@@ -33,7 +45,7 @@ export class AugmentedKeywordsService extends KeywordsService implements HttpOve
         automationPackage: 'customFields.automationPackageId',
         actions: '',
       },
-      filter ? { type: filter } : undefined,
+      filters,
     );
   }
 

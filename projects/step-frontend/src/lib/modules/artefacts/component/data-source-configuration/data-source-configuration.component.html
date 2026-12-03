@@ -1,23 +1,20 @@
 <form #form="ngForm">
   <step-form-field>
     <step-label>Source type</step-label>
-    <mat-select
+    <step-select
       [ngModel]="context.artefact!.dataSourceType"
       (ngModelChange)="handleDataSourceTypeChange($event)"
       [ngModelOptions]="{ standalone: true }"
       [disabled]="context.readonly"
-    >
-      <mat-option [value]="undefined"></mat-option>
-      @for (item of dataSourceTypes; track item.key) {
-        <mat-option [value]="item.key">{{ item.value }}</mat-option>
-      }
-    </mat-select>
+      [items]="dataSourceTypes"
+      clearLabel="unset"
+    />
   </step-form-field>
   @if (context.artefact!.dataSource) {
     @switch (context.artefact!.dataSourceType) {
       @case (DataSourceType.EXCEL) {
         <step-dynamic-resource
-          label="Exel file"
+          label="Excel file"
           type="datasource"
           [(ngModel)]="context.artefact!.dataSource!.file"
           [disabled]="context.readonly"
@@ -28,6 +25,13 @@
           [(ngModel)]="context.artefact!.dataSource!.worksheet"
           [disabled]="context.readonly"
           name="worksheet"
+        />
+        <step-dynamic-textfield
+          label="File Password"
+          [(ngModel)]="context.artefact!.dataSource!.password"
+          [disabled]="context.readonly"
+          [isPassword]="true"
+          name="password"
         />
         <step-dynamic-checkbox
           label="Headers"

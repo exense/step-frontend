@@ -1,5 +1,5 @@
 <div>
-  <step-plan-alerts [planContext]="_planEditService.planContext$ | async" />
+  <step-plan-alerts [planContext]="_planEditorService.planContext()" />
   @if (showInteractiveWarning$ | async) {
     <step-alert type="info">
       Welcome to the interactive mode. In this mode you can select tree nodes and run them directly by clicking the
@@ -19,60 +19,62 @@
       }
       <ng-content select="step-plan-editor-attributes" />
     </div>
-    @if (_planEditService.planContext$ | async; as planContext) {
+    @if (_planEditorService.planContext(); as planContext) {
       <step-plan-editor-actions
         [planContext]="planContext"
-        [showExecuteButton]="actionsConfig?.showExecuteButton"
-        [showExportSourceButton]="actionsConfig?.showExportSourceButton"
-        [hasUndo]="_planEditService.hasUndo$ | async"
-        [hasRedo]="_planEditService.hasRedo$ | async"
+        [showExecuteButton]="actionsConfig()?.showExecuteButton"
+        [showExportSourceButton]="actionsConfig()?.showExportSourceButton"
+        [hasUndo]="_planEditorService.hasUndo()"
+        [hasRedo]="_planEditorService.hasRedo()"
         [isInteractiveSessionActive]="_interactiveSession.isActive$ | async"
-        [description]="planContext?.plan?.attributes?.['name']"
         [repositoryObjectRef]="repositoryObjectRef"
-        (discardAll)="_planEditService.discardAll()"
-        (undo)="_planEditService.undo()"
-        (redo)="_planEditService.redo()"
+        (discardAll)="_planEditorService.discardAll()"
+        (undo)="_planEditorService.undo()"
+        (redo)="_planEditorService.redo()"
         (clone)="clonePlan()"
         (export)="exportPlan()"
         (startInteractive)="startInteractive()"
         (reset)="resetInteractive()"
         (stop)="stopInteractive()"
         (showSource)="showPlanSource()"
-        (scheduleTask)="scheduleTask.emit($event)"
+        (runPlan)="runPlan.emit()"
+        (targetExecutionParametersChange)="setTargetExecutionParameters($event)"
       />
     }
   </div>
 
-  <step-split stepMaxHeightViewportHeightMinusOffsetTop>
-    <step-split-area sizeType="flex" [size]="planSize" (sizeChange)="handlePlanSizeChange($event)">
-      @if (planClass) {
-        <step-plan-type [itemKey]="planClass" />
-      }
-    </step-split-area>
-
-    <step-split-gutter />
-
-    <step-split-area
-      [size]="planControlsSize"
-      (sizeChange)="handlePlanControlsChange($event); rightTabs.updatePagination()"
-    >
-      <step-tabs #rightTabs="StepTabs" [tabs]="componentTabs" [(activeTabId)]="selectedTab" [shrink]="true" />
-      <div class="tab-content" [ngSwitch]="selectedTab">
-        @switch (selectedTab) {
-          @case ('controls') {
-            <step-plan-artefact-list (onSelection)="addControl($event)" />
-          }
-          @case ('keywords') {
-            <step-plan-function-list (addKeywords)="addKeywords($event)" />
-          }
-          @case ('other') {
-            <step-plan-otherplan-list (addPlans)="addPlans($event)" />
-          }
-          @case ('console') {
-            <step-keyword-calls #keywordCalls [keywordParameters$]="_interactiveSession.keywordParameters$" />
-          }
+  <section stepDragDropGroupContainer stepDropAreaId="planTree">
+    <step-split stepMaxHeightViewportHeightMinusOffsetTop>
+      <step-split-area sizeType="flex" [size]="planSize" (sizeChange)="handlePlanSizeChange($event)">
+        @if (planClass) {
+          <step-plan-type [itemKey]="planClass" />
         }
-      </div>
-    </step-split-area>
-  </step-split>
+      </step-split-area>
+
+      <step-split-gutter />
+
+      <step-split-area
+        [size]="planControlsSize"
+        (sizeChange)="handlePlanControlsChange($event); rightTabs.updatePagination()"
+      >
+        <step-tabs #rightTabs="StepTabs" [tabs]="componentTabs" [(activeTabId)]="selectedTab" [shrink]="true" />
+        <div class="tab-content">
+          @switch (selectedTab) {
+            @case ('controls') {
+              <step-plan-artefact-list (onSelection)="addControl($event)" />
+            }
+            @case ('keywords') {
+              <step-plan-function-list (addKeywords)="addKeywords($event)" />
+            }
+            @case ('other') {
+              <step-plan-otherplan-list (addPlans)="addPlans($event)" />
+            }
+            @case ('console') {
+              <step-keyword-calls #keywordCalls [keywordParameters$]="_interactiveSession.keywordParameters$" />
+            }
+          }
+        </div>
+      </step-split-area>
+    </step-split>
+  </section>
 </div>

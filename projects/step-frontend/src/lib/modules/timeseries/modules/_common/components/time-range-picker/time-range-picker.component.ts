@@ -1,22 +1,23 @@
 import {
   Component,
+  computed,
   EventEmitter,
   inject,
+  input,
   Input,
-  OnChanges,
+  model,
   OnInit,
   Output,
-  SimpleChanges,
   ViewChild,
+  signal,
 } from '@angular/core';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TimeRangePickerSelection } from '../../types/time-selection/time-range-picker-selection';
-import { ExecutionTimeSelection } from '../../types/time-selection/execution-time-selection';
 import { TimeSeriesUtils } from '../../../_common';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DateTime } from 'luxon';
 import { COMMON_IMPORTS } from '../../types/common-imports.constant';
-import { TimeRange } from '@exense/step-core';
+import { TIME_UNIT_DICTIONARY, TimeConvertersFactoryService, TimeRange, TimeUnit } from '@exense/step-core';
 
 /**
  * When dealing with relative/full selection, this component should not know anything about dates, therefore no date calculations are needed.
@@ -26,72 +27,197 @@ import { TimeRange } from '@exense/step-core';
   selector: 'step-time-range-picker',
   templateUrl: './time-range-picker.component.html',
   styleUrls: ['./time-range-picker.component.scss'],
-  standalone: true,
   imports: [COMMON_IMPORTS],
+  standalone: true,
 })
-export class TimeRangePickerComponent implements OnInit, OnChanges {
+export class TimeRangePickerComponent implements OnInit {
+  timeUnitOptions = [TimeUnit.MINUTE, TimeUnit.HOUR, TimeUnit.DAY, TimeUnit.WEEK, TimeUnit.MONTH, TimeUnit.YEAR];
+  readonly TIME_UNIT_LABELS_SINGULAR: Record<string, string> = {
+    [TimeUnit.SECOND]: 'second',
+    [TimeUnit.MINUTE]: 'minute',
+    [TimeUnit.HOUR]: 'hour',
+    [TimeUnit.DAY]: 'day',
+    [TimeUnit.WEEK]: 'week',
+    [TimeUnit.MONTH]: 'month',
+    [TimeUnit.YEAR]: 'year',
+  };
+  readonly TIME_UNIT_LABELS_PLURAL: Record<string, string> = {
+    [TimeUnit.SECOND]: 'seconds',
+    [TimeUnit.MINUTE]: 'minutes',
+    [TimeUnit.HOUR]: 'hours',
+    [TimeUnit.DAY]: 'days',
+    [TimeUnit.WEEK]: 'weeks',
+    [TimeUnit.MONTH]: 'months',
+    [TimeUnit.YEAR]: 'years',
+  };
   private _snackBar = inject(MatSnackBar);
+  private _converter = inject(TimeConvertersFactoryService).timeConverter();
 
   @ViewChild(MatMenuTrigger) menuTrigger!: MatMenuTrigger;
 
-  @Input() activeSelection!: TimeRangePickerSelection;
-  @Input() selectOptions!: TimeRangePickerSelection[];
-  @Input() initialSelectionIndex: number | undefined;
+  activeSelection = input.required<TimeRangePickerSelection>();
+  draftSelection = signal<TimeRangePickerSelection | undefined>(undefined);
+  selectOptions = input.required<TimeRangePickerSelection[]>();
+  activeTimeRange = input<TimeRange>(); // represent the time-range that should be displayed in the inputs
   @Input() compact = false;
+  @Input() fullRangeLabel?: string; // used to override the "Full Selection" default label
 
   @Output() selectionChange = new EventEmitter<TimeRangePickerSelection>();
 
-  @Output() activeSelectionChange = new EventEmitter<TimeRangePickerSelection>();
+  otherOptionValue = model<number | undefined>(undefined);
+  otherOptionUnit = model<TimeUnit>(TimeUnit.MINUTE);
 
-  fromDateString: string | undefined; // used for formatting the date together with time
-  toDateString: string | undefined;
-  readonly timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // when auto-refresh is enabled or the changes come from exterior, the inputs may be updated in the middle of editing
+  dateTimeInputsLocked = false;
 
-  ngOnInit(): void {
-    if (!this.selectOptions) {
-      throw new Error('Options param is mandatory');
+  protected mainPickerLabel = computed(() => {
+    const selection = this.activeSelection();
+    if (!selection) {
+      return;
     }
-    if (this.initialSelectionIndex != undefined) {
-      this.activeSelection = this.selectOptions[0];
-    } else {
-      if (!this.activeSelection) {
-        this.activeSelection = this.selectOptions[0];
+
+    if (selection.type === 'FULL' || selection.type === 'ABSOLUTE') {
+      const range = selection.absoluteSelection;
+      return range ? TimeSeriesUtils.formatRange(range) : 'Full range';
+    }
+
+    if (selection.type === 'RELATIVE') {
+      let convertedValue = this.convertMsValue(selection.relativeSelection!.timeInMs);
+      let unit = '';
+      if (convertedValue.value === 1) {
+        unit = this.TIME_UNIT_LABELS_SINGULAR[convertedValue.unit];
       } else {
-        if (this.activeSelection.type === 'ABSOLUTE') {
-          this.formatAbsoluteValues(this.activeSelection.absoluteSelection!);
-        }
+        unit = this.TIME_UNIT_LABELS_PLURAL[convertedValue.unit];
       }
+
+      return `Last ${convertedValue.value} ${unit}`;
     }
+
+    return 'Unknown';
+  });
+
+  private convertMsValue(timeInMs: number): { value: number; unit: TimeUnit } {
+    const displayUnit = this._converter.autoDetermineDisplayMeasure(
+      timeInMs,
+      TimeUnit.MILLISECOND,
+      Object.values(TIME_UNIT_DICTIONARY),
+      TimeUnit.MINUTE,
+    );
+    const displayValue = this._converter.calculateDisplayValue(timeInMs, TimeUnit.MILLISECOND, displayUnit);
+    return { value: displayValue, unit: displayUnit };
   }
 
-  private formatAbsoluteValues(range: TimeRange) {
+  applyRelativeTimeRange(): void {
+    if (this.draftSelection()?.type === 'FULL') {
+      this.emitSelectionChange({ type: 'FULL' });
+      this.closeMenu();
+      return;
+    }
+    let unit: TimeUnit = this.otherOptionUnit()!;
+    let value = this.otherOptionValue();
+    if (!unit || !value) {
+      return;
+    }
+    this.draftSelection.set({ type: 'RELATIVE', relativeSelection: { timeInMs: value! * unit } });
+    this.emitSelectionChange(this.draftSelection()!);
+    this.closeMenu();
+  }
+
+  fillInputs(range?: TimeRange): void {
     if (range) {
       this.fromDateString = TimeSeriesUtils.formatInputDate(new Date(range.from));
       this.toDateString = TimeSeriesUtils.formatInputDate(new Date(range.to));
+      this.fromDate = DateTime.fromMillis(range.from);
+      this.toDate = DateTime.fromMillis(range.to);
     }
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    const selectionChange = changes['activeSelection'];
-    if (selectionChange?.previousValue !== selectionChange?.currentValue) {
-      const selection: TimeRangePickerSelection = selectionChange.currentValue;
-      if (selection.type === 'ABSOLUTE') {
-        this.formatAbsoluteValues(selection.absoluteSelection!);
+  fromDate: DateTime | undefined;
+  toDate: DateTime | undefined;
+  fromDateString: string | undefined; // used for formatting the date together with time
+  toDateString: string | undefined;
+
+  readonly timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  hasFullRangeOption = computed(() => {
+    return this.selectOptions().some((option) => option.type === 'FULL');
+  });
+
+  handleMenuClose(): void {
+    this.dateTimeInputsLocked = false;
+  }
+
+  handleMenuOpen(): void {
+    // make sure fresh data is displayed
+    let activeSelection = this.activeSelection();
+    this.draftSelection.set({ ...activeSelection });
+    if (activeSelection.type === 'RELATIVE') {
+      // we deal with a custom relative range
+      const convertedValue = this.convertMsValue(activeSelection.relativeSelection!.timeInMs);
+      this.otherOptionValue.set(convertedValue.value);
+      this.otherOptionUnit.set(convertedValue.unit);
+    }
+    this.fillInputs(this.activeTimeRange());
+  }
+
+  lockInputs() {
+    this.dateTimeInputsLocked = true;
+  }
+
+  ngOnInit(): void {
+    if (!this.selectOptions()) {
+      throw new Error('Options param is mandatory');
+    }
+  }
+
+  onFromInputLeave(): void {
+    const inputDate = TimeSeriesUtils.parseFormattedDate(this.fromDateString);
+
+    if (inputDate) {
+      this.fromDate = DateTime.fromJSDate(inputDate);
+    } else {
+      // invalid date
+      if (this.activeTimeRange()) {
+        const from: number = this.activeTimeRange()!.from;
+        this.fromDateString = TimeSeriesUtils.formatInputDate(new Date(from));
+        this.fromDate = DateTime.fromMillis(from);
+      } else {
+        this.fromDate = undefined;
+        this.fromDateString = '';
       }
     }
   }
 
-  applyAbsoluteInterval() {
+  onToInputLeave(): void {
+    const inputDate = TimeSeriesUtils.parseFormattedDate(this.toDateString);
+    if (inputDate) {
+      this.toDate = DateTime.fromJSDate(inputDate);
+    } else {
+      // invalid date
+      if (this.activeTimeRange()) {
+        const to: number = this.activeTimeRange()!.to;
+        this.toDateString = TimeSeriesUtils.formatInputDate(new Date(to));
+        this.toDate = DateTime.fromMillis(to);
+      } else {
+        this.toDate = undefined;
+        this.toDateString = '';
+      }
+    }
+  }
+
+  applyAbsoluteInterval(): void {
     let from = 0;
     let to = 0;
-    if (this.fromDateString && this.isValidDate(this.fromDateString)) {
-      from = new Date(this.fromDateString).getTime();
+    const fromDate = TimeSeriesUtils.parseFormattedDate(this.fromDateString);
+    const toDate = TimeSeriesUtils.parseFormattedDate(this.toDateString);
+    if (fromDate) {
+      from = fromDate.getTime();
     } else {
       // the date is invalid
       this.fromDateString = undefined;
     }
-    if (this.toDateString && this.isValidDate(this.toDateString)) {
-      to = new Date(this.toDateString).getTime();
+    if (toDate) {
+      to = toDate.getTime();
     } else {
       // the date is invalid
       this.toDateString = undefined;
@@ -111,7 +237,7 @@ export class TimeRangePickerComponent implements OnInit, OnChanges {
     }
     // from and to are set here
     if (from < to) {
-      const currentSelection = this.activeSelection.absoluteSelection;
+      const currentSelection = this.activeSelection().absoluteSelection;
       if (currentSelection?.from !== from || currentSelection?.to !== to) {
         // something has changed
         const newSelection: TimeRangePickerSelection = {
@@ -128,32 +254,13 @@ export class TimeRangePickerComponent implements OnInit, OnChanges {
     }
   }
 
-  onRelativeSelectionSelected(option: TimeRangePickerSelection) {
-    this.fromDateString = undefined;
-    this.toDateString = undefined;
-    if (option.type === 'FULL') {
-      this.onFullRangeSelect();
-      return;
-    }
-    if (
-      this.activeSelection.type === 'RELATIVE' &&
-      this.activeSelection.relativeSelection!.timeInMs === option.relativeSelection!.timeInMs
-    ) {
-      return;
-    }
+  onRelativeOrFullSelectionSelected(option: TimeRangePickerSelection): void {
     this.emitSelectionChange(option);
   }
 
-  /**
-   * This method reacts to the component html selection change, and should NOT be used from exterior
-   */
-  onFullRangeSelect(): void {
-    this.emitSelectionChange({ type: 'FULL' });
-  }
-
-  emitSelectionChange(selection: TimeRangePickerSelection) {
-    this.activeSelection = selection;
+  emitSelectionChange(selection: TimeRangePickerSelection): void {
     this.selectionChange.emit(selection);
+    this.closeMenu();
   }
 
   setFromDate(date?: DateTime | null): void {
@@ -163,7 +270,7 @@ export class TimeRangePickerComponent implements OnInit, OnChanges {
     this.fromDateString = TimeSeriesUtils.formatInputDate(date.toJSDate());
   }
 
-  setToDate(date?: DateTime | null) {
+  setToDate(date?: DateTime | null): void {
     if (!date) {
       return;
     }
@@ -172,13 +279,7 @@ export class TimeRangePickerComponent implements OnInit, OnChanges {
     this.toDateString = TimeSeriesUtils.formatInputDate(jsDate);
   }
 
-  closeMenu() {
+  closeMenu(): void {
     this.menuTrigger.closeMenu();
-  }
-
-  isValidDate(stringValue: string): boolean {
-    const dateObject = new Date(stringValue);
-    // @ts-ignore
-    return dateObject !== 'Invalid Date' && !isNaN(dateObject); // from mozilla+chrome and IE8
   }
 }

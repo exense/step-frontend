@@ -9,6 +9,12 @@ export const $Plan = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     attributes: {
       type: 'dictionary',
       contains: {
@@ -35,6 +41,9 @@ export const $Plan = {
     },
     visible: {
       type: 'boolean',
+    },
+    activationExpression: {
+      type: 'Expression',
     },
     categories: {
       type: 'array',

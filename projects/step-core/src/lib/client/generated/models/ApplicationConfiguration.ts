@@ -5,7 +5,6 @@
 export type ApplicationConfiguration = {
   authentication?: boolean;
   authenticatorName?: string;
-  demo?: boolean;
   debug?: boolean;
   noLoginMask?: boolean;
   passwordManagement?: boolean;
@@ -16,4 +15,7 @@ export type ApplicationConfiguration = {
   miscParams?: Record<string, string>;
   defaultUrl?: string;
   title?: string;
+  contextRoot?: string;
+  forceLegacyReporting?: boolean;
+  disableLegacyReporting?: boolean;
 };

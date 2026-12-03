@@ -1,0 +1,24 @@
+.info-container {
+  margin-top: 4rem;
+  display: flex;
+  justify-content: center;
+  text-align: center;
+
+  .content {
+    width: 500px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .msg {
+      margin-bottom: 2.4rem;
+    }
+  }
+}
+
+.spinner-container {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  margin-top: 20rem;
+}

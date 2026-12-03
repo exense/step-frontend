@@ -1,23 +1,24 @@
 import { Component, effect, inject, input, OnDestroy, output, signal, TemplateRef } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { debounceTime, Subject, takeUntil } from 'rxjs';
-import { DynamicValue, DynamicValueArray } from '../../../../client/step-client-module';
+import { DynamicValue } from '../../../../client/step-client-module';
 import { DynamicFieldArrayValue } from '../../shared/dynamic-field-group-value';
 import { ComplexFieldContext } from '../../services/complex-field-context.service';
 import { v4 } from 'uuid';
 import { JsonFieldMetaData, SchemaField, JsonFieldType, JsonFieldUtilsService } from '../../../json-forms';
-
-const DEFAULT_FIELD_VALUE: DynamicValueArray = { value: undefined, dynamic: false };
+import { DynamicValuesUtilsService } from '../../../basics/step-basics.module';
 
 @Component({
   selector: 'step-dynamic-field-array-editor',
   templateUrl: './dynamic-field-array-editor.component.html',
   styleUrl: './dynamic-field-array-editor.component.scss',
+  standalone: false,
 })
 export class DynamicFieldArrayEditorComponent implements OnDestroy {
   private _fb = inject(FormBuilder);
   private _fbNonNullable = this._fb.nonNullable;
   private _utils = inject(JsonFieldUtilsService);
+  private _dynamicValueUtils = inject(DynamicValuesUtilsService);
 
   private terminator$?: Subject<void>;
 
@@ -60,20 +61,17 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
 
   private effDisable = effect(() => this.enableDisableForm(this.isDisabled()));
 
-  private effHandleChanges = effect(
-    () => {
-      const schema = this.schema();
-      const value = this.value();
+  private effHandleChanges = effect(() => {
+    const schema = this.schema();
+    const value = this.value();
 
-      const schemaChanged = JSON.stringify(schema) !== this.schemaJson;
-      if (schemaChanged) {
-        this.buildForm(schema, value);
-      } else if (value && !this.areDynamicFieldArraysEqual(value, this.lastFormValue)) {
-        this.assignValueToForm(value);
-      }
-    },
-    { allowSignalWrites: true },
-  );
+    const schemaChanged = JSON.stringify(schema) !== this.schemaJson;
+    if (schemaChanged) {
+      this.buildForm(schema, value);
+    } else if (value && !this.areDynamicFieldArraysEqual(value, this.lastFormValue)) {
+      this.assignValueToForm(value);
+    }
+  });
 
   private areDynamicFieldArraysEqual(a?: DynamicFieldArrayValue, b?: DynamicFieldArrayValue): boolean {
     return this._utils.areArraysEqual(a, b, (valueA, valueB) => {
@@ -152,11 +150,9 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
       throw new Error('Invalid schema');
     }
 
-    const fieldValue: DynamicValue = value || {
-      ...DEFAULT_FIELD_VALUE,
-    };
+    const fieldValue: DynamicValue = value ?? this._dynamicValueUtils.createEmptyDynamicValue();
     if (fieldValue.value === undefined && value === undefined) {
-      fieldValue.value = fieldDescription.default;
+      fieldValue.value = this._utils.getDefaultValueForDynamicModel(fieldDescription);
     }
 
     const control = this._fbNonNullable.control<DynamicValue>(fieldValue);

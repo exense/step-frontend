@@ -1,13 +1,14 @@
-import { TimeRangePickerSelection, TimeSeriesContext } from '../../modules/_common';
-import { QueryList } from '@angular/core';
+import { TimeSeriesContext } from '../../modules/_common';
 import { ChartDashlet } from '../../modules/_common/types/chart-dashlet';
-import { DashboardFilterBarComponent } from '../../modules/filter-bar';
+import { DashboardFilterBarComponent, PerformanceViewTimeSelectionComponent } from '../../modules/filter-bar';
 import { Subscription } from 'rxjs';
 
 export interface DashboardState {
   context: TimeSeriesContext;
-  getDashlets: () => QueryList<ChartDashlet>;
+  getDashlets: () => ChartDashlet[];
   getFilterBar: () => DashboardFilterBarComponent;
+  getRanger: () => PerformanceViewTimeSelectionComponent;
+  lastChangeType: 'auto' | 'manual';
   refreshInProgress: boolean;
   refreshSubscription?: Subscription;
 }

@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, OnInit, ViewChild, viewChild } from '@angular/core';
+import { Component, HostListener, inject, OnInit, viewChild } from '@angular/core';
 import {
   AugmentedParametersService,
   AugmentedScreenService,
@@ -6,16 +6,16 @@ import {
   DateFormat,
   DialogRouteResult,
   Parameter,
+  ReloadableDirective,
   ScreensService,
+  ActivationExpressionWizardDialogComponent,
 } from '@exense/step-core';
 import { ParameterScopeRendererService } from '../../services/parameter-scope-renderer.service';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { combineLatest, delay, map, Observable, of, switchMap, take, throwError } from 'rxjs';
+import { combineLatest, delay, EMPTY, map, Observable, of, switchMap, take, throwError } from 'rxjs';
 import { SCOPE_ITEMS, ScopeItem } from '../../types/scope-items.token';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { animate, state, style, transition, trigger } from '@angular/animations';
 import { DialogCommunicationService } from '../../services/dialog-communication.service';
-import { ParameterConditionDialogComponent } from '../parameter-condition-dialog/parameter-condition-dialog.component';
 import { catchError } from 'rxjs/operators';
 import { NgForm } from '@angular/forms';
 
@@ -28,6 +28,8 @@ interface ParameterEditDialogData {
   selector: 'step-parameter-edit-dialog',
   templateUrl: './parameter-edit-dialog.component.html',
   styleUrls: ['./parameter-edit-dialog.component.scss'],
+  //todo reimplement with css
+  /*
   animations: [
     trigger('fadeInOut', [
       state('visible', style({ opacity: 1 })),
@@ -35,11 +37,14 @@ interface ParameterEditDialogData {
       transition('hidden <=> visible', animate('300ms ease-in-out')),
     ]),
   ],
+*/
+  hostDirectives: [ReloadableDirective],
+  standalone: false,
 })
 export class ParameterEditDialogComponent implements OnInit {
-  private form = viewChild('parameterForm', { read: NgForm });
+  private readonly form = viewChild('parameterForm', { read: NgForm });
 
-  animationState: 'visible' | 'hidden' = 'visible';
+  protected animationState: 'visible' | 'hidden' = 'visible';
   private _dialogData = inject<ParameterEditDialogData>(MAT_DIALOG_DATA);
   private _authService = inject(AuthService);
   private _allScopeItems = inject(SCOPE_ITEMS);
@@ -54,22 +59,26 @@ export class ParameterEditDialogComponent implements OnInit {
 
   protected parameter = this._dialogData.entity;
 
-  readonly DateFormat = DateFormat;
-  readonly isEditMode = !this._dialogData.isNew;
+  protected readonly DateFormat = DateFormat;
+  protected readonly isEditMode = !this._dialogData.isNew;
 
   protected scopeItems: ScopeItem[] = [];
   protected selectedScope?: ScopeItem;
   protected protectedParameter = false;
   protected error?: string;
 
-  readonly modalTitle = `${this.isEditMode ? 'Edit' : 'New'} Parameter`;
+  protected readonly modalTitle = `${this.isEditMode ? 'Edit' : 'New'} Parameter`;
 
   ngOnInit(): void {
     this.initParameter();
     this.initScopeItems();
   }
 
-  saveInternal(event?: KeyboardEvent): Observable<Parameter> {
+  protected saveInternal(event?: KeyboardEvent): Observable<Parameter> {
+    if (!this._authService.hasRight('param-write')) {
+      return EMPTY;
+    }
+
     if (
       (!!event?.target && event?.target instanceof HTMLTextAreaElement) ||
       (this.parameter?.scope === 'GLOBAL' && !this._authService.hasRight('param-global-write'))
@@ -88,13 +97,13 @@ export class ParameterEditDialogComponent implements OnInit {
   }
 
   @HostListener('keydown.enter', ['$event'])
-  save(event?: KeyboardEvent): void {
+  protected save(event?: KeyboardEvent): void {
     this.saveInternal(event).subscribe((parameter) => {
       this._matDialogRef.close({ isSuccess: !!parameter });
     });
   }
 
-  saveAndNext() {
+  protected saveAndNext(): void {
     this.animationState = 'hidden';
     this.saveInternal()
       .pipe(
@@ -122,69 +131,32 @@ export class ParameterEditDialogComponent implements OnInit {
       });
   }
 
-  addCondition(type?: string) {
+  protected addCondition(type?: 'AND' | 'OR'): void {
     this._screenService
       .getScreenInputsByScreenId('executionParameters')
       .pipe(
         take(1),
-        switchMap((inputs) => {
-          const dialogRef = this._matDialog.open(ParameterConditionDialogComponent, {
-            data: { type, inputs },
-            width: '50rem',
-          });
-
-          return dialogRef.afterClosed();
-        }),
+        switchMap((inputs) =>
+          this._matDialog
+            .open(ActivationExpressionWizardDialogComponent, {
+              data: {
+                type,
+                inputs,
+                initialScript: this.parameter.activationExpression?.script ?? '', // pass current
+              },
+              width: '50rem',
+            })
+            .afterClosed(),
+        ),
       )
-      .subscribe((result) => {
-        const script = this.createGroovyExpression(result);
-        let tempScript = '';
-        if (result) {
-          switch (type) {
-            case 'OR':
-              tempScript = this.parameter.activationExpression!.script!;
-              this.parameter.activationExpression!.script! = `${tempScript} || ${script}`;
-              break;
-            case 'AND':
-              tempScript = this.parameter.activationExpression!.script!;
-              this.parameter.activationExpression!.script! = `${tempScript} && ${script}`;
-              break;
-            default:
-              this.parameter.activationExpression!.script! = script;
-          }
-        }
+      .subscribe((finalScript?: string) => {
+        if (!finalScript) return;
+        this.parameter.activationExpression ??= { script: '' as any }; // keep your typing shape
+        this.parameter.activationExpression!.script = finalScript;
       });
   }
 
-  createGroovyExpression(input: any) {
-    let result = '';
-    const { key, predicate, value } = input;
-
-    switch (predicate) {
-      case 'equals':
-        result = `${key} == "${value}"`;
-        break;
-      case 'not_equals':
-        result = `${key} != "${value}"`;
-        break;
-      case 'matches':
-        result = `${key} =~ "${value}"`;
-        break;
-      case 'not_matches':
-        result = `${key} !~ "${value}"`;
-        break;
-      case 'exists':
-        result = `${key}`;
-        break;
-      case 'not_exists':
-        result = `!${key}`;
-        break;
-    }
-
-    return result;
-  }
-
-  selectScope(scopeItem: ScopeItem): void {
+  protected selectScope(scopeItem: ScopeItem): void {
     if (!this.parameter) {
       return;
     }
@@ -223,7 +195,7 @@ export class ParameterEditDialogComponent implements OnInit {
       .subscribe((scopeItems) => (this.scopeItems = scopeItems));
   }
 
-  onKeyChange(key: string) {
+  protected onKeyChange(key: string): void {
     if (!this.parameter) {
       return;
     }
@@ -234,13 +206,11 @@ export class ParameterEditDialogComponent implements OnInit {
     }
   }
 
-  setProtectedValue(protectedValue: boolean) {
-    this.parameter.protectedValue = protectedValue;
-
-    //as dynamic expressions don't work with protected parameters we have to migrate to value
-    if (this.parameter?.value?.dynamic && protectedValue) {
-      this.parameter.value.value = this.parameter.value.expression;
-      this.parameter.value.dynamic = false;
+  protected setProtectedValue(protectedValue: boolean): void {
+    if (protectedValue && this.parameter.value?.dynamic) {
+      return;
     }
+
+    this.parameter.protectedValue = protectedValue;
   }
 }

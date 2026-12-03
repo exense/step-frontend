@@ -1,10 +1,18 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-frontend/styles/common-mixins' as common;
+
+step-alt-report-widget-content {
+  height: 100%;
+}
+
 step-alt-report-widget {
   display: flex;
   flex-direction: column;
+  break-inside: avoid;
+
   @media screen {
     min-height: 44rem;
   }
-  break-inside: avoid;
 
   mat-card-header {
     justify-content: space-between;
@@ -16,7 +24,7 @@ step-alt-report-widget {
     white-space: nowrap;
     align-items: center;
     display: flex;
-    gap: 1rem;
+    font-size: 1.4rem;
   }
 
   step-alt-report-widget-sort {
@@ -27,6 +35,18 @@ step-alt-report-widget {
     display: flex;
     gap: 1rem;
     justify-content: flex-end;
+  }
+
+  step-btn-group.maximize-button.with-borders .mat-mdc-button-base {
+    width: 3.6rem;
+    height: 3.4rem;
+  }
+
+  step-btn-group.report-filter-button.with-borders {
+    @include common.report-filter-button-size;
+  }
+
+  mat-card-header > step-alt-report-widget-filter {
     flex: 0.5;
   }
 
@@ -35,6 +55,11 @@ step-alt-report-widget {
     flex: 1;
     display: flex !important;
     flex-direction: column;
+  }
+
+  mat-card.mat-mdc-card {
+    border: 1px solid var.$gray-200;
+    box-shadow: none;
   }
 
   mat-card-content {
@@ -49,6 +74,16 @@ step-alt-report-widget {
     gap: 1rem;
     margin-top: 1rem;
     height: 100%;
+  }
+
+  &.full-height {
+    .mat-mdc-card {
+      max-height: 100%;
+      overflow: hidden;
+    }
+    .mat-mdc-card-content {
+      height: calc(100% - 4.8rem);
+    }
   }
 
   @media print {

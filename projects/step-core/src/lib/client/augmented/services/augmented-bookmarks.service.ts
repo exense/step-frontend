@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of, OperatorFunction } from 'rxjs';
-import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table/step-table-client.module';
+import { StepDataSource, TableRemoteDataSourceFactoryService } from '../../table';
 import { BookmarksService } from '../../generated/services/BookmarksService';
 import { Bookmark } from '../../../modules/bookmarks';
 import { MenuEntry } from '../../../modules/routing';
@@ -42,7 +42,10 @@ export class AugmentedBookmarksService extends BookmarksService implements HttpO
             icon: element.customFields!['icon'],
             parentId: 'bookmarks-root',
             weight: 1000 + bookmarks.length,
-            isEnabledFct(): boolean {
+            isVisibleFunction(): boolean {
+              return true;
+            },
+            isEnabledFunction(): boolean {
               return true;
             },
           };

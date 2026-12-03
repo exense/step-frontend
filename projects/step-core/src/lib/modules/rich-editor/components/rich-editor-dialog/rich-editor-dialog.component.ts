@@ -11,17 +11,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RichEditorChangeStatusComponent } from '../rich-editor-change-status/rich-editor-change-status.component';
 
 export interface RichEditorDialogData {
-  title: string;
+  title?: string;
   text: string;
   predefinedMode?: AceMode;
   allowedModes?: AceMode[];
+  isReadOnly?: boolean;
+  wrapText?: boolean;
 }
 
 type DialogRef = MatDialogRef<RichEditorDialogComponent, string>;
 
 @Component({
   selector: 'step-rich-editor-dialog',
-  standalone: true,
   imports: [StepBasicsModule, RichEditorComponent, RichEditorSettingsBarComponent, RichEditorChangeStatusComponent],
   templateUrl: './rich-editor-dialog.component.html',
   styleUrl: './rich-editor-dialog.component.scss',
@@ -42,6 +43,10 @@ export class RichEditorDialogComponent implements OnInit {
   protected changeStatus = RichEditorChangeStatus.NO_CHANGES;
 
   ngOnInit(): void {
+    if (this._data.isReadOnly) {
+      this.textControl.disable();
+      return;
+    }
     this.textControl.valueChanges
       .pipe(
         debounceTime(300),

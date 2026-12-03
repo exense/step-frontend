@@ -1,11 +1,12 @@
-import { Component, DestroyRef, HostBinding, inject } from '@angular/core';
-import { AugmentedScreenService, DialogRouteResult, Input as SInput } from '@exense/step-core';
+import { Component, DestroyRef, inject, viewChild } from '@angular/core';
+import { AugmentedScreenService, DialogRouteResult, Input as SInput, ReloadableDirective } from '@exense/step-core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ScreenInputEditDialogData } from '../../types/screen-input-edit-dialog-data.interface';
 import { CUSTOM_UI_COMPONENTS_FORMATTER, EXPRESSION_SCRIPT_FORMATTER } from '../../types/model-formatters';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
+import { NgModel } from '@angular/forms';
 
 type InputType = SInput['type'];
 type DialogRef = MatDialogRef<ScreenInputEditDialogComponent, DialogRouteResult>;
@@ -14,6 +15,11 @@ type DialogRef = MatDialogRef<ScreenInputEditDialogComponent, DialogRouteResult>
   selector: 'step-screen-input-edit-dialog',
   templateUrl: './screen-input-edit-dialog.component.html',
   styleUrls: ['./screen-input-edit-dialog.component.scss'],
+  hostDirectives: [ReloadableDirective],
+  host: {
+    '(keydown.enter)': 'save()',
+  },
+  standalone: false,
 })
 export class ScreenInputEditDialogComponent {
   private _screenApi = inject(AugmentedScreenService);
@@ -22,21 +28,33 @@ export class ScreenInputEditDialogComponent {
   private _destroyRef = inject(DestroyRef);
   private _route = inject(ActivatedRoute);
   protected screenInput = this._dialogData.screenInput;
-  readonly modalTitle = `${!!this.screenInput.id ? 'Edit' : 'New'} Input`;
-  readonly ALLOWED_TYPES: InputType[] = ['DROPDOWN', 'TEXT', 'CHECKBOX'];
+  protected readonly modalTitle = `${!!this.screenInput.id ? 'Edit' : 'New'} Input`;
+  protected readonly ALLOWED_TYPES: InputType[] = ['DROPDOWN', 'TEXT', 'CHECKBOX'];
 
   protected showAdvanced = false;
 
-  readonly customUIComponentsFormatter = CUSTOM_UI_COMPONENTS_FORMATTER;
-  readonly activationExpressionFormatter = EXPRESSION_SCRIPT_FORMATTER;
+  protected readonly customUIComponentsFormatter = CUSTOM_UI_COMPONENTS_FORMATTER;
+  protected readonly activationExpressionFormatter = EXPRESSION_SCRIPT_FORMATTER;
+  protected readonly errorsDictionary: Record<string, string> = {
+    required: 'This field is required',
+  };
 
-  @HostBinding('keydown.enter')
-  save(): void {
+  private readonly attributeInput = viewChild<NgModel>('attributeInput');
+
+  protected save(): void {
+    const attributeInput = this.attributeInput();
+    if (attributeInput?.invalid) {
+      attributeInput.control.markAsTouched();
+      return;
+    }
+
     this._route.queryParams
       .pipe(
         takeUntilDestroyed(this._destroyRef),
         switchMap((data) => {
-          this.screenInput.position = data['nextIndex'];
+          if (!this.screenInput.id && data['nextIndex'] !== undefined) {
+            this.screenInput.position = Number(data['nextIndex']);
+          }
           return this._screenApi.saveInput(this.screenInput);
         }),
       )

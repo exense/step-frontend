@@ -1,80 +1,64 @@
-<step-alt-report-node-list
-  title="Keyword Calls"
-  sortByColumn="executionTime"
-  [mode]="_mode"
-  matSort
-  [matSortDisableClear]="true"
+<step-table
+  #table
+  [dataSource]="(_state.datasource$ | async)!"
+  [tableParams]="(_state.tableParams$ | async)!"
+  [calculateCounts]="calculateCounts()"
+  [indicatorMode]="TableIndicatorMode.SKELETON"
+  [highlightedItem]="selectedReportId()"
+  [highlightedItemExtractor]="extractReportId"
+  [trackBy]="trackReport"
+  class="paddingless no-border hide-header no-highlight"
 >
-  <step-table
-    #table
-    [dataSource]="(dataSource$ | async)!"
-    [tableParams]="(keywordsParameters$ | async)!"
-    class="paddingless-full no-border hide-header"
-  >
-    <ng-container matColumnDef="executionTime">
-      <th mat-header-cell *matHeaderCellDef></th>
-      <td mat-cell *matCellDef="let element">
-        <div class="details-trigger" (click)="toggleDetail(element)">
-          @if (_keywordsState.visibleDetails()[element.id!]) {
-            <step-icon name="chevron-down" />
-          } @else {
-            <step-icon name="chevron-right" />
-          }
-          {{ element.executionTime | date: 'HH:mm:ss' }}
-        </div>
-      </td>
-    </ng-container>
-    <ng-container matColumnDef="status">
-      <th mat-header-cell *matHeaderCellDef></th>
-      <td mat-cell *matCellDef="let element">
-        <step-status
-          class="details-trigger"
-          [status]="element.status"
-          [iconMode]="true"
-          (click)="toggleDetail(element)"
-        />
-      </td>
-    </ng-container>
-    <ng-container matColumnDef="name">
-      <th mat-header-cell *matHeaderCellDef></th>
-      <td class="name" mat-cell *matCellDef="let element">
-        <div class="details-trigger" (click)="toggleDetail(element)">
-          {{ element.name }}
-          @if (!_keywordsState.visibleDetails()[element.id!]) {
-            <step-artefact-inline-details [reportInfo]="element" [overflowContent]="true" />
-          }
-        </div>
-        @if (_keywordsState.visibleDetails()[element.id!]) {
-          <step-alt-keyword-inline-drilldown [node]="element" />
+  <ng-container matColumnDef="executionTime">
+    <th mat-header-cell *matHeaderCellDef></th>
+    <td class="data-cell" mat-cell *matCellDef="let element">
+      <div
+        class="details-trigger"
+        stepUndraggedClick
+        (undraggedClick)="openDetails.emit(element)"
+        stepReportRowRender
+        #row="stepReportRowRender"
+        [selected]="element.id === selectedReportId()"
+      >
+        @if (row.ready()) {
+          <div class="step-row-content">
+            <step-alt-execution-time
+              class="step-time"
+              mode="text"
+              displayFormat="time"
+              [preserveDurationSpace]="true"
+              [startTime]="element.executionTime"
+              [duration]="element | reportNodeDuration"
+              [isRunning]="element.status === 'RUNNING'"
+              [singleUnit]="true"
+              [popoverMode]="PopoverMode.HOVER"
+            />
+            <step-artefact-inline-details
+              parentElementSize
+              [reportInfo]="element"
+              [details]="details()"
+              class="smaller-view indent-call-keyword-inline step-entity"
+            >
+              <ng-container *stepArtefactInlineDetailsHeader>
+                <div class="larger-view artefact-header" [class.has-description]="!showFullDescription()">
+                  <step-report-node-icon [node]="element" />
+                  <step-status class="details-trigger" [status]="element.status" [iconMode]="true" />
+                  <span class="name" [matTooltip]="detailsTooltip" matTooltipPosition="below" title="">{{
+                    element.name
+                  }}</span>
+                </div>
+              </ng-container>
+            </step-artefact-inline-details>
+          </div>
+        } @else {
+          <div class="step-row-placeholder">
+            <span class="name">{{ element.name }}</span>
+          </div>
         }
-      </td>
-    </ng-container>
-    <ng-container matColumnDef="actions">
-      <th mat-header-cell *matHeaderCellDef></th>
-      <td mat-cell *matCellDef="let element">
-        <step-btn-group class="actions">
-          <!--
-          <button
-            type="button"
-            mat-icon-button
-            matTooltip="Open keyword details"
-            matTooltipPosition="below"
-            (click)="openKeywordDrilldown.emit(element)"
-          >
-            <step-icon name="keyword" />
-          </button>
--->
-          <button
-            type="button"
-            mat-icon-button
-            matTooltip="Show this node in tree view"
-            matTooltipPosition="below"
-            (click)="openKeywordInTreeView.emit(element)"
-          >
-            <step-icon name="git-pull-request" />
-          </button>
-        </step-btn-group>
-      </td>
-    </ng-container>
-  </step-table>
-</step-alt-report-node-list>
+      </div>
+    </td>
+  </ng-container>
+  <ng-container *stepTablePaginatorContent>
+    <step-table-counts-toggle [enabled]="calculateCounts()" itemsLabel="steps" (toggle)="toggleCountsCalculation()" />
+  </ng-container>
+</step-table>

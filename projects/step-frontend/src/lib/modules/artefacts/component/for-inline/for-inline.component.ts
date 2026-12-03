@@ -1,6 +1,10 @@
-import { Component } from '@angular/core';
-import { AggregatedArtefactInfo, ArtefactInlineItem, BaseInlineArtefactComponent } from '@exense/step-core';
-import { Observable, of } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ArtefactInlineItemsBuilderService,
+  ArtefactInlineItemSource,
+  ArtefactInlineItemUtilsService,
+  BaseInlineArtefactComponent,
+} from '@exense/step-core';
 import { ForArtefact } from '../../types/for.artefact';
 import { ForReportNode } from '../../types/for.report-node';
 
@@ -8,30 +12,31 @@ import { ForReportNode } from '../../types/for.report-node';
   selector: 'step-for-inline',
   templateUrl: './for-inline.component.html',
   styleUrl: './for-inline.component.scss',
+  host: {
+    class: 'execution-report-node-inline-details',
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class ForInlineComponent extends BaseInlineArtefactComponent<ForArtefact, ForReportNode> {
-  protected getReportNodeItems(info?: ForReportNode, isVertical?: boolean): ArtefactInlineItem[] | undefined {
-    return this.convert([
-      ['Count', info?.count],
-      ['Error Count', info?.errorCount],
-    ]);
-  }
+  private _artefactInlineItemUtils = inject(ArtefactInlineItemUtilsService);
+  private _itemsBuilder = inject(ArtefactInlineItemsBuilderService)
+    .builder<ForArtefact, ForReportNode>()
+    .extractArtefactItems((artefact) => {
+      if (!artefact) {
+        return undefined;
+      }
+      const source: ArtefactInlineItemSource = [
+        { label: undefined, value: artefact.dataSource!.start, hideColon: true, margin: '0rem' },
+        { label: 'to', value: artefact.dataSource!.end, hideColon: true, margin: '0rem' },
+        { label: 'by', value: artefact.dataSource!.inc, hideColon: true, margin: '0rem' },
+        ['threads', artefact.threads],
+      ];
+      if (artefact.maxFailedLoops.value || artefact.maxFailedLoops.expression) {
+        source.push(['max failures', artefact.maxFailedLoops]);
+      }
+      return this._artefactInlineItemUtils.convert(source);
+    });
 
-  protected getArtefactItems(
-    info?: AggregatedArtefactInfo<ForArtefact>,
-    isVertical?: boolean,
-    isResolved?: boolean,
-  ): Observable<ArtefactInlineItem[]> {
-    const dataSource = info?.originalArtefact?.dataSource;
-    return of(
-      this.convert(
-        [
-          ['Start', dataSource?.start],
-          ['End', dataSource?.end],
-          ['Increment', dataSource?.inc],
-        ],
-        isResolved,
-      ),
-    );
-  }
+  protected readonly items = computed(() => this._itemsBuilder.build(this.currentContext()));
 }

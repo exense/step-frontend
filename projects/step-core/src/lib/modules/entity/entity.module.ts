@@ -15,19 +15,33 @@ import { EntityMenuItemDirective } from './directives/entity-menu-item.directive
 import { TableModule } from '../table/table.module';
 import { EntityColumnComponent } from './components/entity-column/entity-column.component';
 import { EntityColumnContainerComponent } from './components/entity-column-container/entity-column-container.component';
+import { EntityRefDirective } from './directives/entity-ref.directive';
+import { EntityEditorUrlForProjectPipe } from './pipes/entity-editor-url-for-project.pipe';
+import { EntityProjectPipe } from './pipes/entity-project.pipe';
+import { IsEntityInCurrentProjectPipe } from './pipes/is-entity-in-current-project.pipe';
 
 @NgModule({
-  imports: [CommonModule, StepMaterialModule, CustomRegistriesModule, StepBasicsModule, TableModule],
+  imports: [
+    CommonModule,
+    StepMaterialModule,
+    CustomRegistriesModule,
+    StepBasicsModule,
+    TableModule,
+    EntityMenuComponent,
+    EntityMenuContentDirective,
+    EntityMenuItemDirective,
+    EntityRefDirective,
+    EntityEditorUrlForProjectPipe,
+    EntityProjectPipe,
+    IsEntityInCurrentProjectPipe,
+  ],
   declarations: [
     EntityIconComponent,
     SelectEntityOfTypeComponent,
-    EntityMenuComponent,
-    EntityMenuContentDirective,
     CastEntityToPlanPipe,
     CastEntityToTaskPipe,
     CastEntityToExecutionPipe,
     EntityMenuButtonComponent,
-    EntityMenuItemDirective,
     EntityColumnComponent,
     EntityColumnContainerComponent,
   ],
@@ -42,6 +56,10 @@ import { EntityColumnContainerComponent } from './components/entity-column-conta
     EntityMenuButtonComponent,
     EntityColumnComponent,
     EntityColumnContainerComponent,
+    EntityRefDirective,
+    EntityEditorUrlForProjectPipe,
+    EntityProjectPipe,
+    IsEntityInCurrentProjectPipe,
   ],
 })
 export class EntityModule {}
@@ -56,11 +74,16 @@ export * from './components/entity-column-container/entity-column-container.comp
 export * from './directives/entity-menu-content.directive';
 export * from './directives/entity-menu-item.directive';
 export * from './directives/entity-menu-item.directive';
+export * from './directives/entity-ref.directive';
 export * from './injectables/entity-registry';
 export * from './injectables/entity-type-resolver';
 export * from './injectables/entity-dialogs.service';
+export * from './injectables/entity-ref.service';
 export * from './types/entity';
 export * from './types/entity-object';
 export * from './types/entity-meta';
 export * from './types/select-entity-of-type-result.interface';
 export * from './types/select-entity-context.interface';
+export * from './pipes/entity-editor-url-for-project.pipe';
+export * from './pipes/entity-project.pipe';
+export * from './pipes/is-entity-in-current-project.pipe';

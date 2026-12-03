@@ -5,6 +5,7 @@ import { Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type { ArtefactInfo } from '../models/ArtefactInfo';
+import type { ArtefactLinks } from '../models/ArtefactLinks';
 import type { Plan } from '../models/Plan';
 import type { ReportNode } from '../models/ReportNode';
 import type { RepositoryObjectReference } from '../models/RepositoryObjectReference';
@@ -27,6 +28,20 @@ export class ControllerService {
     return this.httpRequest.request({
       method: 'POST',
       url: '/controller/repository/artefact/info',
+      body: requestBody,
+      mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * @param requestBody
+   * @returns ArtefactLinks default response
+   * @throws ApiError
+   */
+  public getArtefactLinks(requestBody?: RepositoryObjectReference): Observable<ArtefactLinks> {
+    return this.httpRequest.request({
+      method: 'POST',
+      url: '/controller/repository/artefact/links',
       body: requestBody,
       mediaType: 'application/json',
     });
@@ -106,6 +121,34 @@ export class ControllerService {
 
   /**
    * @param id
+   * @param source
+   * @param skip
+   * @param limit
+   * @returns ReportNode default response
+   * @throws ApiError
+   */
+  public getReportNodeChildrenBySource(
+    id: string,
+    source: 'BEFORE' | 'BEFORE_THREAD' | 'MAIN' | 'SUB_PLAN' | 'AFTER_THREAD' | 'AFTER',
+    skip?: number,
+    limit?: number,
+  ): Observable<Array<ReportNode>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/controller/reportnode/{id}/children/{source}',
+      path: {
+        id: id,
+        source: source,
+      },
+      query: {
+        skip: skip,
+        limit: limit,
+      },
+    });
+  }
+
+  /**
+   * @param id
    * @returns ReportNode default response
    * @throws ApiError
    */
@@ -130,6 +173,31 @@ export class ControllerService {
       url: '/controller/reportnode/{id}/plan',
       path: {
         id: id,
+      },
+    });
+  }
+
+  /**
+   * @param id
+   * @param skip
+   * @param limit
+   * @returns ReportNode default response
+   * @throws ApiError
+   */
+  public getReportNodesWithContributingErrors(
+    id: string,
+    skip?: number,
+    limit?: number,
+  ): Observable<Array<ReportNode>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/controller/reportnode/{id}/descendants-with-errors',
+      path: {
+        id: id,
+      },
+      query: {
+        skip: skip,
+        limit: limit,
       },
     });
   }

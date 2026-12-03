@@ -29,6 +29,7 @@ type CreateConditionFn<T> = (value: T, additionalParams?: any) => FilterConditio
       useExisting: forwardRef(() => FilterConnectDirective),
     },
   ],
+  standalone: false,
 })
 export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, OnDestroy, FilterRegexSwitcherService {
   private _destroyRef = inject(DestroyRef);
@@ -120,7 +121,7 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
       console.warn('[stepFilterConnect] not connected');
       return;
     }
-    this._filter!.filterChange.pipe(
+    this._filter!.filterChange$.pipe(
       map((filterValue) => this.convertToSearchValue(filterValue)),
       takeUntilDestroyed(this._destroyRef),
     ).subscribe((searchValue) => this._searchCol!.search(searchValue));

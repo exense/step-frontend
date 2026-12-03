@@ -1,4 +1,5 @@
 $white: #fff;
+$black: #000;
 $muted: #777;
 $muted-light: #7c7c7c;
 $on: #01a990;
@@ -8,21 +9,29 @@ $light-white-gray: #ddd;
 $light-blue-gray: #f2f4f7;
 $dark-blue: #0082cb;
 $orange: #ff8f15;
-$highlight: #293e500d;
+$highlight: #e0e2e5;
 $glass: #ffffff22;
+$transparent: #00000000;
+$white-transparent: #ffffffe0;
 $gold: #bead00;
+$light-gold: #ffd119;
 
 //#region Gray
+$gray-25: #fbfbfb;
 $gray-50: #f9fafb;
+$gray-75: #f6f7f8;
 $gray-100: #f2f4f7;
 $gray-125: #b7b7b7;
 $gray-150: #bdbbbb;
 $gray-200: #eaecf0;
+$gray-225: #e2e5e8;
+$gray-250: #d4d8dc;
 $gray-300: #d0d5dd;
+$gray-325: #c9d1d9;
 $gray-400: #98a2b3;
-$gray-450: #878787;
+$gray-450: #8a94a3;
 $gray-500: #667085;
-$gray-525: #6d6d6d;
+$gray-525: #5c6575;
 $gray-550: #4b5565;
 $gray-700: #344054;
 $gray-750: #364152;
@@ -51,12 +60,20 @@ $red-650: #ff595b;
 
 //#region yellow
 $yellow-5: #fffdb0;
+$yellow-7: #ffeeac;
 $yellow-10: #fcfae5;
 $yellow-15: #f7eeb3;
 $yellow-20: #ece066;
 $yellow-600: #d4c000;
 $yellow-650: #e1cc01;
+//#endregion
 
+//#region Orange
+$orange-10: #fff8ef;
+$orange-15: #ffe9d2;
+$orange-50: #ffc585;
+$orange-100: #ff8f15;
+$orange-650: #ffb768;
 //#endregion
 
 //#region-green
@@ -82,6 +99,8 @@ $statuses: (
   'IMPORTING': var(--status-IMPORTING),
   'EXPORTING': var(--status-EXPORTING),
   'DELAYED_UPDATE': var(--status-DELAYED_UPDATE),
+  'SCHEDULED_RELOAD': var(--status-SCHEDULED_RELOAD),
+  'RELOAD_FAILED': var(--status-RELOAD_FAILED),
   'RUNNING': var(--status-RUNNING),
   'ABORTING': var(--status-ABORTING),
   'FORCING_ABORT': var(--status-FORCING_ABORT),

@@ -1,7 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { COMMON_IMPORTS } from '../../types/common-imports.constant';
-import { TimeSeriesConfig } from '../../types/time-series/time-series.config';
 
 const EMPTY_DIMENSIONS_LABEL = 'Empty';
 
@@ -9,8 +8,8 @@ const EMPTY_DIMENSIONS_LABEL = 'Empty';
   selector: 'step-timeseries-grouping',
   templateUrl: './ts-grouping.component.html',
   styleUrls: ['./ts-grouping.component.scss'],
-  standalone: true,
   imports: [COMMON_IMPORTS],
+  standalone: true,
 })
 export class TsGroupingComponent implements OnInit, OnChanges {
   readonly NO_GROUPING_OPTION = { label: 'Empty', attributes: [] };

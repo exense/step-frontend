@@ -1,0 +1,8 @@
+<step-form-field [matTooltip]="invalidFilterMessage()">
+  <step-select
+    [formControl]="filterControl"
+    [multiple]="true"
+    [items]="_functionTypes"
+    [extractor]="functionTypeExtractor"
+  />
+</step-form-field>

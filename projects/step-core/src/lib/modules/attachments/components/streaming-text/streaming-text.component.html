@@ -1,0 +1,10 @@
+<step-rich-editor
+  #richEditor
+  [ngModel]="text()"
+  [disabled]="true"
+  [firstLineNumber]="firstLineNumber()"
+  [rowNumbers]="!displayLatestRowsOnly()"
+  [printMargin]="false"
+  [fontSize]="fontSize()"
+  (verticalScroll)="handleVerticalScroll($event)"
+/>

@@ -1,0 +1,11 @@
+@use 'projects/step-core/styles/core-mixins' as mixins;
+
+:host {
+  display: flex;
+}
+
+@include mixins.reportNodeText();
+
+.m-left {
+  margin-left: 10px;
+}

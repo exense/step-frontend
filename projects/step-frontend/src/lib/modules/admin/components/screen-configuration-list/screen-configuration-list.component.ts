@@ -2,7 +2,6 @@ import { Component, DestroyRef, forwardRef, inject, OnInit } from '@angular/core
 import {
   TableFetchLocalDataSource,
   ScreenInput,
-  MultipleProjectsService,
   DialogsService,
   DialogParentService,
   AugmentedScreenService,
@@ -10,7 +9,7 @@ import {
 import { RenderOptionsPipe } from '../../pipes/render-options.pipe';
 import { filter, map, of, switchMap, take } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'step-screen-configuration-list',
@@ -22,6 +21,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
       useExisting: forwardRef(() => ScreenConfigurationListComponent),
     },
   ],
+  standalone: false,
 })
 export class ScreenConfigurationListComponent implements DialogParentService, OnInit {
   private _destroyRef = inject(DestroyRef);
@@ -29,10 +29,12 @@ export class ScreenConfigurationListComponent implements DialogParentService, On
   private _screenApi = inject(AugmentedScreenService);
   private _dialogs = inject(DialogsService);
   private _renderOptions = inject(RenderOptionsPipe);
-  private _multipleProjectList = inject(MultipleProjectsService);
   private _router = inject(Router);
 
-  readonly screenChoicesRequest$ = this._activatedRoute.data.pipe(map((data) => data['availableScreens']));
+  protected readonly screenChoicesRequest = toSignal(
+    this._activatedRoute.data.pipe(map((data) => data['availableScreens'] as string[])),
+    { initialValue: [] },
+  );
 
   protected currentlySelectedScreenChoice?: string;
 
@@ -84,7 +86,7 @@ export class ScreenConfigurationListComponent implements DialogParentService, On
   }
 
   addScreen(): void {
-    this.searchableScreens.total$
+    this.searchableScreens.totalFiltered$
       .pipe(takeUntilDestroyed(this._destroyRef), take(1))
       .subscribe((data) =>
         this._router.navigateByUrl(`${this.baseScreenConfigurationUrl}/editor/new?nextIndex=${data}`),
@@ -93,18 +95,7 @@ export class ScreenConfigurationListComponent implements DialogParentService, On
 
   editScreen(screen: ScreenInput): void {
     const url = `${this.baseScreenConfigurationUrl}/editor/${screen.id!}`;
-    if (this._multipleProjectList.isEntityBelongsToCurrentProject(screen)) {
-      this._router.navigateByUrl(url);
-      return;
-    }
-
-    this._multipleProjectList
-      .confirmEntityEditInASeparateProject(screen, url, 'screen input')
-      .subscribe((continueEdit) => {
-        if (continueEdit) {
-          this._router.navigateByUrl(url);
-        }
-      });
+    this._router.navigateByUrl(url);
   }
 
   moveScreen(dbId: string, offset: number): void {

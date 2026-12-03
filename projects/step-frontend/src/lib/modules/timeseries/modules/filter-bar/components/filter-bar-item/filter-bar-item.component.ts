@@ -1,4 +1,15 @@
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  EventEmitter,
+  input,
+  Input,
+  OnChanges,
+  OnInit,
+  Output,
+  SimpleChanges,
+  ViewChild,
+} from '@angular/core';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { DateTime } from 'luxon';
 import { TimeSeriesUtils, FilterBarItemType, FilterBarItem, COMMON_IMPORTS, FilterUtils } from '../../../_common';
@@ -7,27 +18,28 @@ import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { FilterBarPlanItemComponent } from '../filter-bar-plan-item/filter-bar-plan-item.component';
 import { FilterBarTaskItemComponent } from '../filter-bar-task-item/filter-bar-task-item.component';
 import { FilterBarExecutionItemComponent } from '../filter-bar-execution-execution-item/filter-bar-execution-item.component';
+import { Execution, ExecutiontTaskParameters, Plan } from '@exense/step-core';
 
 @Component({
   selector: 'step-ts-filter-bar-item',
   templateUrl: './filter-bar-item.component.html',
   styleUrls: ['./filter-bar-item.component.scss'],
-  standalone: true,
   imports: [COMMON_IMPORTS, FilterBarPlanItemComponent, FilterBarTaskItemComponent, FilterBarExecutionItemComponent],
+  standalone: true,
 })
-export class FilterBarItemComponent implements OnInit, OnChanges {
+export class FilterBarItemComponent implements OnInit, OnChanges, AfterViewInit {
   @Input() item!: FilterBarItem; // should not make edits on it
   itemDraft!: FilterBarItem;
   @Input() removable?: boolean;
-  @Input() compact = false;
+  readonly = input<boolean>(false);
   @Input() highlightRemoveButton = false;
   @Input() updateTimeRangeOption = true; // execution filter item provide the 'Update time range' option.
+  openOnInit = input<boolean>();
 
   @Output() removeItem: EventEmitter<void> = new EventEmitter<void>();
   @Output() filterChange: EventEmitter<FilterBarItem> = new EventEmitter<FilterBarItem>();
 
-  @ViewChild('matTrigger') matTrigger!: MatMenuTrigger;
-  @ViewChild(MatMenuTrigger) menuTrigger?: MatMenuTrigger;
+  @ViewChild(MatMenuTrigger) menuTrigger!: MatMenuTrigger;
 
   freeTextValues: string[] = [];
 
@@ -44,6 +56,14 @@ export class FilterBarItemComponent implements OnInit, OnChanges {
   ngOnInit(): void {
     if (!this.item) {
       throw new Error('Item input is mandatory');
+    }
+  }
+
+  ngAfterViewInit(): void {
+    if (this.openOnInit()) {
+      setTimeout(() => {
+        this.menuTrigger.openMenu();
+      });
     }
   }
 
@@ -73,15 +93,8 @@ export class FilterBarItemComponent implements OnInit, OnChanges {
     this.freeTextValues.splice(index, 1);
   }
 
-  toggleOption(option: { value: string; isSelected?: boolean }, checked: boolean, checkbox?: MatCheckbox) {
+  toggleOption(option: { value: string; isSelected?: boolean }, checked: boolean) {
     option.isSelected = checked;
-
-    if (checkbox) {
-      checkbox.ripple.launch({
-        centered: true,
-      });
-    }
-
     this.formattedValue = this.getFormattedValue(this.item);
     this.filterChange.emit(this.item);
     this.changesApplied = true;
@@ -119,7 +132,7 @@ export class FilterBarItemComponent implements OnInit, OnChanges {
     }
     this.filterChange.emit(this.item);
     this.changesApplied = true;
-    this.matTrigger.closeMenu();
+    this.menuTrigger.closeMenu();
     this.formattedValue = this.getFormattedValue(this.item);
   }
 
@@ -135,12 +148,32 @@ export class FilterBarItemComponent implements OnInit, OnChanges {
 
   private getFormattedValue(item: FilterBarItem): string | undefined {
     let formattedValue: string | undefined = '';
+    const searchEntitiesCount = this.item.searchEntities?.length;
     switch (item.type) {
       case FilterBarItemType.EXECUTION:
+        if (searchEntitiesCount > 1) {
+          formattedValue = this.getFormattedValueForMultipleValues(searchEntitiesCount);
+        } else {
+          formattedValue =
+            (item.searchEntities[0]?.entity as Execution)?.description || item.searchEntities[0]?.searchValue;
+        }
+        break;
       case FilterBarItemType.PLAN:
+        if (searchEntitiesCount > 1) {
+          formattedValue = this.getFormattedValueForMultipleValues(searchEntitiesCount);
+        } else {
+          formattedValue =
+            (item.searchEntities[0]?.entity as Plan)?.attributes?.['name'] || item.searchEntities[0]?.searchValue;
+        }
+        break;
       case FilterBarItemType.TASK:
-        const count = this.item.searchEntities?.length;
-        formattedValue = count ? (count > 1 ? `${count} items` : `1 item`) : '';
+        if (searchEntitiesCount > 1) {
+          formattedValue = this.getFormattedValueForMultipleValues(searchEntitiesCount);
+        } else {
+          formattedValue =
+            (item.searchEntities[0]?.entity as ExecutiontTaskParameters)?.attributes?.['name'] ||
+            item.searchEntities[0]?.searchValue;
+        }
         break;
       case FilterBarItemType.FREE_TEXT:
         formattedValue = this.item.freeTextValues?.join(', ');
@@ -181,6 +214,10 @@ export class FilterBarItemComponent implements OnInit, OnChanges {
         throw new Error('Filter type not handled: ' + item.type);
     }
     return formattedValue;
+  }
+
+  private getFormattedValueForMultipleValues(count?: number): string {
+    return count ? (count > 1 ? `${count} items` : `1 item`) : '';
   }
 
   addSearchValue(text: string): void {

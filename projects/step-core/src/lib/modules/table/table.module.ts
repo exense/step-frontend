@@ -4,10 +4,7 @@ import { StepMaterialModule } from '../step-material/step-material.module';
 import { TableComponent } from './components/table/table.component';
 import { SearchColDirective } from './directives/search-col.directive';
 import { SearchCellDefDirective } from './directives/search-cell-def.directive';
-import {
-  StepTableClientModule,
-  TableRemoteDataSourceFactoryService,
-} from '../../client/table/step-table-client.module';
+import { Input as ColInput, TableRemoteDataSourceFactoryService } from '../../client/step-client-module';
 import { CustomColumnsComponent } from './components/custom-columns/custom-columns.component';
 import { ColumnDirective } from './directives/column.directive';
 import {
@@ -16,8 +13,7 @@ import {
 } from '../custom-registeries/custom-registries.module';
 import { CustomCellComponentsPipe } from './pipe/custom-cell-components.pipe';
 import { AdditionalHeaderDirective } from './directives/additional-header.directive';
-import { BulkOperationsComponent } from './components/bulk-operations/bulk-operations.component';
-import { BulkOperationPerformStrategy, EntitiesSelectionModule } from '../entities-selection/entities-selection.module';
+import { BulkOperationPerformStrategy, ENTITIES_SELECTION_EXPORTS } from '../entities-selection';
 import { AsyncOperationsModule } from '../async-operations/async-operations.module';
 import { CustomSearchCellComponentsPipe } from './pipe/custom-search-cell-components.pipe';
 import { StepBasicsModule } from '../basics/step-basics.module';
@@ -25,7 +21,6 @@ import { SearchColMetaDirective } from './directives/search-col-meta.directive';
 import { FilterConnectDirective } from './directives/filter-connect.directive';
 import { CustomSearchDropdownComponent } from './components/custom-search-dropdown/custom-search-dropdown.component';
 import { CustomSearchCheckboxComponent } from './components/custom-search-checkbox/custom-search-checkbox.component';
-import { Input as ColInput } from '../../client/generated';
 import { TableRemoteDataSourceFactoryImplService } from './services/table-remote-data-source-factory-impl.service';
 import { BulkOperationPerformStrategyImplService } from './services/bulk-operation-perform-strategy-impl.service';
 import { HighlightTableRowDirective } from './directives/highlight-table-row.directive';
@@ -47,13 +42,22 @@ import { ActionColDirective } from './directives/action-col.directive';
 import { CustomCellColInputPipe } from './pipe/custom-cell-col-input.pipe';
 import { CustomCellApplySubPathPipe } from './pipe/custom-cell-apply-sub-path.pipe';
 import { SettingsInsideActionColDirective } from './directives/settings-inside-action-col.directive';
+import { RowsExtensionDirective } from './directives/rows-extension.directive';
+import { RowDirective } from './directives/row.directive';
+import { TablePaginatorPrefixDirective } from './directives/table-paginator-prefix.directive';
+import { BulkOperationsComponent } from './components/bulk-operations/bulk-operations.component';
+import { TableWithoutSelectionStateDirective } from './directives/table-without-selection-state.directive';
+import { ColumnsPlaceholdersComponent } from './components/columns-placeholders/columns-placeholders.component';
+import { TablePaginatorContentDirective } from './directives/table-paginator-content.directive';
+import { DatasourceListComponent } from './components/datasource-list/datasource-list.component';
+import { DatasourceListItemDirective } from './directives/datasource-list-item.directive';
+import { ExtractHighlightedItemPipe } from './pipe/extract-highlighted-item.pipe';
 
 @NgModule({
   imports: [
     CommonModule,
     StepMaterialModule,
-    StepTableClientModule,
-    EntitiesSelectionModule,
+    ENTITIES_SELECTION_EXPORTS,
     CustomRegistriesModule,
     AsyncOperationsModule,
     EDITABLE_LABELS_EXPORTS,
@@ -61,16 +65,23 @@ import { SettingsInsideActionColDirective } from './directives/settings-inside-a
     DatePickerModule,
     AUTH_EXPORTS,
     DRAG_DROP_EXPORTS,
+    BulkOperationsComponent,
+    TableWithoutSelectionStateDirective,
+    TablePaginatorContentDirective,
+    PaginatorComponent,
+    DatasourceListComponent,
+    DatasourceListItemDirective,
+    ExtractHighlightedItemPipe,
   ],
   declarations: [
     TableComponent,
     SearchColDirective,
     SearchCellDefDirective,
+    TablePaginatorPrefixDirective,
     CustomColumnsComponent,
     ColumnDirective,
     CustomCellComponentsPipe,
     AdditionalHeaderDirective,
-    BulkOperationsComponent,
     CustomSearchCellComponentsPipe,
     SearchColMetaDirective,
     FilterConnectDirective,
@@ -81,7 +92,6 @@ import { SettingsInsideActionColDirective } from './directives/settings-inside-a
     DateFilterComponent,
     DragColumnCaptionComponent,
     ColumnSettingsComponent,
-    PaginatorComponent,
     ActivityColDirective,
     ActionColDirective,
     HeaderCellContainerComponent,
@@ -89,15 +99,18 @@ import { SettingsInsideActionColDirective } from './directives/settings-inside-a
     CustomCellColInputPipe,
     CustomCellApplySubPathPipe,
     SettingsInsideActionColDirective,
+    RowDirective,
+    RowsExtensionDirective,
+    ColumnsPlaceholdersComponent,
   ],
   exports: [
     TableComponent,
     SearchColDirective,
+    TablePaginatorPrefixDirective,
     SearchCellDefDirective,
     CustomColumnsComponent,
     ColumnDirective,
     AdditionalHeaderDirective,
-    BulkOperationsComponent,
     FilterConnectDirective,
     CustomSearchDropdownComponent,
     CustomSearchCheckboxComponent,
@@ -112,6 +125,12 @@ import { SettingsInsideActionColDirective } from './directives/settings-inside-a
     HeaderCellContainerComponent,
     ColumnSettingsSaveDashletComponent,
     SettingsInsideActionColDirective,
+    RowsExtensionDirective,
+    BulkOperationsComponent,
+    TableWithoutSelectionStateDirective,
+    TablePaginatorContentDirective,
+    DatasourceListComponent,
+    DatasourceListItemDirective,
   ],
   providers: [
     TitleCasePipe,
@@ -153,6 +172,7 @@ export * from './components/header-cell-container/header-cell-container.componen
 export * from './components/base-column-container/base-column-container.component';
 export * from './components/paginator/paginator.component';
 export * from './components/column-settings-save-dashlet/column-settings-save-dashlet.component';
+export * from './directives/rows-extension.directive';
 export * from './directives/column.directive';
 export * from './directives/activity-col.directive';
 export * from './directives/action-col.directive';
@@ -164,14 +184,15 @@ export * from './shared/table-data-source';
 export * from './types/column-container';
 export * from './services/table-search';
 export * from './services/table-reload';
+export * from './services/table-columns-render';
 export * from './directives/search-col.directive';
 export * from './directives/search-cell-def.directive';
 export * from './directives/filter-connect.directive';
 export * from './directives/highlight-table-row.directive';
 export * from './directives/settings-inside-action-col.directive';
+export * from './directives/table-paginator-prefix.directive';
 export * from './services/custom-column-options';
 export * from './directives/additional-header.directive';
-export * from './components/bulk-operations/bulk-operations.component';
 export * from './shared/filter-condition';
 export * from './shared/table-local-data-source-config';
 export * from './shared/search-column.interface';
@@ -188,3 +209,24 @@ export * from './services/table-highlight-item-container.service';
 export * from './services/table-columns-config.provider';
 export * from './services/table-columns.service';
 export * from './services/items-per-page.service';
+export * from './services/table-persistence-state.service';
+export * from './services/table-persistence-url-state.service';
+export * from './types/row-info.interface';
+export * from './services/table-memory-storage.service';
+export * from './services/table-local-storage.service';
+export * from './components/bulk-operations/bulk-operations.component';
+export * from './directives/table-without-selection-state.directive';
+export * from './types/table-indicator-mode.enum';
+export * from './components/columns-placeholders/columns-placeholders.component';
+export * from './types/step-page-event';
+export * from './directives/table-paginator-content.directive';
+export * from './directives/datasource-list-item.directive';
+export * from './components/datasource-list/datasource-list.component';
+export * from './directives/table-part-datasource.directive';
+export * from './directives/table-part-indicator.directive';
+export * from './directives/table-part-pagination.directive';
+export * from './directives/table-part-params-and-filters.directive';
+export * from './directives/table-part-reload.directive';
+export * from './directives/table-part-search.directive';
+export * from './directives/table-part-selection-list.directive';
+export * from './directives/table-part-sort.directive';

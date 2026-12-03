@@ -3,14 +3,12 @@ import {
   Component,
   DestroyRef,
   inject,
-  Input,
-  OnChanges,
+  input,
   OnDestroy,
   OnInit,
-  QueryList,
-  SimpleChanges,
-  ViewChild,
-  ViewChildren,
+  output,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import {
   AugmentedTimeSeriesService,
@@ -21,32 +19,27 @@ import {
   DashboardView,
   Execution,
   ExecutiontTaskParameters,
+  MetricAggregation,
   MetricAttribute,
   MetricType,
   Plan,
   TimeRange,
-  TimeRangeSelection,
   TimeSeriesFilterItem,
 } from '@exense/step-core';
 import {
   COMMON_IMPORTS,
   FilterBarItem,
   FilterUtils,
-  RelativeTimeSelection,
-  ResolutionPickerComponent,
-  TimeRangePickerComponent,
-  TimeRangePickerSelection,
+  PipelineAggregationService,
   TimeSeriesConfig,
   TimeSeriesContext,
   TimeSeriesContextsFactory,
-  TimeSeriesUtils,
   TsFilteringMode,
   TsFilteringSettings,
 } from '../../modules/_common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DashboardFilterBarComponent } from '../../modules/filter-bar';
+import { DashboardFilterBarComponent, PerformanceViewTimeSelectionComponent } from '../../modules/filter-bar';
 import { ChartDashletComponent } from '../chart-dashlet/chart-dashlet.component';
-import { MatMenuTrigger } from '@angular/material/menu';
 import {
   DashboardUrlParams,
   DashboardUrlParamsService,
@@ -54,38 +47,50 @@ import {
 import { TableDashletComponent } from '../table-dashlet/table-dashlet.component';
 import { ChartDashlet } from '../../modules/_common/types/chart-dashlet';
 import { DashboardStateEngine } from './dashboard-state-engine';
-import { forkJoin, map, Observable, tap } from 'rxjs';
+import { catchError, forkJoin, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 
 //@ts-ignore
-import uPlot = require('uplot');
 import { DashboardState } from './dashboard-state';
 import { TimeSeriesEntityService } from '../../modules/_common';
 import { DashboardTimeRangeSettings } from './dashboard-time-range-settings';
 import { ChartAggregation } from '../../modules/_common/types/chart-aggregation';
+import { TimeRangePickerComponent } from '../../modules/_common/components/time-range-picker/time-range-picker.component';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatTooltip } from '@angular/material/tooltip';
+import { MatDialog } from '@angular/material/dialog';
 
 @Component({
   selector: 'step-timeseries-dashboard',
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss'],
-  standalone: true,
   providers: [DashboardUrlParamsService],
+  host: {
+    '(window:keyup.escape)': 'handleEscape()',
+  },
+  standalone: true,
   imports: [
     COMMON_IMPORTS,
     DashboardFilterBarComponent,
-    ChartDashletComponent,
-    ResolutionPickerComponent,
     TimeRangePickerComponent,
+    MatProgressSpinner,
+    PerformanceViewTimeSelectionComponent,
+    MatTooltip,
+    ChartDashletComponent,
     TableDashletComponent,
   ],
 })
-export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
-  readonly DASHLET_HEIGHT = 300;
+export class DashboardComponent implements OnInit, OnDestroy {
+  protected readonly DASHLET_HEIGHT = 300;
 
-  @ViewChildren('chart') dashlets!: QueryList<ChartDashlet>;
-  @ViewChildren('compareChart') compareDashlets!: QueryList<ChartDashlet>;
-  @ViewChild('filterBar') filterBar?: DashboardFilterBarComponent;
-  @ViewChild('compareFilterBar') compareFilterBar?: DashboardFilterBarComponent;
-  @ViewChild('menuTrigger') menuTrigger!: MatMenuTrigger;
+  protected readonly dashlets = viewChildren<ChartDashlet>('chart');
+  protected readonly compareDashlets = viewChildren<ChartDashlet>('compareChart');
+  protected readonly filterBar = viewChild('filterBar', { read: DashboardFilterBarComponent });
+  protected readonly timeRanger = viewChild('timeSelection', { read: PerformanceViewTimeSelectionComponent });
+  protected readonly compareTimeRanger = viewChild('compareTimeSelection', {
+    read: PerformanceViewTimeSelectionComponent,
+  });
+  protected readonly compareFilterBar = viewChild('compareFilterBar', { read: DashboardFilterBarComponent });
 
   private _timeSeriesService = inject(AugmentedTimeSeriesService);
   private _timeSeriesEntityService = inject(TimeSeriesEntityService);
@@ -97,63 +102,93 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
   private _urlParamsService: DashboardUrlParamsService = inject(DashboardUrlParamsService);
   private _changeDetectorRef = inject(ChangeDetectorRef);
   private _destroyRef = inject(DestroyRef);
+  private _pipelineAggregationService = inject(PipelineAggregationService);
+  private _matDialog = inject(MatDialog);
 
-  @Input('id') dashboardId!: string;
-  @Input() storageId?: string;
-  @Input() editable: boolean = true;
-  @Input() hiddenFilters: FilterBarItem[] = [];
-  @Input() defaultFullTimeRange?: Partial<TimeRange>;
-  @Input() showExecutionLinks = true;
-  @Input() showRefreshOption = true;
-  @Input() showDashboardName = true;
-  @Input() showHeaderBar = true; // if false, the settings button will be shifted out of the component
+  readonly id = input.required<string>(); // dashboard id
+  readonly storageId = input<string>(); // for persistence across views
+  readonly editable = input(true);
+  readonly hiddenFilters = input<FilterBarItem[]>([]);
+  readonly hiddenFiltersOQL = input<string>();
+  readonly disabledFilterOptions = input<string[]>([]);
+  readonly showExecutionLinks = input(true);
+  readonly initialTimeRange = input.required<TimeRange>();
+
+  protected timeRangeOptions = TimeSeriesConfig.ANALYTICS_TIME_SELECTION_OPTIONS;
+
+  protected fullRangeSelected: boolean = true;
+
+  /** @Output **/
+  readonly contextSettingsChanged = output<TimeSeriesContext>(); // used to detect any change, useful for url updates
+  readonly contextSettingsInit = output<TimeSeriesContext>(); // emit only first time when the context is created
+  readonly zoomChange = output<TimeRange>();
+  readonly zoomReset = output<void>();
+  readonly fullRangeUpdateRequest = output<TimeRange>();
+  readonly dashboardUpdate = output<DashboardView>();
 
   private exportInProgress = false;
-  dashboard!: DashboardView;
-  dashboardBackup!: DashboardView;
-  refreshInterval: number = 0;
+  protected dashboard!: DashboardView;
+  protected dashboardBackup!: DashboardView;
+  protected compareModeEnabled = false;
+  protected resolution?: number;
+  protected editMode = false;
+  protected metricTypes?: MetricType[];
+  protected hasWritePermission = false;
+  protected emptyItemIds = new Set<string>();
 
-  compareModeEnabled = false;
-  timeRangeOptions: TimeRangePickerSelection[] = [...TimeSeriesConfig.ANALYTICS_TIME_SELECTION_OPTIONS];
-  resolution?: number;
+  protected mainEngine!: DashboardStateEngine;
+  protected compareEngine?: DashboardStateEngine;
+  protected compareModeChangesSubscription?: Subscription;
 
-  editMode = false;
-  metricTypes?: MetricType[];
+  // eslint-disable-next-line step-lint/component-public-fields -- Imperative API used by dashboard container components.
+  public updateFullTimeRange(
+    timeRange: TimeRange,
+    opts: { actionType: 'manual' | 'auto'; resetSelection?: boolean },
+  ): void {
+    this.mainEngine.state.lastChangeType = opts.actionType;
+    this.mainEngine?.state.context.updateFullTimeRange(timeRange, opts.resetSelection);
+  }
 
-  hasWritePermission = false;
-
-  mainEngine!: DashboardStateEngine;
-  compareEngine?: DashboardStateEngine;
+  // eslint-disable-next-line step-lint/component-public-fields -- Imperative API used by dashboard container components.
+  public getSelectedTimeRange(): TimeRange {
+    return this.mainEngine.state.context.timeRangeSettings.selectedRange;
+  }
 
   ngOnInit(): void {
-    if (!this.dashboardId) {
-      throw new Error('Dashboard id input is mandatory');
-    }
-    if (this.defaultFullTimeRange?.from) {
-      this.timeRangeOptions.push({ type: 'FULL' });
-    }
+    const dashboardId = this.id();
     const urlParams: DashboardUrlParams = this._urlParamsService.collectUrlParams();
     this.resolution = urlParams.resolution;
     this.removeOneTimeUrlParams();
     this.hasWritePermission = this._authService.hasRight('dashboard-write');
     const metrics$ = this._timeSeriesService.getMetricTypes();
-    const dashboard$ = this._dashboardService.getDashboardById(this.dashboardId);
-    forkJoin([metrics$, dashboard$]).subscribe(([metrics, dashboard]) => {
-      this.metricTypes = metrics;
-      this.initState(urlParams, dashboard);
-    });
+    const dashboard$ = this._dashboardService.getDashboardById(dashboardId);
+    forkJoin([metrics$, dashboard$])
+      .pipe(
+        switchMap(([metrics, dashboard]) => {
+          this.metricTypes = metrics;
+          return this.initState(urlParams, dashboard);
+        }),
+      )
+      .subscribe((context) => this.contextSettingsInit.emit(context));
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    let fullTimeRangeChange = changes['defaultFullTimeRange'];
-    if (
-      fullTimeRangeChange &&
-      fullTimeRangeChange.previousValue !== fullTimeRangeChange.currentValue &&
-      !fullTimeRangeChange.firstChange
-    ) {
-      this.mainEngine?.state.context.updateDefaultFullTimeRange(fullTimeRangeChange.currentValue);
-      this.compareEngine?.state.context.updateDefaultFullTimeRange(fullTimeRangeChange.currentValue);
+  /**
+   * This method is used to notify the parent component that the user wants to change the full time-range, to his current sub-selection
+   * @protected
+   */
+  protected emitFullRangeUpdateRequest(): void {
+    if (!this.fullRangeSelected) {
+      this.mainEngine.state.lastChangeType = 'manual';
+      this.fullRangeUpdateRequest.emit(this.mainEngine.state.context.getSelectedTimeRange());
     }
+  }
+
+  protected handleMainFullRangeChangeRequest(range: TimeRange): void {
+    this.fullRangeUpdateRequest.emit(range);
+  }
+
+  protected handleCompareFullRangeChange(range: TimeRange): void {
+    this.compareEngine?.state.context.updateFullRangeAndSelection(range);
   }
 
   /**
@@ -162,101 +197,115 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
    * 2. Stored state
    * 3. Dashboard object
    */
-  initState(urlParams: DashboardUrlParams, dashboard: DashboardView): void {
+  private initState(urlParams: DashboardUrlParams, dashboard: DashboardView): Observable<TimeSeriesContext> {
     this.dashboard = dashboard;
-    const existingContext = this.storageId ? this._timeSeriesContextFactory.getContext(this.storageId) : undefined;
-    const context = existingContext || this.createContext(this.dashboard, urlParams, existingContext);
+    const storageId = this.storageId();
+    const existingContext = storageId ? this._timeSeriesContextFactory.getContext(storageId) : undefined;
+    const context$: Observable<TimeSeriesContext> = existingContext
+      ? of(existingContext)
+      : this.createContext(this.dashboard, urlParams, existingContext);
+    return context$.pipe(
+      tap((context) => {
+        this.initStateFromContext(context, urlParams?.editMode);
+        context.settingsChange$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe(() => {
+          this.contextSettingsChanged.emit(context);
+          this.fullRangeSelected = context.isFullRangeSelected();
+        });
+        merge(
+          context.onGroupingChange(),
+          context.onFilteringChange(),
+          context.onChartsResolutionChange(),
+          context.onTimeSelectionChange(),
+          context.onFullRangeChange(),
+        )
+          .pipe(takeUntilDestroyed(this._destroyRef))
+          .subscribe(() => this.emptyItemIds.clear());
+        this.contextSettingsInit.emit(context);
+        context.onTimeSelectionChange().subscribe((range) => {
+          this.zoomChange.emit(range);
+        });
+      }),
+    );
+  }
+
+  protected handleGroupingChange(engine: DashboardStateEngine, groupDimensions: string[]): void {
+    engine.state.lastChangeType = 'manual';
+    engine.state.context.updateGrouping(groupDimensions);
+  }
+
+  protected handleFiltersChange(engine: DashboardStateEngine, filters: TsFilteringSettings): void {
+    engine.state.lastChangeType = 'manual';
+    engine.state.context.setFilteringSettings(filters);
+  }
+
+  protected handleZoomReset(): void {
+    this.zoomReset.emit();
+    this.mainEngine.state.context.resetZoom();
+  }
+
+  private initStateFromContext(context: TimeSeriesContext, editMode?: boolean): void {
     this.resolution = context.getChartsResolution();
-    this.refreshInterval = context.getRefreshInterval();
     const state: DashboardState = {
       context: context,
-      getFilterBar: () => this.filterBar!,
-      getDashlets: () => this.dashlets,
+      getFilterBar: () => this.filterBar()!,
+      getDashlets: () => Array.from(this.dashlets()),
+      getRanger: () => this.timeRanger()!,
       refreshInProgress: false,
+      lastChangeType: 'manual', // to trigger loading
     };
     this.mainEngine = new DashboardStateEngine(state);
     this.mainEngine.subscribeForContextChange();
 
-    this.updateUrl();
-    context.stateChange$.subscribe((stateChanged) => {
-      this.updateUrl();
-    });
-
-    if (urlParams.editMode && this.hasWritePermission && this.editable) {
+    if (editMode && this.hasWritePermission && this.editable()) {
       this.enableEditMode();
     }
   }
 
-  public refresh() {
-    if (!this.compareModeEnabled && this.mainEngine) {
-      this.mainEngine.triggerRefresh(false);
-      this.compareEngine?.triggerRefresh(false);
-    }
-  }
-
-  onDashboardNameChange(name: string) {
-    if (!name) {
-      this.dashboard.attributes!['name'] = 'Unnamed';
-      return;
-    }
-    this.dashboard.attributes!['name'] = name;
-    const modifiedDashboard = this.editMode ? this.dashboardBackup! : this.dashboard;
-    this._dashboardService.saveDashboard(modifiedDashboard).subscribe();
-  }
-
-  handleDashboardDescriptionChange(description: string) {
-    const modifiedDashboard = this.editMode ? this.dashboardBackup! : this.dashboard;
-    modifiedDashboard.description = description;
-    this._dashboardService.saveDashboard(modifiedDashboard).subscribe();
-  }
-
-  handleRefreshIntervalChange(interval: number) {
-    this.refreshInterval = interval;
-    this.mainEngine.state.context.updateRefreshInterval(interval);
-    this.mainEngine.triggerRefresh();
-  }
-
-  handleResolutionChange(resolution: number) {
+  protected handleResolutionChange(resolution: number): void {
     if (resolution > 0 && resolution < 1000) {
       // minimum value should be one second
       return;
     }
+    this.mainEngine.state.lastChangeType = 'manual';
     this.mainEngine.state.context.updateChartsResolution(resolution);
-    this.compareEngine?.state.context.updateChartsResolution(resolution);
+    if (this.compareEngine) {
+      this.compareEngine.state.lastChangeType = 'manual';
+      this.compareEngine.state.context.updateChartsResolution(resolution);
+    }
   }
 
-  private updateUrl(): void {
-    this._urlParamsService.updateUrlParams(this.mainEngine.state.context);
-  }
-
-  enableEditMode() {
+  protected enableEditMode(): void {
     this.dashboardBackup = JSON.parse(JSON.stringify(this.dashboard));
     this.editMode = true;
   }
 
-  cancelEditMode() {
+  protected handleEscape(): void {
+    if (!this.editMode || this._matDialog.openDialogs.length > 0) {
+      return;
+    }
+    this.cancelEditMode();
+  }
+
+  protected cancelEditMode(): void {
     this.dashboard = { ...this.dashboardBackup };
     this.editMode = false;
   }
 
-  saveEditChanges() {
+  protected saveEditChanges(): void {
     this.editMode = false;
     this.dashboard.grouping = this.mainEngine.state.context.getGroupDimensions();
-    this.dashboard.timeRange = this.mainEngine.state.context.getTimeRangeSettings();
-    this.dashboard.refreshInterval = this.refreshInterval;
     this.dashboard.resolution = this.resolution;
     this.dashboard.filters =
-      this.filterBar?._internalFilters.map((item) => {
+      this.filterBar()?._internalFilters.map((item) => {
         const apiFilter = FilterUtils.convertToApiFilterItem(item);
         apiFilter.removable = false; // make all the fields not removable once saved
         return apiFilter;
       }) || [];
 
-    this._dashboardService.saveDashboard(this.dashboard).subscribe((response) => {});
-    this.mainEngine.refreshAllCharts(false, true);
+    this.dashboardUpdate.emit(this.dashboard);
   }
 
-  addTableDashlet(metric: MetricType) {
+  protected addTableDashlet(metric: MetricType): void {
     let tableItem: DashboardItem = {
       id: 'table-' + new Date().getTime(),
       type: 'TABLE',
@@ -272,13 +321,25 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
       readonlyGrouping: true,
       inheritSpecificFiltersOnly: false,
       specificFiltersToInherit: [],
-      tableSettings: { columns: this.getInitialTableColumns() },
+      tableSettings: {
+        columns: this.getInitialTableColumns(),
+        aggregation: this.getInitialTableAggregation(metric),
+      },
     };
-    this.filterBar!.addUniqueFilterItems(
+    this.filterBar()!.addUniqueFilterItems(
       tableItem.attributes.map((attribute) => FilterUtils.createFilterItemFromAttribute(attribute)),
     );
     this.dashboard.dashlets.push(tableItem);
     this.mainEngine.state.context.updateDashlets(this.dashboard.dashlets);
+  }
+
+  /**
+   * Only two-stage aggregations are kept at table level. Single-stage ones are already covered by the columns,
+   * each of them displaying its own aggregation.
+   */
+  private getInitialTableAggregation(metric: MetricType): MetricAggregation | undefined {
+    const defaultAggregation = metric.defaultAggregation;
+    return this._pipelineAggregationService.getTwoStageAggregation(defaultAggregation) ? defaultAggregation : undefined;
   }
 
   private getInitialTableColumns(): ColumnSelection[] {
@@ -296,7 +357,7 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     ];
   }
 
-  addChartDashlet(metric: MetricType) {
+  protected addChartDashlet(metric: MetricType): void {
     const newDashlet: DashboardItem = {
       id: 'chart-' + new Date().getTime(),
       name: metric.displayName,
@@ -322,120 +383,35 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
         },
       },
     };
-    this.filterBar!.addUniqueFilterItems(
+    this.filterBar()!.addUniqueFilterItems(
       newDashlet.attributes.map((item) => FilterUtils.createFilterItemFromAttribute(item)),
     );
     this.dashboard.dashlets.push(newDashlet);
     this.mainEngine.state.context.updateAttributes(this.collectAllAttributes());
   }
 
-  private getTimeRangeFromTimeSelection(selection: TimeRangeSelection): TimeRange {
-    switch (selection.type) {
-      case 'ABSOLUTE':
-        return { from: selection.absoluteSelection!.from!, to: selection.absoluteSelection!.to! };
-      case 'RELATIVE':
-        let now = new Date().getTime();
-        return { from: now - selection.relativeSelection!.timeInMs!, to: now };
-      case 'FULL':
-        return { from: this.defaultFullTimeRange!.from!, to: this.defaultFullTimeRange!.to || new Date().getTime() };
-      default:
-        throw new Error('Unsupported time selection type: ' + selection.type);
-    }
-  }
-
-  /**
-   * If there is a cached context, which has a RELATIVE time settings, the fullRange has to be updated to the current time.
-   * @param settings
-   * @private
-   */
-  private updateRelativeRangeIfNeeded(settings: DashboardTimeRangeSettings): DashboardTimeRangeSettings {
-    const wasFullSelection = TimeSeriesUtils.intervalsEqual(settings.fullRange, settings.selectedRange);
-    if (settings.type === 'RELATIVE') {
-      const now = new Date().getTime() - 5000;
-      const newFullRange = { from: now - settings.relativeSelection!.timeInMs, to: now };
-      let newSelection: TimeRange = newFullRange;
-      if (!wasFullSelection) {
-        newSelection = TimeSeriesUtils.cropInterval(settings.selectedRange, newFullRange) || newFullRange;
-      }
-      return { ...settings, fullRange: newFullRange, selectedRange: newSelection };
-    } else {
-      return settings;
-    }
-  }
-
-  private computeTimeRangeSettings(
+  private computeInitialTimeRangeSettings(
     existingSettings: DashboardTimeRangeSettings | undefined,
-    dashboard: DashboardView,
     urlParams: DashboardUrlParams,
   ): DashboardTimeRangeSettings {
-    // priority of time ranges property: 1. existingCustomSelection 2. URL 3. Default full selection 4. Dashboard
+    // priority of time ranges property: 1. URL, 2. existingCustomSelection 3. Default full selection
     if (existingSettings) {
-      return this.updateRelativeRangeIfNeeded(existingSettings);
-    }
-    const now = new Date().getTime() - 5000;
-    if (!urlParams.timeRange && this.defaultFullTimeRange?.from) {
-      // no custom selection in the URL
-      const fullRange = {
-        from: this.defaultFullTimeRange!.from,
-        to: this.defaultFullTimeRange!.to || now,
-      };
-      return {
-        type: 'FULL',
-        fullRange: fullRange,
-        defaultFullRange: this.defaultFullTimeRange,
-        selectedRange: urlParams.selectedTimeRange || fullRange,
-      };
-    }
-    let timeRangeSelection: TimeRangeSelection = urlParams.timeRange || dashboard.timeRange!;
-    if (timeRangeSelection.type === 'RELATIVE') {
-      const timeInMs = timeRangeSelection.relativeSelection!.timeInMs;
-      let foundRelativeOption: RelativeTimeSelection = this.timeRangeOptions.find((o) => {
-        return timeInMs === o.relativeSelection?.timeInMs;
-      })?.relativeSelection || {
-        label: timeRangeSelection.relativeSelection!.label || `Last ${timeInMs / 60000} minutes`,
-        timeInMs: timeInMs,
-      };
-      const fullRange = { from: now - foundRelativeOption.timeInMs, to: now };
-      return {
-        type: 'RELATIVE',
-        fullRange: fullRange,
-        selectedRange: urlParams.selectedTimeRange
-          ? TimeSeriesUtils.cropInterval(urlParams.selectedTimeRange, fullRange) || fullRange
-          : fullRange,
-        relativeSelection: foundRelativeOption,
-        defaultFullRange: this.defaultFullTimeRange,
-      };
-    } else if (timeRangeSelection.type === 'ABSOLUTE') {
-      // absolute
-      return {
-        type: 'ABSOLUTE',
-        fullRange: timeRangeSelection.absoluteSelection!,
-        selectedRange: urlParams.selectedTimeRange || timeRangeSelection.absoluteSelection!,
-        defaultFullRange: this.defaultFullTimeRange,
-      };
+      return existingSettings!;
     } else {
-      // FULL
-      if (!this.defaultFullTimeRange) {
-        throw new Error('Default time range must be specified when using a FULL range');
-      }
-      const range = { from: this.defaultFullTimeRange!.from!, to: this.defaultFullTimeRange!.to || now };
       return {
-        type: 'FULL',
-        fullRange: range,
-        selectedRange: urlParams.selectedTimeRange || range,
-        defaultFullRange: this.defaultFullTimeRange,
+        fullRange: this.initialTimeRange()!,
+        selectedRange: urlParams.selectedTimeRange || this.initialTimeRange()!,
       };
     }
   }
 
-  createContext(
+  private createContext(
     dashboard: DashboardView,
     urlParams: DashboardUrlParams,
     existingContext?: TimeSeriesContext,
-  ): TimeSeriesContext {
-    const timeRangeSettings: DashboardTimeRangeSettings = this.computeTimeRangeSettings(
+  ): Observable<TimeSeriesContext> {
+    const timeRangeSettings: DashboardTimeRangeSettings = this.computeInitialTimeRangeSettings(
       existingContext?.getTimeRangeSettings(),
-      dashboard,
       urlParams,
     );
     const metricAttributes: MetricAttribute[] = this.dashboard.dashlets.flatMap((d) => d.attributes || []);
@@ -443,31 +419,39 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
       FilterUtils.filterItemIsValid,
     );
 
-    const visibleFilters: FilterBarItem[] = this.mergeAndExcludeHiddenFilters(
+    let visibleFilters: FilterBarItem[] = this.mergeAndExcludeHiddenFilters(
       urlFilters,
       dashboard.filters,
-      this.hiddenFilters,
+      this.hiddenFilters(),
     );
-    this.fetchFilterEntities(visibleFilters);
-    return this._timeSeriesContextFactory.createContext(
-      {
-        id: dashboard.id!,
-        dashlets: this.dashboard.dashlets,
-        timeRangeSettings: timeRangeSettings,
-        selectedTimeRange: urlParams.selectedTimeRange,
-        attributes: metricAttributes,
-        grouping: urlParams.grouping || dashboard.grouping || [],
-        filteringSettings: {
-          mode: TsFilteringMode.STANDARD,
-          filterItems: visibleFilters,
-          hiddenFilters: this.hiddenFilters,
-        },
-        resolution: this.resolution,
-        metrics: this.metricTypes,
-        refreshInterval:
-          urlParams.refreshInterval !== undefined ? urlParams.refreshInterval : this.dashboard.refreshInterval,
-      },
-      this.storageId,
+    let disabledFilterOptions: string[] = this.disabledFilterOptions();
+    disabledFilterOptions.forEach((disabledAttribute) => {
+      visibleFilters = visibleFilters.filter((f) => f.attributeName !== disabledAttribute);
+    });
+    return this.fetchFilterEntities(visibleFilters).pipe(
+      map((empty) => {
+        return this._timeSeriesContextFactory.createContext(
+          {
+            id: dashboard.id!,
+            dashlets: this.dashboard.dashlets,
+            timeRangeSettings: timeRangeSettings,
+            selectedTimeRange: urlParams.selectedTimeRange,
+            attributes: metricAttributes,
+            grouping: urlParams.grouping || dashboard.grouping || [],
+            filteringSettings: {
+              mode: TsFilteringMode.STANDARD,
+              filterItems: visibleFilters,
+              hiddenFilters: this.hiddenFilters(),
+              hiddenFiltersOql: this.hiddenFiltersOQL(),
+            },
+            resolution: this.resolution,
+            metrics: this.metricTypes,
+            refreshInterval:
+              urlParams.refreshInterval !== undefined ? urlParams.refreshInterval : this.dashboard.refreshInterval,
+          },
+          this.storageId(),
+        );
+      }),
     );
   }
 
@@ -495,7 +479,7 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     return visibleFilters;
   }
 
-  private fetchFilterEntities(items: FilterBarItem[]): void {
+  private fetchFilterEntities(items: FilterBarItem[]): Observable<any> {
     const entitiesByAttributes: Record<string, string[]> = {};
     const entityFilterItems = items.filter((item) => item.searchEntities?.length);
     entityFilterItems.forEach((item) => {
@@ -507,16 +491,21 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
         }
       });
     });
-    this.fetchAllEntities(entitiesByAttributes).subscribe((indexedEntities) => {
-      entityFilterItems.forEach((item) => {
-        const entitiesByType = indexedEntities[item.attributeName];
-        item.searchEntities.forEach((entity) => {
-          if (entity.searchValue && !entity.entity) {
-            entity.entity = entitiesByType[entity.searchValue];
-          }
+    if (entityFilterItems.length === 0) {
+      return of(undefined);
+    }
+    return this.fetchAllEntities(entitiesByAttributes).pipe(
+      tap((indexedEntities) => {
+        entityFilterItems.forEach((item) => {
+          const entitiesByType = indexedEntities[item.attributeName];
+          item.searchEntities.forEach((entity) => {
+            if (entity.searchValue && !entity.entity) {
+              entity.entity = entitiesByType[entity.searchValue];
+            }
+          });
         });
-      });
-    });
+      }),
+    );
   }
 
   /**
@@ -570,7 +559,15 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     );
   }
 
-  handleChartDelete(index: number) {
+  protected handleDashletEmptyState(id: string, isEmpty: boolean): void {
+    if (isEmpty) {
+      this.emptyItemIds.add(id);
+    } else {
+      this.emptyItemIds.delete(id);
+    }
+  }
+
+  protected handleChartDelete(index: number): void {
     const itemToDelete = this.dashboard.dashlets[index];
     this.dashboard.dashlets.splice(index, 1);
     this.mainEngine.state.context.updateAttributes(this.collectAllAttributes());
@@ -582,7 +579,7 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     this.mainEngine.state.context.updateDashlets(this.dashboard.dashlets);
   }
 
-  handleChartShiftLeft(index: number) {
+  protected handleChartShiftLeft(index: number): void {
     const listLength = this.dashboard.dashlets.length;
     let swapIndex = index - 1;
     if (index === 0) {
@@ -595,7 +592,7 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     ];
   }
 
-  handleChartShiftRight(index: number) {
+  protected handleChartShiftRight(index: number): void {
     const listLength = this.dashboard.dashlets.length;
     let swapIndex = index + 1;
     if (index === listLength - 1) {
@@ -608,41 +605,67 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     ];
   }
 
-  toggleCompareMode() {
+  protected toggleCompareMode(): void {
     this.compareModeEnabled = !this.compareModeEnabled;
     if (this.compareModeEnabled) {
       this.enableCompareMode();
     } else {
       this.disableCompareMode();
     }
+    // Resize after Angular updates the DOM, since the layout shifts between 100% and 50% column width
+    setTimeout(() => this.timeRanger()?.resizeRanger());
   }
 
-  disableCompareMode() {
+  private disableCompareMode(): void {
+    if (this.compareModeChangesSubscription) {
+      this.compareModeChangesSubscription.unsubscribe();
+      this.compareModeChangesSubscription = undefined;
+    }
+    this.compareEngine?.destroy();
+    this.compareEngine = undefined;
     this.mainEngine.state.context.disableCompareMode();
-    this.dashlets.forEach((d) => {
+    this.dashlets().forEach((d) => {
       if (d.getType() === 'TABLE') {
         (d as TableDashletComponent).disableCompareMode();
       }
     });
   }
 
-  private createCompareModeFilters() {
+  private createCompareModeFilters(): TsFilteringSettings {
     const clonedSettings: TsFilteringSettings = JSON.parse(
       JSON.stringify(this.mainEngine.state.context.getFilteringSettings()),
     );
     const hiddenFilters = clonedSettings.hiddenFilters || [];
     clonedSettings.filterItems = [...hiddenFilters, ...clonedSettings.filterItems]; // make everything visible in compare mode
-    clonedSettings.filterItems.forEach((item) => (item.isHidden = false));
+    clonedSettings.filterItems.forEach((item) => {
+      item.isHidden = false;
+      item.updateTimeSelectionOnFilterChange = true;
+      if (item.attributeName === TimeSeriesConfig.EXECUTION_ID_ATTRIBUTE) {
+        item.menuOpenOnInit = FilterUtils.filterItemIsValid(item); // if there is an execution filter, we open the menu in compare for a faster comparison
+        item.textValues = [];
+        item.searchEntities = [];
+        item.freeTextValues = [];
+      }
+    });
     clonedSettings.hiddenFilters = [];
     return clonedSettings;
   }
 
-  enableCompareMode() {
+  private enableCompareMode(): void {
+    if (this.compareModeChangesSubscription) {
+      this.compareModeChangesSubscription.unsubscribe();
+      this.compareModeChangesSubscription = undefined;
+    }
     const mainState = this.mainEngine.state;
-    const timeRange = JSON.parse(JSON.stringify(mainState.context.getFullTimeRange()));
+    mainState.lastChangeType = 'manual';
+    const mainTimeSettings = mainState.context.getTimeRangeSettings();
     const compareModeContext = this._timeSeriesContextFactory.createContext({
       dashlets: JSON.parse(JSON.stringify(this.dashboard.dashlets)), // clone
-      timeRangeSettings: JSON.parse(JSON.stringify(mainState.context.getTimeRangeSettings())),
+      timeRangeSettings: {
+        timeRangeSelection: { type: 'ABSOLUTE', absoluteSelection: mainTimeSettings.fullRange },
+        fullRange: mainTimeSettings.fullRange,
+        selectedRange: mainTimeSettings.selectedRange,
+      },
       id: new Date().getTime().toString(),
       attributes: this.mainEngine.state.context.getAllAttributes(),
       grouping: mainState.context.getGroupDimensions(),
@@ -654,32 +677,39 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     });
     const state: DashboardState = {
       context: compareModeContext,
-      getDashlets: () => this.compareDashlets,
-      getFilterBar: () => this.compareFilterBar!,
+      getDashlets: () => Array.from(this.compareDashlets()),
+      getFilterBar: () => this.compareFilterBar()!,
+      getRanger: () => this.compareTimeRanger()!,
       refreshInProgress: false,
+      lastChangeType: 'auto',
     };
-    compareModeContext.stateChange$.subscribe(() => {
-      this.dashlets.forEach((d) => {
-        if (d.getType() === 'TABLE') {
-          (d as TableDashletComponent).refreshCompareData().subscribe();
-        }
-      });
-    });
+
+    this.compareModeChangesSubscription = compareModeContext.settingsChange$
+      .pipe(
+        switchMap(() => {
+          const tableRefreshes$ = this.dashlets()
+            .filter((d) => d.getType() === 'TABLE')
+            .map((d) => (d as TableDashletComponent).refreshCompareData());
+          return (tableRefreshes$.length ? forkJoin(tableRefreshes$) : of([])).pipe(catchError(() => of([])));
+        }),
+      )
+      .subscribe();
+
     this.compareEngine = new DashboardStateEngine(state);
     this.compareEngine.subscribeForContextChange();
     mainState.context.enableCompareMode(compareModeContext);
-    this.dashlets.forEach((d) => {
+    this.dashlets().forEach((d) => {
       if (d.getType() === 'TABLE') {
         (d as TableDashletComponent).enableCompareMode(compareModeContext);
       }
     });
   }
 
-  collectAllAttributes(): MetricAttribute[] {
+  private collectAllAttributes(): MetricAttribute[] {
     return this.dashboard.dashlets.flatMap((d) => d.attributes);
   }
 
-  removeOneTimeUrlParams() {
+  private removeOneTimeUrlParams(): void {
     const currentParams = { ...this._route.snapshot.queryParams };
     currentParams[TimeSeriesConfig.DASHBOARD_URL_PARAMS_PREFIX + 'edit'] = null;
 
@@ -691,23 +721,25 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
     });
   }
 
-  resetDashboard() {
-    this._timeSeriesContextFactory.destroyContext(this.storageId);
+  protected resetDashboard(): void {
+    this._timeSeriesContextFactory.destroyContext(this.storageId());
     this.dashboard = undefined as any;
     this.dashboardBackup = undefined as any;
     this.compareModeEnabled = false;
     this.resolution = undefined;
     this.mainEngine = undefined as any;
+    this.compareEngine?.destroy();
     this.compareEngine = undefined;
 
     this._changeDetectorRef.detectChanges();
 
-    this._dashboardService.getDashboardById(this.dashboardId).subscribe((dashboard) => {
-      this.initState({ filters: [] }, dashboard);
-    });
+    this._dashboardService
+      .getDashboardById(this.id())
+      .pipe(switchMap((dashboard) => this.initState({ filters: [] }, dashboard)))
+      .subscribe((context) => this.contextSettingsChanged.emit(context));
   }
 
-  exportRawData(): void {
+  protected exportRawData(): void {
     if (this.exportInProgress || !this.mainEngine.state.context) {
       return;
     }
@@ -721,9 +753,10 @@ export class DashboardComponent implements OnInit, OnDestroy, OnChanges {
   ngOnDestroy(): void {
     this.mainEngine?.destroy();
     this.compareEngine?.destroy();
-    if (!this.storageId) {
-      this.mainEngine.state.context.destroy();
-      this.compareEngine?.state.context.destroy();
+    this.compareModeChangesSubscription?.unsubscribe();
+    if (!this.storageId()) {
+      this.mainEngine?.state?.context?.destroy?.();
+      this.compareEngine?.state?.context?.destroy?.();
     }
   }
 }

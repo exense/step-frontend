@@ -9,6 +9,12 @@ export const $Execution = {
         properties: {},
       },
     },
+    metadata: {
+      type: 'dictionary',
+      contains: {
+        properties: {},
+      },
+    },
     attributes: {
       type: 'dictionary',
       contains: {
@@ -41,6 +47,12 @@ export const $Execution = {
         type: 'Error',
       },
     },
+    notices: {
+      type: 'array',
+      contains: {
+        type: 'ExecutionNotice',
+      },
+    },
     planId: {
       type: 'string',
     },
@@ -70,6 +82,18 @@ export const $Execution = {
     },
     resolvedPlanRootNodeId: {
       type: 'string',
+    },
+    agentsInvolved: {
+      type: 'string',
+    },
+    stepVersion: {
+      type: 'Version',
+    },
+    historyResults: {
+      type: 'array',
+      contains: {
+        type: 'ExecutionResultSnapshot',
+      },
     },
     id: {
       type: 'string',

@@ -1,20 +1,83 @@
 @use 'projects/step-core/styles/core-variables' as var;
+@use 'sass:map';
 
-:host {
-  background: var.$light-blue-gray;
-  border-radius: 1.6rem;
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 0.8rem;
-  padding: 0.4rem 1rem 0.4rem 0.4rem;
-  font-size: 1.2rem;
-  line-height: 1.8rem;
-  font-weight: 500;
-}
+step-alt-execution-time {
+  .chip-mode {
+    background: var.$light-blue-gray;
+    border-radius: 1.6rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.8rem;
+    padding: 0.4rem 1rem 0.4rem 0.4rem;
+    font-size: 1.2rem;
+    line-height: 1.8rem;
+    font-weight: 500;
+    cursor: pointer;
 
-div.date {
-  background: var.$white;
-  border-radius: 1.6rem;
-  padding: 0.2rem 0.8rem;
+    div {
+      white-space: nowrap;
+
+      &.date {
+        background: var.$white;
+        border-radius: 1.6rem;
+        padding: 0.2rem 0.8rem;
+      }
+
+      &.duration {
+        flex: 1;
+        text-align: center;
+
+        &.running {
+          color: map.get(var.$statuses, 'RUNNING');
+        }
+      }
+    }
+  }
+
+  .text-mode {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    cursor: pointer;
+
+    .date {
+      font-weight: 500;
+    }
+
+    .duration {
+      font-weight: 400;
+      min-width: 4.5rem;
+      padding-left: 0.5rem;
+
+      &.is-empty {
+        visibility: hidden;
+      }
+
+      &.chip {
+        color: var.$white;
+        background-color: map.get(var.$statuses, 'ENDED');
+        border-radius: 0.8rem;
+        min-width: 2.6rem;
+        padding: 0.3rem 1rem;
+        user-select: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      &.chip.running {
+        background-color: map.get(var.$statuses, 'RUNNING');
+      }
+
+      &.running:not(.chip) {
+        color: map.get(var.$statuses, 'RUNNING');
+      }
+    }
+  }
+
+  .title {
+    margin-bottom: 0.4rem;
+  }
 }

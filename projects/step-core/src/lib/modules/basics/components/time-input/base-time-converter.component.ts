@@ -9,16 +9,20 @@ type OnTouch = () => void;
 
 export type TimeUnitDictionary = Partial<Record<TimeUnit, string>>;
 
-const DEFAULT_TIME_LABELS_DICTIONARY: TimeUnitDictionary = {
+export const DEFAULT_TIME_LABELS_DICTIONARY: TimeUnitDictionary = {
   [TimeUnit.MILLISECOND]: 'Millisecond(s)',
   [TimeUnit.SECOND]: 'Second(s)',
   [TimeUnit.MINUTE]: 'Minute(s)',
   [TimeUnit.HOUR]: 'Hour(s)',
   [TimeUnit.DAY]: 'Day(s)',
+  [TimeUnit.WEEK]: 'Week(s)',
+  [TimeUnit.MONTH]: 'Month(s)',
+  [TimeUnit.YEAR]: 'Year(s)',
 };
 
 @Component({
   template: '',
+  standalone: false,
 })
 export abstract class BaseTimeConverterComponent implements ControlValueAccessor, OnInit, OnChanges {
   @Input() label?: string;
@@ -34,6 +38,9 @@ export abstract class BaseTimeConverterComponent implements ControlValueAccessor
     TimeUnit.MINUTE,
     TimeUnit.HOUR,
     TimeUnit.DAY,
+    TimeUnit.WEEK,
+    TimeUnit.MONTH,
+    TimeUnit.YEAR,
   ];
 
   @Input() measuresDictionary?: TimeUnitDictionary;
@@ -73,7 +80,12 @@ export abstract class BaseTimeConverterComponent implements ControlValueAccessor
 
   writeValue(value: number): void {
     if (!this.displayMeasure) {
-      this.internalDisplayMeasure = this.autoDetermineDisplayMeasure(value, this.modelMeasure);
+      this.internalDisplayMeasure = this.timeConverter.autoDetermineDisplayMeasure(
+        value,
+        this.modelMeasure,
+        this.allowedMeasures,
+        this.defaultDisplayMeasure,
+      );
     }
     this.modelValue = value;
     this.displayValue = this.timeConverter.calculateDisplayValue(
@@ -184,27 +196,5 @@ export abstract class BaseTimeConverterComponent implements ControlValueAccessor
       this.displayMeasure = allowedMeasures[0];
       this.displayMeasureChange.emit(this.displayMeasure);
     }
-  }
-
-  /*
-   * This calculates the best fitting timeUnit for a given number of milliseconds
-   *
-   * TODO: we should instead save the timeUnit in the BE and remove this. (Lucian: timeseries work only with ms, so this is useful)
-   */
-  private autoDetermineDisplayMeasure(model: number, modelMeasure: TimeUnit): TimeUnit {
-    const baseValue = this.timeConverter.calculateBaseValue(model, modelMeasure);
-    const allowedMeasures = [...this.allowedMeasures].sort((a, b) => b - a);
-    const defaultValue = this.defaultDisplayMeasure ?? allowedMeasures[allowedMeasures.length - 1];
-    if (!baseValue) {
-      return defaultValue;
-    }
-
-    for (const unit of allowedMeasures) {
-      if (baseValue % unit === 0 && baseValue / unit >= 1) {
-        return unit;
-      }
-    }
-
-    return defaultValue;
   }
 }

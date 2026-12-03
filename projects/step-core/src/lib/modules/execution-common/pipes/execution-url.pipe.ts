@@ -1,20 +1,15 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
-import { CommonEntitiesUrlsService } from '../../basics/step-basics.module';
-import { Execution } from '../../../client/step-client-module';
-import { EXECUTION_VIEW_MODE } from '../injectables/execution-view-mode.token';
-import { ExecutionViewMode } from '../types/execution-view-mode';
+import { Execution } from '../../../client/generated';
+import { Observable } from 'rxjs';
+import { ExecutionViewModeService } from '../services/execution-view-mode.service';
 
 @Pipe({
   name: 'executionUrl',
-  standalone: true,
 })
 export class ExecutionUrlPipe implements PipeTransform {
-  private _commonEntitiesUrls = inject(CommonEntitiesUrlsService);
-  private _executionViewMode = inject(EXECUTION_VIEW_MODE, { optional: true });
+  private _executionViewMode = inject(ExecutionViewModeService);
 
-  transform(idOrExecution: string | Execution): string {
-    return this._executionViewMode === ExecutionViewMode.NEW
-      ? this._commonEntitiesUrls.altExecutionUrl(idOrExecution)
-      : this._commonEntitiesUrls.executionUrl(idOrExecution);
+  transform(execution: Execution): Observable<string> {
+    return this._executionViewMode.determineUrl(execution);
   }
 }
