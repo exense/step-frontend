@@ -679,11 +679,7 @@ export class AltExecutionProgressComponent
       .pipe(
         map((execution) => {
           const value: unknown = execution.customFields?.['description'];
-          let description = typeof value === 'string' ? value : '';
-          if (description.length >= 2 && description.startsWith('"') && description.endsWith('"')) {
-            description = description.substring(1, description.length - 1);
-          }
-          return { id: execution.id, description };
+          return { id: execution.id, description: typeof value === 'string' ? value : '' };
         }),
         distinctUntilChanged((a, b) => a.id === b.id && a.description === b.description),
         takeUntilDestroyed(this._destroyRef),
