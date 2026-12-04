@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   OnDestroy,
@@ -13,6 +14,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { AltExecutionStateService } from '../../services/alt-execution-state.service';
+import { AltExecutionRefreshActivityService } from '../../services/alt-execution-refresh-activity.service';
 import {
   ArtefactClass,
   CanLeaveComponent,
@@ -81,6 +83,7 @@ export class AltExecutionReportComponent
   private readonly treeWidget = viewChild('treeWidget', { read: AltExecutionTreeWidgetComponent });
   private readonly treeWidgetContainer = viewChild('treeWidget', { read: ElementRef });
   private readonly testCasesWidget = viewChild('testCasesWidget', { read: AltReportNodeTestcasesWidgetComponent });
+  private readonly needsTree = computed(() => !!this.treeWidget() || !!this.testCasesWidget());
   private readonly testCasesWidgetContainer = viewChild('testCasesWidget', { read: ElementRef });
   private readonly keywordWidget = viewChild('keywordWidget', { read: AltReportNodeKeywordsWidgetComponent });
   private readonly keywordWidgetContainer = viewChild('keywordWidget', { read: ElementRef });
@@ -125,6 +128,10 @@ export class AltExecutionReportComponent
     });
 
   constructor() {
+    if (this._mode === ViewMode.VIEW) {
+      const _refreshActivity = inject(AltExecutionRefreshActivityService);
+      effect(() => _refreshActivity.setupReportRefreshActivity(this.needsTree()));
+    }
     afterNextRender(() => {
       if (this._mode === ViewMode.PRINT) {
         return;
@@ -145,6 +152,7 @@ export class AltExecutionReportComponent
     this._hooks.cleanupStrategy();
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields -- Called by the route guard through CanLeaveComponent.
   canLeave(): boolean | Observable<boolean> {
     const isEditMode = untracked(() => this._gridEditable.editMode());
     const hasChanges = untracked(() => this._gridEditable.hasChanges());
@@ -163,6 +171,7 @@ export class AltExecutionReportComponent
       .pipe(tap((isConfirmed) => (isConfirmed ? this._gridEditable.reset() : noop())));
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields -- Implements the report node dialog hook.
   reportNodeOpened(reportNode: ReportNode): void {
     this.treeWidget()?.focusNodeByReport(reportNode);
   }
