@@ -49,6 +49,7 @@
         <step-dynamic-field-complex
           [formControl]="field.control"
           [label]="field.label"
+          (labelChange)="updateLabel(field, $event)"
           [canEditLabel]="field.isAdditional"
           [fieldType]="field.fieldType"
           [canRemove]="true"
