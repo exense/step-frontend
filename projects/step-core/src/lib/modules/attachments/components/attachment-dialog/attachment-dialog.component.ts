@@ -19,7 +19,12 @@ import { AttachmentUtilsService } from '../../injectables/attachment-utils.servi
 import { AttachmentType } from '../../types/attachment-type.enum';
 import { FILE_TYPES, StepBasicsModule } from '../../../basics/step-basics.module';
 import { AttachmentUrlPipe } from '../../pipes/attachment-url.pipe';
-import { AttachmentMeta, StreamingAttachmentMeta, UserService } from '../../../../client/step-client-module';
+import {
+  AttachmentMeta,
+  HttpRequestContextHolderService,
+  StreamingAttachmentMeta,
+  UserService,
+} from '../../../../client/step-client-module';
 
 import { AceMode, RichEditorComponent } from '../../../rich-editor';
 import { FormBuilder } from '@angular/forms';
@@ -61,6 +66,7 @@ export class AttachmentDialogComponent implements OnInit {
   private _attachmentUtils = inject(AttachmentUtilsService);
   private _userService = inject(UserService);
   private _httpClient = inject(HttpClient);
+  private _requestContextHolder = inject(HttpRequestContextHolderService);
   private _fb = inject(FormBuilder).nonNullable;
   private _snackBar = inject(MatSnackBar);
   private _sanitizer = inject(DomSanitizer);
@@ -253,7 +259,10 @@ export class AttachmentDialogComponent implements OnInit {
     }
     this.isTextContentLoading.set(true);
     this._httpClient
-      .get(this._attachmentUtils.getDownloadAttachmentUrl(this._data, true), { responseType: 'text' })
+      .get(
+        this._attachmentUtils.getDownloadAttachmentUrl(this._data, true),
+        this._requestContextHolder.decorateRequestOptions({ responseType: 'text' }),
+      )
       .pipe(
         takeUntilDestroyed(this._destroyRef),
         finalize(() => this.isTextContentLoading.set(false)),

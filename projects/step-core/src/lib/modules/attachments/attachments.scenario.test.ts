@@ -1,6 +1,7 @@
 /** @jest-environment-options {"settings":{"disableIframePageLoading":true}} */
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { DebugElement, getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -11,7 +12,9 @@ import { MarkdownComponent } from 'ngx-markdown';
 import * as ace from 'ace-builds';
 import {
   AttachmentMeta,
+  HttpRequestContextHolderService,
   provideTestStepApi,
+  SKIP_CONNECTION_RETRY,
   StreamingAttachmentMeta,
   UserService,
   WsFactoryService,
@@ -157,6 +160,44 @@ describe('Keyword attachment previews and dialogs', () => {
     expect(writeText).toHaveBeenCalledWith(content);
     expect(connect).toHaveBeenCalledTimes(1);
   }));
+
+  it.each(['legacy', 'completed streaming'] as const)(
+    'preserves one-shot request context when opening a %s text attachment',
+    (kind) => {
+      fakeAsync(() => {
+        const attachment: AttachmentMeta =
+          kind === 'legacy'
+            ? {
+                id: 'context.txt',
+                name: 'context.txt',
+                mimeType: 'text/plain',
+                type: 'step.attachments.AttachmentMeta',
+              }
+            : completed('context.txt', 'text/plain');
+        const url =
+          kind === 'legacy'
+            ? 'rest/resources/context.txt/content?inline=true'
+            : 'rest/streaming-resources/context.txt/download?inline=true';
+        fixture.componentRef.setInput('allowedTextPreviewAmount', 0);
+        showTiles([attachment]);
+        TestBed.inject(HttpRequestContextHolderService).addContextToUpcomingRequest(
+          new HttpContext().set(SKIP_CONNECTION_RETRY, true),
+        );
+
+        for (const expectedContext of [true, false]) {
+          const dialog = openTile();
+          const request = http.expectOne(url);
+          expect(request.request.context.get(SKIP_CONNECTION_RETRY)).toBe(expectedContext);
+          expect(request.request.responseType).toBe('text');
+          request.flush(MARKER);
+          dialog.componentRef!.changeDetectorRef.detectChanges();
+          expect(editor(dialog).getValue()).toBe(MARKER);
+          dialog.close();
+          tick();
+        }
+      })();
+    },
+  );
 
   it('renders completed HTML in the sandbox and toggles to its full source and back', fakeAsync(() => {
     showTiles([completed('sample.html', 'text/html')]);
