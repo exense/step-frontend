@@ -20,7 +20,7 @@ import { ActivatedRoute } from '@angular/router';
 import {
   BehaviorSubject,
   catchError,
-  debounceTime,
+  debounce,
   distinctUntilChanged,
   EMPTY,
   filter,
@@ -30,8 +30,10 @@ import {
   mergeMap,
   Observable,
   of,
+  race,
   take,
   tap,
+  timer,
 } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -64,10 +66,12 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   private _objectUtils = inject(ObjectUtilsService);
   private _destroyRef = inject(DestroyRef);
 
-  private readonly valueChange$ = new BehaviorSubject<{ inputId: string; value: string } | undefined>(undefined);
+  private readonly valueChange$ = new BehaviorSubject<
+    { inputId: string; type: StInput['type']; value: string } | undefined
+  >(undefined);
   private readonly valueChangeDebounced$ = this.valueChange$.pipe(
     groupBy((value) => value?.inputId),
-    mergeMap((group) => group.pipe(debounceTime(500))),
+    mergeMap((group) => group.pipe(debounce((change) => this.changeDelay(change?.type)))),
   );
 
   private pendingChanges = new Set<string | undefined>([undefined]);
@@ -80,6 +84,7 @@ export class CustomFormComponent implements OnInit, OnDestroy {
   readonly stEditableLabelMode = input(false);
   readonly stInline = input(false);
   readonly stDisabled = input(false);
+  readonly stMenuClosed = input<Observable<unknown>>();
   readonly required = input(false);
   readonly stScreen = input.required<string>();
   readonly stModel = input.required<Record<string, unknown>>();
@@ -156,7 +161,7 @@ export class CustomFormComponent implements OnInit, OnDestroy {
     const inputId = input.id!;
     this.pendingChanges.add(inputId);
     this.changeInProgressState$.next(true);
-    this.valueChange$.next({ inputId, value });
+    this.valueChange$.next({ inputId, type: input.type, value });
   }
 
   protected onCustomInputTouched(): void {
@@ -168,6 +173,14 @@ export class CustomFormComponent implements OnInit, OnDestroy {
     this.pendingChanges.add(undefined);
     this.changeInProgressState$.next(true);
     this.valueChange$.next(undefined);
+  }
+
+  private changeDelay(type: StInput['type']): Observable<unknown> {
+    const menuClosed = this.stMenuClosed();
+    if (!menuClosed) {
+      return timer(500);
+    }
+    return type === 'TEXT' ? race(timer(500), menuClosed) : of(undefined);
   }
 
   private determineCustomFormInputSchema(screenInputs: ScreenInput[]): CustomFormInputsSchema {
