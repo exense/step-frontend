@@ -3,6 +3,7 @@
 
 @function step-define-inputs-config(
   $primary-color: #0082cb,
+  $primary-contrast-color: #ffffff,
   $primary-text-color: #293e50,
   $border-color: #d0d5dd,
   $error-color: #ff0000,
@@ -10,6 +11,7 @@
 ) {
   $config: (
     primary-color: $primary-color,
+    primary-contrast-color: $primary-contrast-color,
     primary-text-color: $primary-text-color,
     border-color: $border-color,
     error-color: $error-color,
@@ -99,6 +101,7 @@
 
 @mixin step-form-field($config) {
   $primary-color: map.get($config, primary-color);
+  $primary-contrast-color: map.get($config, primary-contrast-color);
   $primary-text-color: map.get($config, primary-text-color);
   $border-color: map.get($config, border-color);
   $error-color: map.get($config, error-color);
@@ -112,6 +115,32 @@
     }
   }
 
+  step-input-filter {
+    > step-form-field {
+      position: relative;
+
+      > .form-field-focus-addon.has-focus-addon {
+        position: absolute;
+        inset-block-start: calc(100% + 0.4rem);
+        inset-inline: 0;
+        min-height: 0;
+        z-index: 2;
+      }
+    }
+
+    > .filter-error {
+      display: block;
+      color: $error-color;
+      font-size: 1.2rem;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    &:has(> step-form-field:focus-within, step-input-filter-regex-switcher.menu-open) > .filter-error:not(:empty) {
+      margin-block-start: 2.4rem;
+    }
+  }
+
   step-form-field {
     --form-field-border-radius: 0.8rem;
 
@@ -119,6 +148,28 @@
     flex-direction: column;
     line-height: 1;
     gap: 0.4rem;
+
+    & > .form-field-focus-addon {
+      display: none;
+      &.has-focus-addon {
+        display: block;
+        position: relative;
+        min-height: 2rem;
+      }
+      & > div {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        --filter-mode-border: #{$border-color};
+        --filter-mode-color: #{$primary-color};
+        --filter-mode-background: #{$primary-contrast-color};
+      }
+    }
+
+    &:focus-within > .form-field-focus-addon > div,
+    & > .form-field-focus-addon > div:has(.menu-open) {
+      visibility: visible;
+    }
 
     & > .label-container {
       display: flex;
@@ -237,6 +288,7 @@
     .form-field-content {
       display: inline-flex;
       width: 100%;
+      z-index: 1;
 
       & > step-select,
       & > mat-select,

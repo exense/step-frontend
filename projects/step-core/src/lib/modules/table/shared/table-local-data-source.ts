@@ -42,9 +42,10 @@ interface Request {
 
 const isSimpleType = (value: any) => ['string', 'number', 'boolean'].includes(typeof value);
 
-export class TableLocalDataSource<T, S extends TableLocalDataSourceSetupResult = TableLocalDataSourceSetupResult>
-  implements TableDataSource<T>
-{
+export class TableLocalDataSource<
+  T,
+  S extends TableLocalDataSourceSetupResult = TableLocalDataSourceSetupResult,
+> implements TableDataSource<T> {
   static configBuilder<X>(): TableLocalDataSourceConfigBuilder<X> {
     return new TableLocalDataSourceConfigBuilder();
   }

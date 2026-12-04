@@ -21,8 +21,7 @@ import { DynamicValuesUtilsService } from '../../basics/step-basics.module';
 export abstract class BaseInlineArtefactLegacyComponent<
   A extends AbstractArtefact,
   R extends ReportNode = ReportNodeWithArtefact<A>,
-> implements CustomComponent
-{
+> implements CustomComponent {
   private _dynamicValueUtils = inject(DynamicValuesUtilsService);
 
   private contextInternal = signal<InlineArtefactContext<A, R> | undefined>(undefined);

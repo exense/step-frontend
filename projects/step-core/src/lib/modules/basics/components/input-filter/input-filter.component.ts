@@ -1,7 +1,10 @@
-import { Component, forwardRef, input, OnInit } from '@angular/core';
+import { Component, computed, forwardRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormControl } from '@angular/forms';
 import { filter, merge, Observable, of } from 'rxjs';
 import { BaseFilterComponent } from '../base-filter/base-filter.component';
+import { FilterRegexSwitcherService } from '../../injectables/filter-regex-switcher.service';
+
+let nextFilterErrorId = 0;
 
 @Component({
   selector: 'step-input-filter',
@@ -18,12 +21,29 @@ import { BaseFilterComponent } from '../base-filter/base-filter.component';
 export class InputFilterComponent extends BaseFilterComponent<string> implements OnInit {
   readonly externalSearchValue = input<string>();
 
+  private readonly _injector = inject(Injector);
+  private readonly regexSwitcher = signal<FilterRegexSwitcherService | null>(null);
+  protected readonly errorId = `step-input-filter-error-${nextFilterErrorId++}`;
+  protected readonly useRegexSwitcher = computed(() => {
+    const switcher = this.regexSwitcher();
+    return switcher?.canSwitch?.() ?? !!switcher;
+  });
+  protected readonly fieldMessage = computed(() => {
+    const useRegexSwitcher = this.useRegexSwitcher();
+    const invalidMessage = this.invalidFilterMessage();
+    if (useRegexSwitcher && invalidMessage === 'Invalid regular expression') {
+      return 'Invalid regular expression. Showing the last valid results.';
+    }
+    return invalidMessage;
+  });
+
   override ngOnInit(): void {
     const value = this.externalSearchValue();
     if (value) {
       this.filterControl.setValue(value);
     }
     super.ngOnInit();
+    this.regexSwitcher.set(this._injector.get(FilterRegexSwitcherService, null, { self: true }));
   }
 
   protected override createControlChangeStream(control: FormControl<string>): Observable<string> {

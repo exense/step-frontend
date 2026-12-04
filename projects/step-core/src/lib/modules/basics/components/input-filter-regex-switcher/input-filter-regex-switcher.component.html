@@ -1,0 +1,51 @@
+@let isRegex = _regexSwitcher?.isRegex();
+<button
+  #triggerButton
+  type="button"
+  class="mode-trigger"
+  [matMenuTriggerFor]="modeMenu"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="onMenuOpened()"
+>
+  {{ isRegex ? 'Regex' : 'Text' }} <span aria-hidden="true">▾</span>
+</button>
+<mat-menu
+  #modeMenu="matMenu"
+  aria-label="Text filter mode"
+  xPosition="before"
+  [hasBackdrop]="false"
+  (closed)="onMenuClosed($event)"
+>
+  <button
+    type="button"
+    mat-menu-item
+    role="menuitemradio"
+    class="mode-option"
+    [attr.aria-checked]="!isRegex"
+    (click)="selectMode(false)"
+  >
+    <span class="mode-choice">
+      <span class="mode-check" aria-hidden="true">{{ isRegex ? '' : '✓' }}</span>
+      <span class="mode-copy">
+        <span class="mode-name">Text</span>
+        <span class="mode-description">Find these characters anywhere.</span>
+      </span>
+    </span>
+  </button>
+  <button
+    type="button"
+    mat-menu-item
+    role="menuitemradio"
+    class="mode-option"
+    [attr.aria-checked]="!!isRegex"
+    (click)="selectMode(true)"
+  >
+    <span class="mode-choice">
+      <span class="mode-check" aria-hidden="true">{{ isRegex ? '✓' : '' }}</span>
+      <span class="mode-copy">
+        <span class="mode-name">Regex</span>
+        <span class="mode-description">Match a regular expression.</span>
+      </span>
+    </span>
+  </button>
+</mat-menu>

@@ -86,6 +86,8 @@ import { SkeletonPlaceholderComponent } from './components/skeleton-placeholder/
 import { ChartSkeletonComponent } from './components/chart-skeleton/chart-skeleton.component';
 import { ButtonSpinnerComponent } from './components/button-spinner/button-spinner.component';
 import { NonIdeDirective } from '../ide-common/directives/non-ide.directive';
+import { FormFieldFocusAddonDirective } from './directives/form-field-focus-addon.directive';
+import { InputFilterRegexSwitcherComponent } from './components/input-filter-regex-switcher/input-filter-regex-switcher.component';
 
 @NgModule({
   imports: [
@@ -165,6 +167,7 @@ import { NonIdeDirective } from '../ide-common/directives/non-ide.directive';
     MarkerComponent,
     AlertsContainerComponent,
     InputModelFormatterDirective,
+    FormFieldFocusAddonDirective,
     ProjectNamePipe,
     GetObjectFieldPipe,
     StatusCommonComponent,
@@ -179,6 +182,7 @@ import { NonIdeDirective } from '../ide-common/directives/non-ide.directive';
     DynamicInputWidthDirective,
     TruncateStringPipe,
     StrategyClickDirective,
+    InputFilterRegexSwitcherComponent,
   ],
   exports: [
     NonIdeDirective,
@@ -199,6 +203,7 @@ import { NonIdeDirective } from '../ide-common/directives/non-ide.directive';
     ModalWindowComponent,
     DisplayAlertComponent,
     FormFieldComponent,
+    FormFieldFocusAddonDirective,
     LabelDirective,
     DescriptionDirective,
     PrefixDirective,
@@ -324,6 +329,7 @@ export * from './directives/error.directive';
 export * from './directives/warning.directive';
 export * from './directives/alert.directive';
 export * from './directives/prevent-chars.directive';
+export * from './directives/form-field-focus-addon.directive';
 export * from './directives/allow-chars.directive';
 export * from './directives/label-addon.directive';
 export * from './injectables/array-item-label-value-extractor';
@@ -431,3 +437,4 @@ export * from './components/chart-skeleton/chart-skeleton.component';
 export * from './components/button-spinner/button-spinner.component';
 export * from './utils/signal-from-form-control';
 export * from './injectables/click-guard.service';
+export * from './injectables/filter-regex-switcher.service';
