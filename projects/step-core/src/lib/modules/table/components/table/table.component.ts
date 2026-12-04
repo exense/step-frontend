@@ -245,7 +245,7 @@ export class TableComponent<T>
   private readonly allSearchColDef = computed(() => {
     return (this.columns() ?? [])
       .reduce((res, col) => [...res, ...col.searchColumnDefinitions], [] as SearchColDirective[])
-      .filter((x) => !x.isSearchDisabled);
+      .filter((x) => !untracked(x.isSearchDisabled));
   });
 
   private readonly customRemoteColumns = viewChild(CustomColumnsComponent);

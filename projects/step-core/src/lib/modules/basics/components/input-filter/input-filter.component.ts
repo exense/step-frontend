@@ -1,7 +1,10 @@
-import { Component, ElementRef, forwardRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, forwardRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormControl } from '@angular/forms';
 import { filter, merge, Observable, of } from 'rxjs';
 import { BaseFilterComponent } from '../base-filter/base-filter.component';
+import { FilterRegexSwitcherService } from '../../injectables/filter-regex-switcher.service';
+
+let nextFilterErrorId = 0;
 
 @Component({
   selector: 'step-input-filter',
@@ -18,9 +21,21 @@ import { BaseFilterComponent } from '../base-filter/base-filter.component';
 export class InputFilterComponent extends BaseFilterComponent<string> implements OnInit {
   readonly externalSearchValue = input<string>();
 
-  private readonly _elRef = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  protected useRegexSwitcher = signal(false);
+  private readonly _injector = inject(Injector);
+  private readonly regexSwitcher = signal<FilterRegexSwitcherService | null>(null);
+  protected readonly errorId = `step-input-filter-error-${nextFilterErrorId++}`;
+  protected readonly useRegexSwitcher = computed(() => {
+    const switcher = this.regexSwitcher();
+    return switcher?.canSwitch?.() ?? !!switcher;
+  });
+  protected readonly fieldMessage = computed(() => {
+    const useRegexSwitcher = this.useRegexSwitcher();
+    const invalidMessage = this.invalidFilterMessage();
+    if (useRegexSwitcher && invalidMessage === 'Invalid regular expression') {
+      return 'Invalid regular expression. Showing the last valid results.';
+    }
+    return invalidMessage;
+  });
 
   override ngOnInit(): void {
     const value = this.externalSearchValue();
@@ -28,27 +43,8 @@ export class InputFilterComponent extends BaseFilterComponent<string> implements
       this.filterControl.setValue(value);
     }
     super.ngOnInit();
-    // The attribute check has been used instead of injection, because
-    // attempt to inject FilterConnect inside InputFilter will cause DI cycle, as
-    // InputFilter has been already injected in FilterConnect directive
-    this.useRegexSwitcher.set(this._elRef.nativeElement.hasAttribute('stepfilterconnect'));
+    this.regexSwitcher.set(this._injector.get(FilterRegexSwitcherService, null, { self: true }));
   }
-
-  /*
-  This is the part of SED-3233
-  ngOnChanges(changes: SimpleChanges): void {
-    const cExternalSearchValue = changes['externalSearchValue'];
-    if (
-      cExternalSearchValue?.previousValue !== cExternalSearchValue?.currentValue &&
-      cExternalSearchValue?.firstChange
-    ) {
-      const value = cExternalSearchValue?.currentValue;
-      if (value) {
-        this.filterControl.setValue(value);
-      }
-    }
-  }
-*/
 
   protected override createControlChangeStream(control: FormControl<string>): Observable<string> {
     const initialValue$ = of(control.value).pipe(filter((value) => !!value));

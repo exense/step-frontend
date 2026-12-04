@@ -7,14 +7,19 @@ import {
   forwardRef,
   inject,
   input,
-  model,
   OnDestroy,
+  output,
   signal,
 } from '@angular/core';
 import { BaseFilterComponent, FilterRegexSwitcherService, isRegexValidator } from '../../basics/step-basics.module';
+import { InputFilterComponent } from '../../basics/components/input-filter/input-filter.component';
 import { SearchValue } from '../shared/search-value';
 import { FilterCondition } from '../shared/filter-condition';
-import { map } from 'rxjs';
+import { TextFilterCondition } from '../shared/text-filter-condition';
+import { TableRemoteDataSource } from '../shared/table-remote-data-source';
+import { TablePartDatasourceDirective } from './table-part-datasource.directive';
+import { TablePartSearchDirective } from './table-part-search.directive';
+import { distinctUntilChanged, map } from 'rxjs';
 import { SearchColumnAccessor } from '../shared/search-column-accessor';
 import { FilterConditionFactoryService } from '../services/filter-condition-factory.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -36,8 +41,12 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
   private _filterConditionFactory = inject(FilterConditionFactoryService);
   private _searchCol = inject(SearchColumnAccessor, { optional: true });
   private _filter = inject<BaseFilterComponent<T, CV>>(BaseFilterComponent, { optional: true });
+  private readonly _tableDatasource = inject(TablePartDatasourceDirective, { optional: true });
+  private readonly _tableSearch = inject(TablePartSearchDirective, { optional: true });
 
-  private isInitialized = signal(false);
+  private readonly isInitialized = signal(false);
+  private readonly selectedRegex = signal<boolean | undefined>(undefined);
+  private disconnectColumnFilter?: () => void;
 
   private get isConnected(): boolean {
     return !!this._searchCol && !!this._filter;
@@ -49,37 +58,54 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
   /** @Input() **/
   readonly conditionFnAdditionalParams = input<any>(undefined);
 
-  /** @Input() **/
-  readonly useRegex = model<boolean>(true);
-
-  readonly hasRegex = computed(() => {
+  readonly useRegex = input<boolean>();
+  readonly useRegexChange = output<boolean>();
+  readonly canSwitch = computed(() => {
     const useRegex = this.useRegex();
-    const hasFilterCondition = !!this.createConditionFn();
-    if (hasFilterCondition) {
-      return false;
-    }
-    return useRegex;
+    const createCondition = this.createConditionFn();
+    const dataSource = this._tableDatasource?.dataSource();
+    return (
+      this._filter?.constructor === InputFilterComponent &&
+      !!this._searchCol &&
+      dataSource instanceof TableRemoteDataSource &&
+      useRegex === undefined &&
+      !createCondition
+    );
   });
 
-  readonly isRegex = this.useRegex.asReadonly();
+  readonly isRegex = computed(() => {
+    const useRegex = this.useRegex();
+    const selectedRegex = this.selectedRegex();
+    const canSwitch = this.canSwitch();
+    return useRegex ?? selectedRegex ?? !canSwitch;
+  });
 
+  readonly hasRegex = computed(() => {
+    const isRegex = this.isRegex();
+    const createCondition = this.createConditionFn();
+    return isRegex && !createCondition;
+  });
   switchToRegex(): void {
-    this.useRegex.set(true);
-    queueMicrotask(() => this._filter?.filterControl?.updateValueAndValidity());
+    this.setMode(true);
   }
 
-  switchToText() {
-    this.useRegex.set(false);
-    queueMicrotask(() => this._filter?.filterControl?.updateValueAndValidity());
+  switchToText(): void {
+    this.setMode(false);
   }
 
   ngAfterViewInit(): void {
+    this.disconnectColumnFilter = this.connectColumnFilter();
+    if (this.canSwitch()) {
+      const column = this._searchCol!.searchColumnName;
+      this.selectedRegex.set(this._tableSearch?.getTextFilterRegex(column));
+    }
     this.setupValueChanges();
     this.setupFilterChanges();
     this.isInitialized.set(true);
   }
 
   ngOnDestroy(): void {
+    this.disconnectColumnFilter?.();
     this.destroyFilterValidation();
   }
 
@@ -97,6 +123,21 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
     this.toggleValidator(hasRegex);
   });
 
+  private connectColumnFilter(): (() => void) | undefined {
+    const dataSource = this._tableDatasource?.dataSource();
+    if (!this._searchCol || !(dataSource instanceof TableRemoteDataSource)) {
+      return undefined;
+    }
+    const column = this._searchCol.searchColumnName;
+    if (this.canSwitch()) {
+      return this._tableSearch?.connectColumnFilter(column, 'text');
+    }
+    if (this.createConditionFn() === this._filterConditionFactory.arrayFilterCondition) {
+      return this._tableSearch?.connectColumnFilter(column, 'array');
+    }
+    return undefined;
+  }
+
   private setupValueChanges(): void {
     if (!this.isConnected) {
       console.warn('[stepFilterConnect] not connected');
@@ -105,13 +146,15 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
 
     this._searchCol!.getSearchValue$()
       .pipe(
-        map((searchValue) => this.convertToFilterValue(searchValue)),
+        distinctUntilChanged((previous, current) => this.canSwitch() && this.sameSearchValue(previous, current)),
         takeUntilDestroyed(this._destroyRef),
       )
-      .subscribe(({ value, regex }) => {
-        if (regex !== undefined) {
-          this.useRegex.set(regex);
+      .subscribe((searchValue) => {
+        const { value, regex } = this.convertToFilterValue(searchValue);
+        if (regex !== undefined && this.useRegex() === undefined) {
+          this.selectRegex(regex);
         }
+        this.toggleValidator(this.hasRegex());
         this._filter!.assignValue(value);
       });
   }
@@ -140,21 +183,73 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
       return createConditionFn.call(this._filterConditionFactory, value, this.conditionFnAdditionalParams());
     }
 
-    return { value: value as string, regex: this.hasRegex() };
+    const raw = value as string;
+    if (this.canSwitch()) {
+      return this._filterConditionFactory.textFilterCondition({ value: raw, mode: this.isRegex() ? 'regex' : 'text' });
+    }
+    return { value: raw, regex: this.hasRegex() };
   }
 
   private convertToFilterValue(value?: SearchValue): { value: T | undefined; regex?: boolean } {
-    if (!value) {
-      return { value: undefined };
+    const canSwitch = this.canSwitch();
+    if (value === undefined) {
+      return { value: canSwitch ? ('' as T) : undefined };
     }
     if (typeof value === 'string') {
-      return { value: value as T };
+      return { value: value as T, regex: canSwitch ? false : undefined };
+    }
+    if (canSwitch && value instanceof TextFilterCondition) {
+      return { value: value.getSearchValue() as T, regex: value.sourceObject.mode === 'regex' };
     }
     if (value instanceof FilterCondition) {
-      return { value: value.getSearchValue() as T };
+      const filterValue = value.getSearchValue();
+      return { value: (canSwitch && Array.isArray(filterValue) ? filterValue.join(',') : filterValue) as T };
     }
 
-    return { value: value?.value as T, regex: value?.regex };
+    return { value: value.value as T, regex: canSwitch ? !!value.regex : value.regex };
+  }
+
+  private sameSearchValue(previous?: SearchValue, current?: SearchValue): boolean {
+    if (previous === current) {
+      return true;
+    }
+    if (previous instanceof TextFilterCondition && current instanceof TextFilterCondition) {
+      return (
+        previous.sourceObject.value === current.sourceObject.value &&
+        previous.sourceObject.mode === current.sourceObject.mode
+      );
+    }
+    if (
+      !previous ||
+      !current ||
+      typeof previous === 'string' ||
+      typeof current === 'string' ||
+      previous instanceof FilterCondition ||
+      current instanceof FilterCondition
+    ) {
+      return false;
+    }
+    return previous.value === current.value && previous.regex === current.regex;
+  }
+
+  private selectRegex(regex: boolean): void {
+    const wasRegex = this.isRegex();
+    this.selectedRegex.set(regex);
+    if (this.canSwitch()) {
+      this._tableSearch?.setTextFilterRegex(this._searchCol!.searchColumnName, regex);
+    }
+    if (wasRegex !== regex) {
+      this.useRegexChange.emit(regex);
+    }
+  }
+
+  private setMode(regex: boolean): void {
+    if (!this.canSwitch() || this.isRegex() === regex) {
+      return;
+    }
+    this.selectRegex(regex);
+    this.toggleValidator(this.hasRegex());
+    this._filter?.filterControl.updateValueAndValidity();
   }
 
   private toggleValidator(isActive: boolean): void {

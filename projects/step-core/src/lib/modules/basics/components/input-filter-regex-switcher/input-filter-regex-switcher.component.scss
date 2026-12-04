@@ -1,22 +1,48 @@
 :host {
+  display: block;
+}
+
+.mode-trigger {
+  display: block;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--filter-mode-border);
+  border-radius: 0.4rem;
+  color: var(--filter-mode-color);
+  background: var(--filter-mode-background);
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1.4rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+
+.mode-option[aria-checked='true']:not(:hover):not(:focus) {
+  background: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 7%, transparent));
+}
+
+.mode-choice {
+  display: grid;
+  grid-template-columns: 1.8rem 1fr;
+}
+
+.mode-copy {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
 }
 
-span {
-  font-size: 11px;
-}
-
-mat-slide-toggle {
-  transform: scale(0.8);
-}
-
-.selected {
+.mode-check {
   font-weight: 600;
-  text-decoration: underline;
 }
 
-::ng-deep step-form-field.ng-invalid.ng-touched div.mdc-switch__ripple {
-  display: none;
+.mode-name {
+  font-weight: 600;
+}
+
+.mode-description {
+  font-size: 1.2rem;
 }

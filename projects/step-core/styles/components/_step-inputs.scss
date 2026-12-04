@@ -97,12 +97,6 @@
       }
     }
   }
-
-  & > .form-field-focus-addon {
-    div {
-      background: $highlight-color;
-    }
-  }
 }
 
 @mixin step-form-field($config) {
@@ -121,6 +115,32 @@
     }
   }
 
+  step-input-filter {
+    > step-form-field {
+      position: relative;
+
+      > .form-field-focus-addon.has-focus-addon {
+        position: absolute;
+        inset-block-start: calc(100% + 0.4rem);
+        inset-inline: 0;
+        min-height: 0;
+        z-index: 2;
+      }
+    }
+
+    > .filter-error {
+      display: block;
+      color: $error-color;
+      font-size: 1.2rem;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    &:has(> step-form-field:focus-within, step-input-filter-regex-switcher.menu-open) > .filter-error:not(:empty) {
+      margin-block-start: 2.4rem;
+    }
+  }
+
   step-form-field {
     --form-field-border-radius: 0.8rem;
 
@@ -132,20 +152,23 @@
     & > .form-field-focus-addon {
       display: none;
       &.has-focus-addon {
-        opacity: 0;
-        display: flex;
-        justify-content: flex-end;
-        margin-top: -1.5rem;
-        margin-bottom: 1.5rem;
+        display: block;
+        position: relative;
+        min-height: 2rem;
       }
       & > div {
         position: absolute;
-        background: $primary-color;
-        color: $primary-contrast-color;
-        border-bottom-left-radius: var(--form-field-border-radius);
-        border-bottom-right-radius: var(--form-field-border-radius);
-        padding: 1.5rem 0.7rem 0.5rem 0.7rem;
+        inset-inline-end: 0;
+        visibility: hidden;
+        --filter-mode-border: #{$border-color};
+        --filter-mode-color: #{$primary-color};
+        --filter-mode-background: #{$primary-contrast-color};
       }
+    }
+
+    &:focus-within > .form-field-focus-addon > div,
+    & > .form-field-focus-addon > div:has(.menu-open) {
+      visibility: visible;
     }
 
     & > .label-container {
@@ -251,10 +274,6 @@
             color: $primary-color;
           }
         }
-      }
-
-      & > .form-field-focus-addon {
-        opacity: 1;
       }
     }
 
