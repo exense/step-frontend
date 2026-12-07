@@ -49,6 +49,7 @@
         <step-dynamic-field-complex
           [formControl]="field.control"
           [label]="field.label"
+          [labelError]="field.labelError"
           (labelChange)="updateLabel(field, $event)"
           [canEditLabel]="field.isAdditional"
           [fieldType]="field.fieldType"
@@ -64,6 +65,7 @@
         <step-dynamic-field
           [formControl]="field.control"
           [label]="field.label"
+          [labelError]="field.labelError"
           (labelChange)="updateLabel(field, $event)"
           [canEditLabel]="field.isAdditional"
           [fieldType]="field.fieldType"

@@ -27,7 +27,9 @@ import {
 } from '../../../json-forms';
 import { DynamicValuesUtilsService } from '../../../basics/step-basics.module';
 
-type ObjectField = Omit<JsonFieldMetaData<DynamicValue>, 'key'> & { key?: string };
+type ObjectField = Omit<JsonFieldMetaData<DynamicValue>, 'key'> & { key?: string; labelError?: string };
+
+const NAME_REQUIRED = 'Name is required to save this change.';
 
 @Component({
   selector: 'step-dynamic-field-object-editor',
@@ -46,13 +48,17 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy, 
 
   private lastFormValue?: DynamicFieldObjectValue;
 
+  /* eslint-disable @angular-eslint/prefer-signals -- Preserve the writable inputs of the exported object editor. */
   @Input() primaryFieldsLabel?: string;
   @Input() optionalFieldsLabel?: string;
   @Input() primaryFieldsDescription?: string;
   @Input() optionalFieldsDescription?: string;
   @Input() addFieldBtnLabel?: string;
+  /* eslint-disable step-lint/template-name-inputs -- Nested editors pass both recursive templates through these public inputs. */
   @Input() complexObjectTemplate?: TemplateRef<ComplexFieldContext>;
   @Input() complexArrayTemplate?: TemplateRef<ComplexFieldContext>;
+
+  /* eslint-enable step-lint/template-name-inputs */
 
   @Input() isDisabled?: boolean;
   @Input() schema?: SchemaObjectField;
@@ -61,6 +67,7 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy, 
   @Output() valueChange = new EventEmitter<DynamicFieldObjectValue | undefined>();
 
   @Input() isChildNode = false;
+  /* eslint-enable @angular-eslint/prefer-signals */
 
   protected primaryFields: ObjectField[] = [];
   protected optionalFields: ObjectField[] = [];
@@ -103,14 +110,23 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy, 
   }
 
   protected updateLabel(field: ObjectField, label?: string): void {
-    if (field.label === label) {
+    field.label = label;
+    if (label === field.key && field.key !== undefined) {
+      field.labelError = undefined;
       return;
     }
-    field.label = label;
-    const labelAlreadyUsed = [...this.primaryFields, ...this.optionalFields].some(
-      (input) => input !== field && input.key === label,
-    );
-    field.key = label && !labelAlreadyUsed ? label : undefined;
+
+    if (!label?.trim()) {
+      field.labelError = NAME_REQUIRED;
+      return;
+    }
+    if ([...this.primaryFields, ...this.optionalFields].some((other) => other !== field && other.key === label)) {
+      field.labelError = 'Name already exists. Choose a unique name to save this change.';
+      return;
+    }
+
+    field.labelError = undefined;
+    field.key = label;
     this.updateFieldValue(field, field.control.value);
     this.updatePossibleFieldsToAdd();
   }
@@ -286,6 +302,7 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy, 
       trackId: `track_${v4()}`,
       key: field,
       label: field ?? '',
+      labelError: field === undefined ? NAME_REQUIRED : undefined,
       control,
       ...this.resolveFieldMeta(description, fieldValue, isAdditional),
       isRequired,

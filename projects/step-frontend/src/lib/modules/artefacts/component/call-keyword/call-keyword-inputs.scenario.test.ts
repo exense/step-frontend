@@ -229,6 +229,80 @@ describe('Call Keyword inputs with missing or incomplete schemas', () => {
     expect(displayedInput(reopened, calculation.expression)?.type).toBe('text');
   }));
 
+  it('preserves an object through an invalid rename and saves a corrected name on reopen', fakeAsync(() => {
+    const nested = literal({ items: literal([literal('first'), literal('second')]) });
+    let saved: DynamicValueString | undefined;
+    const save = (argument: DynamicValueString): void => {
+      saved = { ...argument };
+    };
+    let fixture = openKeyword(storedInputs({ details: nested, title: literal('original title') }), { save });
+    let editor = inputEditor(fixture);
+    const name = displayedInput(editor, 'details')!;
+    enterValue(name, 'title');
+    settle(fixture);
+    enterValue(displayedInput(editor, 'original title')!, 'updated title');
+    settle(fixture);
+
+    expect(JSON.parse(saved!.value!)).toEqual({ details: nested, title: literal('updated title') });
+    expect(editor.textContent).toContain('Name already exists');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    fixture.destroy();
+
+    fixture = openKeyword(saved!, { save });
+    editor = inputEditor(fixture);
+    const reopenedName = displayedInput(editor, 'details')!;
+    expect(displayedInput(editor, 'second')).toBeDefined();
+    enterValue(reopenedName, '');
+    settle(fixture);
+    expect(editor.textContent).toContain('Name is required');
+    enterValue(displayedInput(editor, 'updated title')!, 'final title');
+    settle(fixture);
+    expect(JSON.parse(saved!.value!)).toEqual({ details: nested, title: literal('final title') });
+
+    enterValue(reopenedName, 'options');
+    settle(fixture);
+    expect(editor.textContent).not.toContain('Name is required');
+    expect(JSON.parse(saved!.value!)).toEqual({ options: nested, title: literal('final title') });
+    fixture.destroy();
+    const reopened = inputEditor(openKeyword(saved!));
+    expect(displayedInput(reopened, 'options')).toBeDefined();
+    expect(displayedInput(reopened, 'first')).toBeDefined();
+  }));
+
+  it('keeps a new input pending until its name is unique and reopens it with its value', fakeAsync(() => {
+    let saved: DynamicValueString | undefined;
+    const fixture = openKeyword(storedInputs({ title: literal('original title') }), {
+      save(argument): void {
+        saved = { ...argument };
+      },
+    });
+    const editor = inputEditor(fixture);
+    const before = textboxes(editor);
+    button(editor, 'Add input')!.click();
+    settle(fixture);
+    const [name, value] = textboxes(editor).filter((input) => !before.includes(input));
+    expect(editor.textContent).toContain('Name is required');
+    enterValue(value, 'pending value');
+    settle(fixture);
+    enterValue(name, 'title');
+    settle(fixture);
+    expect(editor.textContent).toContain('Name already exists');
+    enterValue(displayedInput(editor, 'original title')!, 'updated title');
+    settle(fixture);
+    expect(JSON.parse(saved!.value!)).toEqual({ title: literal('updated title') });
+
+    enterValue(name, 'subtitle');
+    settle(fixture);
+    expect(editor.textContent).not.toContain('Name already exists');
+    expect(JSON.parse(saved!.value!).subtitle.value).toBe('pending value');
+    fixture.destroy();
+
+    const reopened = inputEditor(openKeyword(saved!));
+    expect(displayedInput(reopened, 'subtitle')).toBeDefined();
+    expect(displayedInput(reopened, 'pending value')).toBeDefined();
+    expect(displayedInput(reopened, 'updated title')).toBeDefined();
+  }));
+
   it('AC-4 offers the add actions for empty objects and arrays without a schema', fakeAsync(() => {
     const editor = inputEditor(openKeyword(storedInputs({ emptyObject: literal({}), emptyArray: literal([]) })));
 
