@@ -1,15 +1,17 @@
-import { Directive, ElementRef, inject, input, OnChanges, OnDestroy, OnInit, signal } from '@angular/core';
+import { Directive, effect, ElementRef, inject, input, OnDestroy, OnInit, signal, untracked } from '@angular/core';
+import { IS_PRINTING } from '@exense/step-core';
 import { ReportRowRenderQueueService } from '../services/report-row-render-queue.service';
 
 @Directive({
   selector: '[stepReportRowRender]',
   exportAs: 'stepReportRowRender',
+  providers: [{ provide: IS_PRINTING, useFactory: () => inject(ReportRowRenderQueueService).isPrinting }],
   host: {
     '[attr.aria-busy]': '!ready()',
     '(pointerdown)': 'capturePendingPress($event)',
   },
 })
-export class ReportRowRenderDirective implements OnChanges, OnInit, OnDestroy {
+export class ReportRowRenderDirective implements OnInit, OnDestroy {
   private readonly _queue = inject(ReportRowRenderQueueService);
   private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly rendered = signal(this._queue.immediate);
@@ -18,8 +20,10 @@ export class ReportRowRenderDirective implements OnChanges, OnInit, OnDestroy {
   readonly selected = input(false);
   readonly ready = this.rendered.asReadonly();
 
-  ngOnChanges(): void {
-    if (this.selected()) this.renderNow();
+  constructor() {
+    effect(() => {
+      if (this.selected()) untracked(() => this.renderNow());
+    });
   }
 
   ngOnInit(): void {

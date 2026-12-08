@@ -169,8 +169,6 @@ describe('Report row details', () => {
 
     fixture.componentRef.setInput('selected', 3);
     fixture.detectChanges();
-    tick(180);
-    fixture.detectChanges();
     expect(details()).toEqual(['Details 0', 'Details 1', 'Details 3']);
 
     // A refresh replaces a row after it enters the viewport but before its batch runs.

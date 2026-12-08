@@ -283,9 +283,6 @@ export class AltExecutionProgressComponent
   protected readonly _isIdeMode = inject(IDE_MODE);
 
   private isTreeInitialized = false;
-  private initialTreeLoadPending = true;
-  private previousTreeProgressExecutionId?: string;
-  private previousTreeProgressRange?: TimeRangeSelection;
   private readonly treeInProgressInternal$ = new BehaviorSubject(false);
   readonly treeInProgress$ = this.treeInProgressInternal$.asObservable();
   private initialErrorsLoadPending = true;
@@ -785,27 +782,38 @@ export class AltExecutionProgressComponent
   }
 
   private setupTreeRefresh(): void {
-    const refresh$ = combineLatest([this.execution$, this.timeRangeSelection$]).pipe(
-      debounceTime(200),
-      map(([execution, timeRangeSelection]) => ({ execution, timeRangeSelection })),
+    const treeContext$ = this.activeExecution$.pipe(
+      switchMap(({ execution$, timeRangeSelectionChange$ }) =>
+        timeRangeSelectionChange$.pipe(
+          // The tree API uses the resolved bounds even when the picker reuses a relative option.
+          map(
+            ({ type, absoluteSelection }): TimeRangeSelection =>
+              type === 'FULL' ? { type } : { type: 'ABSOLUTE', absoluteSelection },
+          ),
+          distinctUntilChanged((a, b) => this._dateUtils.areTimeRangeSelectionsEquals(a, b)),
+          map((timeRangeSelection) => ({ execution$, timeRangeSelection })),
+        ),
+      ),
+      tap(() => this._aggregatedTreeWidgetState.unload()),
     );
-    this._refreshActivityService
-      .isActive$(AltExecutionRefreshActivity.TREE)
+    const treeActive$ = this._refreshActivityService.isActive$(AltExecutionRefreshActivity.TREE);
+    combineLatest([treeContext$, treeActive$])
       .pipe(
-        switchMap((active) => (active ? refresh$ : of(undefined))),
+        switchMap(([{ execution$, timeRangeSelection }, active]) =>
+          active
+            ? execution$.pipe(
+                debounceTime(200),
+                map((execution) => ({ execution, timeRangeSelection })),
+                // Cancel the previous request before waiting for the new context to settle.
+                startWith(undefined),
+              )
+            : of(undefined),
+        ),
         smartSwitchMap(
-          (curr, prev) => {
-            return (
-              !curr ||
-              curr.execution.id !== prev?.execution?.id ||
-              !this._dateUtils.areTimeRangeSelectionsEquals(curr.timeRangeSelection, prev?.timeRangeSelection)
-            );
-          },
+          (request, previous) => !request || !previous,
           (request) => {
             if (!request) {
               this._treeLoader.cancel();
-              this._aggregatedTreeWidgetState.unload();
-              this.initialTreeLoadPending = true;
               return EMPTY;
             }
             const { execution, timeRangeSelection } = request;
@@ -814,7 +822,7 @@ export class AltExecutionProgressComponent
               return of({ aggregatedReportView: undefined, partialTreeRootNodeId: undefined });
             }
             return defer(() => {
-              const displayProgress = this.shouldDisplayTreeProgress(execution, timeRangeSelection);
+              const displayProgress = !this._aggregatedTreeWidgetState.isInitialized();
               if (displayProgress) {
                 this.treeInProgressInternal$.next(true);
               }
@@ -853,19 +861,6 @@ export class AltExecutionProgressComponent
       .subscribe(() => {
         this._aggregatedTreeWidgetState.searchCtrl.setValue('');
       });
-  }
-
-  private shouldDisplayTreeProgress(execution: Execution | undefined, range: TimeRangeSelection): boolean {
-    const displayProgress =
-      this.initialTreeLoadPending ||
-      this.previousTreeProgressExecutionId !== execution?.id ||
-      !this._dateUtils.areTimeRangeSelectionsEquals(this.previousTreeProgressRange, range);
-
-    this.initialTreeLoadPending = false;
-    this.previousTreeProgressExecutionId = execution?.id;
-    this.previousTreeProgressRange = range;
-
-    return displayProgress;
   }
 
   private shouldDisplayErrorsProgress(execution: Execution | undefined, range: TimeRangeSelection): boolean {

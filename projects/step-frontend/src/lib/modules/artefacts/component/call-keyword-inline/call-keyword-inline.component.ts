@@ -7,6 +7,7 @@ import {
   BaseInlineArtefactComponent,
   DynamicValueString,
   DynamicValuesUtilsService,
+  IS_PRINTING,
 } from '@exense/step-core';
 import { KeywordArtefact } from '../../types/keyword.artefact';
 import { KeywordReportNode } from '../../types/keyword.report-node';
@@ -23,6 +24,7 @@ import { hasAltExecutionReportDetail } from '../../../execution/shared/alt-execu
   standalone: false,
 })
 export class CallKeywordInlineComponent extends BaseInlineArtefactComponent<KeywordArtefact, KeywordReportNode> {
+  protected readonly _isPrinting = inject(IS_PRINTING, { optional: true });
   private _artefactInlineUtils = inject(ArtefactInlineItemUtilsService);
   private _dynamicValueUtils = inject(DynamicValuesUtilsService);
   private _itemsBuilderService = inject(ArtefactInlineItemsBuilderService);

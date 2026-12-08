@@ -54,12 +54,12 @@ jest.mock('../../../timeseries/modules/_common/types/uPlot', () => ({
 }));
 
 describe('Aggregate tree on demand', () => {
-  it('cancels a hidden tree and opens the drilldown with the latest range after polling resumes', fakeAsync(() => {
+  it('keeps the current test case available on return and waits for a fresh tree after a range change', fakeAsync(() => {
     const execution = new BehaviorSubject({ id: 'execution', status: 'RUNNING' });
     const selection = new BehaviorSubject<TimeRangeSelection>({ type: 'FULL' });
     const routeData = new Subject<Data>();
     const report = (name: string): AggregatedReport => ({
-      aggregatedReportView: { artefact: { id: 'root', _class: 'Sequence', attributes: { name } } },
+      aggregatedReportView: { artefact: { id: 'root', _class: 'TestCase', attributes: { name } } },
     });
     const pending = new Subject<AggregatedReport>();
     const latest = new Subject<AggregatedReport>();
@@ -99,11 +99,15 @@ describe('Aggregate tree on demand', () => {
         { provide: ActiveExecutionsService, useValue: { hasExecution: () => true } },
         {
           provide: AugmentedExecutionsService,
-          useValue: { getFullAggregatedReportView: fullTree, getAggregatedReportView: rangedTree },
+          useValue: {
+            getFullAggregatedReportView: fullTree,
+            getAggregatedReportView: rangedTree,
+            getFlatAggregatedReportView: () => of({ aggregatedReportViews: [] }),
+          },
         },
         {
           provide: AugmentedControllerService,
-          useValue: { createDataSource: () => ({ sharable: () => ({ destroy: jest.fn() }) }) },
+          useValue: { createDataSource: () => ({ sharable: () => ({ reload: jest.fn(), destroy: jest.fn() }) }) },
         },
         { provide: DashboardUrlParamsService, useValue: { patchUrlParams: jest.fn() } },
         { provide: GridEditableService, useValue: { editMode: signal(false) } },
@@ -139,9 +143,15 @@ describe('Aggregate tree on demand', () => {
     tick(250);
     expect(pending.observed).toBe(true);
 
+    // The report guard runs before the layout exposes its Test Cases widget.
+    activity.setupReportRefreshActivity();
+    activity.setupReportRefreshActivity(true);
+    expect(tree.findNodesByArtefactId('root').map((node) => node.id)).toEqual([nodeId]);
+
     activity.setupRefreshActivity();
     const range = { from: 100, to: 200 };
     selection.next({ type: 'ABSOLUTE', absoluteSelection: range });
+    expect(tree.findNodesByArtefactId('root')).toEqual([]);
     execution.next({ ...execution.value });
     tick(500);
     expect(pending.observed).toBe(false);
@@ -168,5 +178,20 @@ describe('Aggregate tree on demand', () => {
     drilldown.detectChanges();
     expect(iterations()?.node?.name).toBe('Latest result');
     expect(iterations()?.partialTreeRootNodeId).toBe('current-subtree');
+
+    const relative: TimeRangeSelection = {
+      type: 'RELATIVE',
+      relativeSelection: { timeInMs: 100 },
+      absoluteSelection: range,
+    };
+    rangedTree.mockReturnValue(of(report('Relative window')));
+    selection.next(relative);
+    tick(250);
+    expect(rangedTree).toHaveBeenLastCalledWith('execution', { range });
+    // The picker can reuse a relative option and replace its resolved bounds.
+    relative.absoluteSelection = { from: 200, to: 300 };
+    selection.next(relative);
+    tick(250);
+    expect(rangedTree).toHaveBeenLastCalledWith('execution', { range: relative.absoluteSelection });
   }));
 });

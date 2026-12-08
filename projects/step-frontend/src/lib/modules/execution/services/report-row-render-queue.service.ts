@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, ElementRef, inject, Injectable, NgZone, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, ElementRef, inject, Injectable, NgZone, OnDestroy, signal } from '@angular/core';
 import { VIEW_MODE, ViewMode } from '../shared/view-mode';
 
 const ROWS_PER_FRAME = 6;
@@ -11,6 +11,9 @@ export class ReportRowRenderQueueService implements OnDestroy {
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _changeDetector = inject(ChangeDetectorRef);
   readonly immediate = inject(VIEW_MODE, { optional: true }) === ViewMode.PRINT;
+
+  private readonly printing = signal(this.immediate);
+  readonly isPrinting = this.printing.asReadonly();
 
   private readonly pending = new Map<HTMLElement, () => void>();
   private readonly nearViewport = new Set<HTMLElement>();
@@ -30,6 +33,7 @@ export class ReportRowRenderQueueService implements OnDestroy {
     this.visibilityObserver = this._zone.runOutsideAngular(() => {
       const signal = this.windowListeners.signal;
       window.addEventListener('beforeprint', this.renderForPrint, { signal });
+      window.addEventListener('afterprint', () => this.printing.set(false), { signal });
       window.addEventListener('pointerup', this.endPress, { capture: true, signal });
       window.addEventListener('pointercancel', this.endPress, { capture: true, signal });
       window.addEventListener('blur', this.endPress, { signal });
@@ -78,7 +82,8 @@ export class ReportRowRenderQueueService implements OnDestroy {
   }
 
   private readonly renderForPrint = (): void => {
-    if (!this.pending.size || !this.hasLayout()) return;
+    if (!this.hasLayout()) return;
+    this.printing.set(true);
     for (const element of this.pending.keys()) this.renderRow(element);
     this._changeDetector.detectChanges();
   };
