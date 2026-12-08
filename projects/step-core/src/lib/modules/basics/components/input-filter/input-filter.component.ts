@@ -31,10 +31,11 @@ export class InputFilterComponent extends BaseFilterComponent<string> implements
   protected readonly fieldMessage = computed(() => {
     const useRegexSwitcher = this.useRegexSwitcher();
     const invalidMessage = this.invalidFilterMessage();
+    const serverError = this.regexSwitcher()?.serverError?.();
     if (useRegexSwitcher && invalidMessage === 'Invalid regular expression') {
       return 'Invalid regular expression. Showing the last valid results.';
     }
-    return invalidMessage;
+    return invalidMessage || serverError || '';
   });
 
   override ngOnInit(): void {

@@ -1,3 +1,4 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideLocationMocks } from '@angular/common/testing';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
@@ -5,7 +6,12 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { TableApiWrapperService, TableRequestData, TableResponseGeneric } from '../../client/step-client-module';
+import {
+  provideTestStepApi,
+  TableApiWrapperService,
+  TableRequestData,
+  TableResponseGeneric,
+} from '../../client/step-client-module';
 import { StepBasicsModule } from '../basics/step-basics.module';
 import { MemoryStorage } from '../basics/types/memory-storage';
 import { LOCAL_STORAGE, MEMORY_STORAGE, SESSION_STORAGE } from '../basics/types/storage.token';
@@ -232,6 +238,8 @@ describe('SED-3233 remote table text filter acceptance', () => {
           { path: 'custom', component: ExecutionFilterAcceptanceTable, data: { source: 'custom' } },
           { path: 'details', component: ExecutionDetailsPage },
         ]),
+        provideTestStepApi(),
+        provideHttpClientTesting(),
         provideLocationMocks(),
         provideNoopAnimations(),
         { provide: SESSION_STORAGE, useFactory: () => new MemoryStorage() },
@@ -288,6 +296,29 @@ describe('SED-3233 remote table text filter acceptance', () => {
     expect(textbox('Description').value).toBe('[');
     expect(fieldFeedback('Description')).not.toMatch(/invalid|rejected|error|last valid/i);
     expect(visible('Description')).toEqual(['Build [draft']);
+
+    search('Description', 'Stable');
+    selectMode('Description', 'Regex');
+    selectMode('User', 'Regex');
+    search('User', 'other');
+    expect(visible('Description')).toEqual(['Stable']);
+    const tableApi = TestBed.runInInjectionContext(() => new TableApiWrapperService());
+    requestTable.mockImplementationOnce((...args: Parameters<TableApiWrapperService['requestTable']>) =>
+      tableApi.requestTable<ExecutionRow>(...args),
+    );
+    search('Description', 'Suite');
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne('rest/table/executions?includeGlobalEntities=true')
+      .flush('ERROR: invalid regular expression', { status: 500, statusText: 'Internal Server Error' });
+    settle();
+    http.verify();
+    expect(visible('Description')).toEqual(['Stable']);
+    expectRegexFeedback('Description');
+    expect(fieldFeedback('User')).not.toMatch(/invalid|rejected|error/i);
+    selectMode('Description', 'Text');
+    expect(visible('Description')).toEqual(['Suite 2\\3 report', 'Suite 23 report']);
+    expect(fieldFeedback('Description')).not.toMatch(/invalid|rejected|error/i);
   }));
 
   it('AC-5 restores both raw inputs, modes and rows after navigation and from a shared link alone', fakeAsync(() => {
@@ -306,7 +337,7 @@ describe('SED-3233 remote table text filter acceptance', () => {
     };
     const sharedLink = router.url;
     expect(router.parseUrl(sharedLink).queryParams).toMatchObject({
-      tq_description: 'r[(day 2]',
+      tq_description: 'txt[(day 2]',
       tq_user: 'rx[^(a.b|other)$]',
     });
     expectRestoredFilters();
@@ -336,6 +367,15 @@ describe('SED-3233 remote table text filter acceptance', () => {
     storage.clear();
     navigate(`/remote?tq_user=${encodeURIComponent('r[a.b]')}`);
     expect(textbox('User').value).toBe(pattern);
+    expect(visible('User')).toEqual(['a.b', 'A-B']);
+    expectMode('User', 'Regex');
+
+    navigate(`/remote?tq_user=${encodeURIComponent('r[(a.b)]')}`);
+    expect(textbox('User').value).toBe('(a.b)');
+    expect(visible('User')).toEqual(['a.b', 'A-B']);
+    expectMode('User', 'Regex');
+
+    navigate(`/remote?tq_user=${encodeURIComponent('txt[a.b]')}`);
     expect(visible('User')).toEqual(['a.b']);
     expectMode('User', 'Text');
 

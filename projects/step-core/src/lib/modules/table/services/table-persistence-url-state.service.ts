@@ -12,6 +12,7 @@ import {
 } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TABLE_PERSISTENCE_URL_PARAMS_SERIALIZERS } from './table-persistence-url-params-serializer.token';
+import { ArrayFilterCondition } from '../shared/array-filter-condition';
 import { FilterCondition } from '../shared/filter-condition';
 import { TextFilterCondition, TextFilterConditionSource } from '../shared/text-filter-condition';
 import { QUERY_PARAMS_CLEANUP_NAVIGATION } from '../../routing/injectables/navigator-query-params-cleanup.service';
@@ -146,7 +147,7 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
     this.unconnectedUrlFilters.delete(column);
     const currentValue = search[column];
     const urlSource = urlFilter?.value === currentValue ? urlFilter?.source : undefined;
-    if (kind === 'array' && urlSource) {
+    if (kind === 'array' && urlSource && !(currentValue instanceof ArrayFilterCondition)) {
       const restoredSearch = { ...search };
       delete restoredSearch[column];
       return restoredSearch;
@@ -161,8 +162,11 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
         }
         return restoredSearch;
       }
-      if (this.canStoreSearch && this.isLegacyRegex(currentValue)) {
-        this.setUrlSearch(search);
+      if (this.isLegacyRegex(currentValue)) {
+        return {
+          ...search,
+          [column]: this._filterConditionFactory.textFilterCondition({ value: currentValue.value, mode: 'regex' }),
+        };
       }
     }
     return search;
@@ -191,7 +195,7 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
   private setUrlSearch(search: Record<string, SearchValue>): void {
     const tableQueryParams = Object.entries(search).reduce((res, [key, searchValue]) => {
       const urlKey = this.getUrlKey(key);
-      const urlValue = this.convertToUrlValue(key, searchValue);
+      const urlValue = this.convertToUrlValue(searchValue);
       if (urlValue) {
         res[urlKey] = urlValue;
       }
@@ -202,18 +206,10 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
     this.scheduleUrlUpdate();
   }
 
-  private convertToUrlValue(column: string, searchValue: SearchValue): string {
+  private convertToUrlValue(searchValue: SearchValue): string {
     if (searchValue instanceof TextFilterCondition && !searchValue.isEmpty()) {
       const { value, mode } = searchValue.sourceObject;
-      if (mode === 'regex') {
-        return `rx[${value}]`;
-      }
-      if (!value.startsWith('(') || !value.endsWith(')')) {
-        return `r[${value}]`;
-      }
-    }
-    if (this.columnFilters.get(column)?.kind === 'text' && this.isLegacyRegex(searchValue)) {
-      return `rx[${searchValue.value}]`;
+      return mode === 'regex' ? `rx[${value}]` : `txt[${value}]`;
     }
     const serializer = this._urlParamsSerializers.find((item) => item.isValueMatchForSerialize(searchValue))!;
 
@@ -225,10 +221,10 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
       return undefined;
     }
     const decoded = this.deserializeUrlParam(value);
-    const source = this.getCompactTextFilterSource(value, decoded);
+    const source = this.getCompactTextFilterSource(value);
     const kind = this.columnFilters.get(column)?.kind;
     if (kind === 'array' && (source || decoded instanceof TextFilterCondition)) {
-      return undefined;
+      return decoded instanceof ArrayFilterCondition ? decoded : undefined;
     }
     if (!source) {
       return decoded;
@@ -246,15 +242,18 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
     return deserialized instanceof FilterCondition ? this._filterConditionFactory.create(deserialized) : deserialized;
   }
 
-  private getCompactTextFilterSource(value: string, decoded?: SearchValue): TextFilterConditionSource | undefined {
+  private getCompactTextFilterSource(value: string): TextFilterConditionSource | undefined {
     if (!value.endsWith(']')) {
       return undefined;
     }
     if (value.startsWith('rx[')) {
       return { value: value.slice(3, -1), mode: 'regex' };
     }
-    if (value.startsWith('r[') && this.isLegacyRegex(decoded)) {
-      return { value: decoded.value, mode: 'text' };
+    if (value.startsWith('txt[')) {
+      return { value: value.slice(4, -1), mode: 'text' };
+    }
+    if (value.startsWith('r[')) {
+      return { value: value.slice(2, -1), mode: 'regex' };
     }
     return undefined;
   }

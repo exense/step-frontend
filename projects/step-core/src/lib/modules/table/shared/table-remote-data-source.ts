@@ -1,10 +1,12 @@
 import { CollectionViewer } from '@angular/cdk/collections';
+import { signal, untracked } from '@angular/core';
 import {
   BehaviorSubject,
   catchError,
   concat,
   debounceTime,
   distinctUntilChanged,
+  EMPTY,
   filter,
   finalize,
   map,
@@ -31,6 +33,13 @@ import { TableDataSource, TableFilterOptions, TableGetDataOptions } from './tabl
 import { SearchValue } from './search-value';
 import { FilterCondition } from './filter-condition';
 import { RequestContainer } from '../types/request-container';
+import { TableRegexError } from '../../../client/table/shared/table-regex-error';
+import { TextFilterCondition } from './text-filter-condition';
+
+interface RemoteTableRequest extends RequestContainer<TableRequestData> {
+  regexPatterns?: ReadonlyMap<string, string>;
+  filterContext?: string;
+}
 
 export class TableRequestInternal {
   columns: string[];
@@ -128,10 +137,18 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   private isSkipOngoingRequest?: boolean;
   private currentRequestTerminator$?: Subject<void>;
   private requestRef$?: Observable<TableResponseGeneric<T> | null>;
-  private _request$ = new BehaviorSubject<RequestContainer<TableRequestData> | undefined>(undefined);
+  private lastSuccess?: { query: RemoteTableRequest; response: TableResponseGeneric<T> };
+  private readonly regexRejection = signal<
+    { request?: TableRequestData; columns: Set<string>; message: string } | undefined
+  >(undefined);
+  private _request$ = new BehaviorSubject<RemoteTableRequest | undefined>(undefined);
   private _response$: Observable<TableResponseGeneric<T> | null | undefined> = this._request$.pipe(
     tap((x) => {
       this.isSkipOngoingRequest = false;
+      const rejection = untracked(this.regexRejection);
+      if (rejection && rejection.request !== x?.request) {
+        this.regexRejection.set(undefined);
+      }
     }),
     filter((x) => !!x),
     tap((x) => {
@@ -233,6 +250,8 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   }
 
   destroy(): void {
+    this.lastSuccess = undefined;
+    this.regexRejection.set(undefined);
     this.inProgressInternal$.complete();
     this._request$.complete();
     this._terminator$.next();
@@ -247,10 +266,45 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     this.requestRef$ = undefined;
   }
 
-  private doRequest({ request }: RequestContainer<TableRequestData>): Observable<TableResponseGeneric<T> | null> {
-    return this._rest
-      .requestTable<T>(this.tableId, request!, this._options?.includeGlobalEntities)
-      .pipe(catchError((err) => of(null)));
+  getRegexFilterError(column: string): string | undefined {
+    const rejection = this.regexRejection();
+    return rejection?.columns.has(column) ? rejection.message : undefined;
+  }
+
+  private doRequest(query: RemoteTableRequest): Observable<TableResponseGeneric<T> | null> {
+    const options = query.regexPatterns?.size
+      ? { includeGlobalEntities: this._options?.includeGlobalEntities, handleRegexErrors: true }
+      : this._options?.includeGlobalEntities;
+    return this._rest.requestTable<T>(this.tableId, query.request!, options).pipe(
+      tap((response) => {
+        this.lastSuccess = { query, response };
+        this.regexRejection.set(undefined);
+      }),
+      catchError((error: unknown) => {
+        if (query.request !== this._request$.value?.request) {
+          return EMPTY;
+        }
+        if (!query.regexPatterns?.size || !(error instanceof TableRegexError)) {
+          this.lastSuccess = undefined;
+          this.regexRejection.set(undefined);
+          return of(null);
+        }
+        const previous = this.lastSuccess?.query.filterContext === query.filterContext ? this.lastSuccess : undefined;
+        const patterns = [...query.regexPatterns];
+        const changed = patterns.filter(([column, pattern]) => previous?.query.regexPatterns?.get(column) !== pattern);
+        const columns = new Set((changed.length ? changed : patterns).map(([column]) => column));
+        const errorMessage =
+          columns.size === 1
+            ? 'The server rejected the regular expression.'
+            : 'The server rejected one of these regular expressions.';
+        this.regexRejection.set({
+          request: query.request,
+          columns,
+          message: previous ? `${errorMessage} Showing the last valid results.` : errorMessage,
+        });
+        return of(previous?.response ?? null);
+      }),
+    );
   }
 
   private createInternalRequestObject({ params, filter, search }: TableFilterOptions = {}): TableRequestInternal {
@@ -326,7 +380,25 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     }
 
     const request = convertTableRequest(tableRequest);
-    this._request$.next({ request, isForce: isForceOptions, hideProgress, immediateHideProgress });
+    const regexPatterns = new Map<string, string>();
+    const otherFilters: Record<string, SearchValue> = {};
+    for (const [column, condition] of Object.entries({ ...search, ...this.filters })) {
+      if (condition instanceof TextFilterCondition) {
+        if (condition.sourceObject.mode === 'regex' && !condition.isEmpty()) {
+          regexPatterns.set(column, condition.sourceObject.value);
+        }
+      } else {
+        otherFilters[column] = condition;
+      }
+    }
+    this._request$.next({
+      request,
+      isForce: isForceOptions,
+      hideProgress,
+      immediateHideProgress,
+      regexPatterns,
+      filterContext: JSON.stringify([params, filter, otherFilters]),
+    });
   }
 
   setColumnMap(key: string, value: string): void {

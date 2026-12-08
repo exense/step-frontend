@@ -80,6 +80,15 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
     return useRegex ?? selectedRegex ?? !canSwitch;
   });
 
+  readonly serverError = computed(() => {
+    const dataSource = this._tableDatasource?.dataSource();
+    const canSwitch = this.canSwitch();
+    const isRegex = this.isRegex();
+    return canSwitch && isRegex && dataSource instanceof TableRemoteDataSource
+      ? dataSource.getRegexFilterError(this._searchCol!.searchColumnName)
+      : undefined;
+  });
+
   readonly hasRegex = computed(() => {
     const isRegex = this.isRegex();
     const createCondition = this.createConditionFn();
