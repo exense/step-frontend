@@ -4,8 +4,6 @@ import { filter, merge, Observable, of } from 'rxjs';
 import { BaseFilterComponent } from '../base-filter/base-filter.component';
 import { FilterRegexSwitcherService } from '../../injectables/filter-regex-switcher.service';
 
-let nextFilterErrorId = 0;
-
 @Component({
   selector: 'step-input-filter',
   templateUrl: './input-filter.component.html',
@@ -23,19 +21,14 @@ export class InputFilterComponent extends BaseFilterComponent<string> implements
 
   private readonly _injector = inject(Injector);
   private readonly regexSwitcher = signal<FilterRegexSwitcherService | null>(null);
-  protected readonly errorId = `step-input-filter-error-${nextFilterErrorId++}`;
   protected readonly useRegexSwitcher = computed(() => {
     const switcher = this.regexSwitcher();
     return switcher?.canSwitch?.() ?? !!switcher;
   });
-  protected readonly fieldMessage = computed(() => {
-    const useRegexSwitcher = this.useRegexSwitcher();
-    const invalidMessage = this.invalidFilterMessage();
-    const serverError = this.regexSwitcher()?.serverError?.();
-    if (useRegexSwitcher && invalidMessage === 'Invalid regular expression') {
-      return 'Invalid regular expression. Showing the last valid results.';
-    }
-    return invalidMessage || serverError || '';
+  protected readonly isInvalid = computed(() => {
+    const localError = this.invalidFilterMessage();
+    const serverRejected = this.regexSwitcher()?.serverRejected?.();
+    return !!localError || !!serverRejected;
   });
 
   override ngOnInit(): void {

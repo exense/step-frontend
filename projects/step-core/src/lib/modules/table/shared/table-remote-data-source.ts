@@ -137,12 +137,11 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   private isSkipOngoingRequest?: boolean;
   private currentRequestTerminator$?: Subject<void>;
   private requestRef$?: Observable<TableResponseGeneric<T> | null>;
-  private lastSuccess?: { query: RemoteTableRequest; response: TableResponseGeneric<T> };
-  private readonly regexRejection = signal<
-    { request?: TableRequestData; columns: Set<string>; message: string } | undefined
-  >(undefined);
+  private lastSuccessfulQuery?: RemoteTableRequest;
+  private readonly invalidRegexFilterCount$ = new BehaviorSubject(0);
+  private readonly regexRejection = signal<{ request?: TableRequestData; columns: Set<string> } | undefined>(undefined);
   private _request$ = new BehaviorSubject<RemoteTableRequest | undefined>(undefined);
-  private _response$: Observable<TableResponseGeneric<T> | null | undefined> = this._request$.pipe(
+  private readonly remoteResponses$ = this._request$.pipe(
     tap((x) => {
       this.isSkipOngoingRequest = false;
       const rejection = untracked(this.regexRejection);
@@ -188,6 +187,19 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
       );
 
       return isProgressTriggered ? concat(of(undefined), this.requestRef$) : this.requestRef$;
+    }),
+  );
+  private readonly _response$ = this.invalidRegexFilterCount$.pipe(
+    map((count) => count > 0),
+    distinctUntilChanged(),
+    switchMap((invalid) => {
+      if (!invalid) {
+        return this.remoteResponses$;
+      }
+      this.terminateCurrentRequest();
+      this.isSkipOngoingRequest = false;
+      this.inProgressInternal$.next(false);
+      return of(null);
     }),
     startWith(undefined),
     shareReplay(1),
@@ -249,8 +261,14 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     return this;
   }
 
+  registerInvalidRegexFilter(): () => void {
+    this.invalidRegexFilterCount$.next(this.invalidRegexFilterCount$.value + 1);
+    return () => this.invalidRegexFilterCount$.next(this.invalidRegexFilterCount$.value - 1);
+  }
+
   destroy(): void {
-    this.lastSuccess = undefined;
+    this.invalidRegexFilterCount$.complete();
+    this.lastSuccessfulQuery = undefined;
     this.regexRejection.set(undefined);
     this.inProgressInternal$.complete();
     this._request$.complete();
@@ -266,9 +284,8 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
     this.requestRef$ = undefined;
   }
 
-  getRegexFilterError(column: string): string | undefined {
-    const rejection = this.regexRejection();
-    return rejection?.columns.has(column) ? rejection.message : undefined;
+  isRegexFilterRejected(column: string): boolean {
+    return this.regexRejection()?.columns.has(column) ?? false;
   }
 
   private doRequest(query: RemoteTableRequest): Observable<TableResponseGeneric<T> | null> {
@@ -276,8 +293,8 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
       ? { includeGlobalEntities: this._options?.includeGlobalEntities, handleRegexErrors: true }
       : this._options?.includeGlobalEntities;
     return this._rest.requestTable<T>(this.tableId, query.request!, options).pipe(
-      tap((response) => {
-        this.lastSuccess = { query, response };
+      tap(() => {
+        this.lastSuccessfulQuery = query;
         this.regexRejection.set(undefined);
       }),
       catchError((error: unknown) => {
@@ -285,24 +302,17 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
           return EMPTY;
         }
         if (!query.regexPatterns?.size || !(error instanceof TableRegexError)) {
-          this.lastSuccess = undefined;
+          this.lastSuccessfulQuery = undefined;
           this.regexRejection.set(undefined);
           return of(null);
         }
-        const previous = this.lastSuccess?.query.filterContext === query.filterContext ? this.lastSuccess : undefined;
+        const previous =
+          this.lastSuccessfulQuery?.filterContext === query.filterContext ? this.lastSuccessfulQuery : undefined;
         const patterns = [...query.regexPatterns];
-        const changed = patterns.filter(([column, pattern]) => previous?.query.regexPatterns?.get(column) !== pattern);
+        const changed = patterns.filter(([column, pattern]) => previous?.regexPatterns?.get(column) !== pattern);
         const columns = new Set((changed.length ? changed : patterns).map(([column]) => column));
-        const errorMessage =
-          columns.size === 1
-            ? 'The server rejected the regular expression.'
-            : 'The server rejected one of these regular expressions.';
-        this.regexRejection.set({
-          request: query.request,
-          columns,
-          message: previous ? `${errorMessage} Showing the last valid results.` : errorMessage,
-        });
-        return of(previous?.response ?? null);
+        this.regexRejection.set({ request: query.request, columns });
+        return of(null);
       }),
     );
   }

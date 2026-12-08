@@ -219,16 +219,6 @@ describe('SED-3233 remote table text filter acceptance', () => {
     return [cell.textContent ?? '', ...descriptions].join(' ').replace(/\s+/g, ' ').trim();
   }
 
-  function expectRegexFeedback(column: Column): void {
-    const feedback = fieldFeedback(column);
-    expect(feedback).toMatch(
-      /(?:invalid|reject|unsupported|error).*(?:regex|regular expression)|(?:regex|regular expression).*(?:invalid|reject|unsupported|error)/i,
-    );
-    expect(feedback).toMatch(
-      /(?:last valid|last successful|previous).*(?:results|rows)|(?:results|rows).*(?:last valid|last successful|previous)/i,
-    );
-  }
-
   beforeEach(fakeAsync(() => {
     requestTable.mockClear();
     TestBed.configureTestingModule({
@@ -285,14 +275,21 @@ describe('SED-3233 remote table text filter acceptance', () => {
     expect(visible('User')).toEqual(['a.b']);
   }));
 
-  it('AC-4 keeps the last rows and recovers from an invalid pattern on /remote', fakeAsync(() => {
+  it('AC-4 shows no rows or error message for an invalid regex and recovers in Text mode', fakeAsync(() => {
     navigate(`/remote?tq_description=${encodeURIComponent('rx[Stable]')}`);
     expect(visible('Description')).toEqual(['Stable']);
+    const requestsBeforeInvalid = requestTable.mock.calls.length;
     search('Description', '[');
     expect(textbox('Description').value).toBe('[');
-    expect(visible('Description')).toEqual(['Stable']);
-    expectRegexFeedback('Description');
+    expect(requestTable.mock.calls.length).toBe(requestsBeforeInvalid);
+    expect(visible('Description')).toEqual([]);
+    expect(textbox('Description').getAttribute('aria-invalid')).toBe('true');
+    expect(fieldFeedback('Description')).not.toMatch(/invalid|rejected|error|last valid/i);
+    selectMode('User', 'Regex');
+    search('User', '(');
     selectMode('Description', 'Text');
+    expect(visible('Description')).toEqual([]);
+    search('User', '');
     expect(textbox('Description').value).toBe('[');
     expect(fieldFeedback('Description')).not.toMatch(/invalid|rejected|error|last valid/i);
     expect(visible('Description')).toEqual(['Build [draft']);
@@ -313,12 +310,20 @@ describe('SED-3233 remote table text filter acceptance', () => {
       .flush('ERROR: invalid regular expression', { status: 500, statusText: 'Internal Server Error' });
     settle();
     http.verify();
-    expect(visible('Description')).toEqual(['Stable']);
-    expectRegexFeedback('Description');
-    expect(fieldFeedback('User')).not.toMatch(/invalid|rejected|error/i);
+    expect(visible('Description')).toEqual([]);
+    expect(textbox('Description').getAttribute('aria-invalid')).toBe('true');
+    expect(fieldFeedback('Description')).not.toMatch(/invalid|rejected|error|last valid/i);
+    expect(textbox('User').getAttribute('aria-invalid')).toBeNull();
     selectMode('Description', 'Text');
     expect(visible('Description')).toEqual(['Suite 2\\3 report', 'Suite 23 report']);
     expect(fieldFeedback('Description')).not.toMatch(/invalid|rejected|error/i);
+
+    selectMode('Description', 'Regex');
+    search('Description', 'no such execution');
+    expect(visible('Description')).toEqual([]);
+    expect(textbox('Description').getAttribute('aria-invalid')).toBeNull();
+    search('Description', 'Stable');
+    expect(visible('Description')).toEqual(['Stable']);
   }));
 
   it('AC-5 restores both raw inputs, modes and rows after navigation and from a shared link alone', fakeAsync(() => {

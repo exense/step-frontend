@@ -127,18 +127,6 @@
         z-index: 2;
       }
     }
-
-    > .filter-error {
-      display: block;
-      color: $error-color;
-      font-size: 1.2rem;
-      line-height: 1.4;
-      overflow-wrap: anywhere;
-    }
-
-    &:has(> step-form-field:focus-within, step-input-filter-regex-switcher.menu-open) > .filter-error:not(:empty) {
-      margin-block-start: 2.4rem;
-    }
   }
 
   step-form-field {

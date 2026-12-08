@@ -1,11 +1,5 @@
-<step-form-field [matTooltip]="useRegexSwitcher() ? '' : fieldMessage()">
-  <input
-    #filterInput
-    type="text"
-    [formControl]="filterControl"
-    [attr.aria-invalid]="fieldMessage() ? 'true' : null"
-    [attr.aria-describedby]="useRegexSwitcher() && fieldMessage() ? errorId : null"
-  />
+<step-form-field [matTooltip]="useRegexSwitcher() ? '' : invalidFilterMessage()">
+  <input #filterInput type="text" [formControl]="filterControl" [attr.aria-invalid]="isInvalid() ? 'true' : null" />
   @if (useRegexSwitcher()) {
     <step-form-field-focus-addon>
       <step-input-filter-regex-switcher
@@ -15,6 +9,3 @@
     </step-form-field-focus-addon>
   }
 </step-form-field>
-@if (useRegexSwitcher()) {
-  <span class="filter-error" [id]="errorId" aria-live="polite">{{ fieldMessage() }}</span>
-}

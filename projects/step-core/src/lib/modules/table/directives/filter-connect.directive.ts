@@ -10,6 +10,7 @@ import {
   OnDestroy,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { BaseFilterComponent, FilterRegexSwitcherService, isRegexValidator } from '../../basics/step-basics.module';
 import { InputFilterComponent } from '../../basics/components/input-filter/input-filter.component';
@@ -80,13 +81,26 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
     return useRegex ?? selectedRegex ?? !canSwitch;
   });
 
-  readonly serverError = computed(() => {
+  readonly serverRejected = computed(() => {
     const dataSource = this._tableDatasource?.dataSource();
     const canSwitch = this.canSwitch();
     const isRegex = this.isRegex();
-    return canSwitch && isRegex && dataSource instanceof TableRemoteDataSource
-      ? dataSource.getRegexFilterError(this._searchCol!.searchColumnName)
-      : undefined;
+    return (
+      canSwitch &&
+      isRegex &&
+      dataSource instanceof TableRemoteDataSource &&
+      dataSource.isRegexFilterRejected(this._searchCol!.searchColumnName)
+    );
+  });
+
+  private readonly suspendInvalidSearch = effect((onCleanup) => {
+    const dataSource = this._tableDatasource?.dataSource();
+    const canSwitch = this.canSwitch();
+    const isRegex = this.isRegex();
+    const localError = this._filter?.invalidFilterMessage();
+    if (canSwitch && isRegex && localError && dataSource instanceof TableRemoteDataSource) {
+      onCleanup(untracked(() => dataSource.registerInvalidRegexFilter()));
+    }
   });
 
   readonly hasRegex = computed(() => {
