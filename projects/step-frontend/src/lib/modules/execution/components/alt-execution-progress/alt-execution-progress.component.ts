@@ -18,6 +18,7 @@ import {
   debounceTime,
   defer,
   distinctUntilChanged,
+  EMPTY,
   filter,
   finalize,
   fromEvent,
@@ -282,9 +283,6 @@ export class AltExecutionProgressComponent
   protected readonly _isIdeMode = inject(IDE_MODE);
 
   private isTreeInitialized = false;
-  private initialTreeLoadPending = true;
-  private previousTreeProgressExecutionId?: string;
-  private previousTreeProgressRange?: TimeRangeSelection;
   private readonly treeInProgressInternal$ = new BehaviorSubject(false);
   readonly treeInProgress$ = this.treeInProgressInternal$.asObservable();
   private initialErrorsLoadPending = true;
@@ -784,29 +782,47 @@ export class AltExecutionProgressComponent
   }
 
   private setupTreeRefresh(): void {
-    combineLatest([
-      this._refreshActivityService.isActive$(AltExecutionRefreshActivity.TREE),
-      this.execution$,
-      this.timeRangeSelection$,
-    ])
+    const treeContext$ = this.activeExecution$.pipe(
+      switchMap(({ execution$, timeRangeSelectionChange$ }) =>
+        timeRangeSelectionChange$.pipe(
+          // The tree API uses the resolved bounds even when the picker reuses a relative option.
+          map(
+            ({ type, absoluteSelection }): TimeRangeSelection =>
+              type === 'FULL' ? { type } : { type: 'ABSOLUTE', absoluteSelection },
+          ),
+          distinctUntilChanged((a, b) => this._dateUtils.areTimeRangeSelectionsEquals(a, b)),
+          map((timeRangeSelection) => ({ execution$, timeRangeSelection })),
+        ),
+      ),
+      tap(() => this._aggregatedTreeWidgetState.unload()),
+    );
+    const treeActive$ = this._refreshActivityService.isActive$(AltExecutionRefreshActivity.TREE);
+    combineLatest([treeContext$, treeActive$])
       .pipe(
-        filter(([isActive]) => isActive),
-        map(([, execution, timeRangeSelection]) => ({ execution, timeRangeSelection })),
-        debounceTime(200),
+        switchMap(([{ execution$, timeRangeSelection }, active]) =>
+          active
+            ? execution$.pipe(
+                debounceTime(200),
+                map((execution) => ({ execution, timeRangeSelection })),
+                // Cancel the previous request before waiting for the new context to settle.
+                startWith(undefined),
+              )
+            : of(undefined),
+        ),
         smartSwitchMap(
-          (curr, prev) => {
-            return (
-              curr.execution.id !== prev?.execution?.id ||
-              !this._dateUtils.areTimeRangeSelectionsEquals(curr.timeRangeSelection, prev?.timeRangeSelection)
-            );
-          },
-          ({ execution, timeRangeSelection }) => {
+          (request, previous) => !request || !previous,
+          (request) => {
+            if (!request) {
+              this._treeLoader.cancel();
+              return EMPTY;
+            }
+            const { execution, timeRangeSelection } = request;
             const executionId = execution?.id;
             if (!this.canLoadExecutionData(executionId) || !execution) {
               return of({ aggregatedReportView: undefined, partialTreeRootNodeId: undefined });
             }
             return defer(() => {
-              const displayProgress = this.shouldDisplayTreeProgress(execution, timeRangeSelection);
+              const displayProgress = !this._aggregatedTreeWidgetState.isInitialized();
               if (displayProgress) {
                 this.treeInProgressInternal$.next(true);
               }
@@ -845,19 +861,6 @@ export class AltExecutionProgressComponent
       .subscribe(() => {
         this._aggregatedTreeWidgetState.searchCtrl.setValue('');
       });
-  }
-
-  private shouldDisplayTreeProgress(execution: Execution | undefined, range: TimeRangeSelection): boolean {
-    const displayProgress =
-      this.initialTreeLoadPending ||
-      this.previousTreeProgressExecutionId !== execution?.id ||
-      !this._dateUtils.areTimeRangeSelectionsEquals(this.previousTreeProgressRange, range);
-
-    this.initialTreeLoadPending = false;
-    this.previousTreeProgressExecutionId = execution?.id;
-    this.previousTreeProgressRange = range;
-
-    return displayProgress;
   }
 
   private shouldDisplayErrorsProgress(execution: Execution | undefined, range: TimeRangeSelection): boolean {
