@@ -7,17 +7,6 @@ type FieldKind = 'textfield' | 'checkbox' | 'json' | 'resource' | 'time';
 type FieldValue = { dynamic?: boolean; value?: unknown; expression?: string };
 type RenderOptions = Partial<{ isNumber: boolean; isPassword: boolean }>;
 
-const LEARN_MORE_URL =
-  'https://step.dev/knowledgebase/userdocs/plans/plans-variables/#embedding-variables-in-text-values';
-
-const EXPRESSION_HELP =
-  'The whole field is a Groovy expression, for example "http://" + host + ":8080/api". Use it when you need a number, a boolean or a complex object rather than text, or logic the placeholder syntax cannot express.';
-
-const PLAIN_HELP_LINES = [
-  'Plain (non dynamic) plan values can now embed variables using the ${...} placeholder syntax. A value containing ${ was previously used literally and is now evaluated, so existing values have to be escaped to keep their meaning.',
-  'This is done for you, in two different ways depending on where the value lives. Only the values containing ${ are ever rewritten: a value without it, including one containing $ or $$, is never touched.',
-];
-
 const EDIT_TOOLTIP = 'Open texteditor';
 const DIALOG_TITLE = 'Free text editor';
 const UNSAVED_CHANGES_WARNING = 'You have unsaved changed. Do you want to close the dialog?';
@@ -179,31 +168,6 @@ describe('Dynamic forms help in the free text editor dialog', () => {
     return button;
   };
 
-  // The help block is a static block under the editor body and above the dialog buttons.
-  const expectLearnMoreLinkUnderEditor = (expectedUrl: string = LEARN_MORE_URL): void => {
-    const links = learnMoreLinksInDialog();
-    expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toBe(expectedUrl);
-    expect(links[0].getAttribute('target')).toBe('_blank');
-
-    const following = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(editorTextbox().compareDocumentPosition(links[0]) & following).toBeTruthy();
-    expect(links[0].compareDocumentPosition(dialogButton('Save')) & following).toBeTruthy();
-    expect(links[0].compareDocumentPosition(dialogButton('Cancel')) & following).toBeTruthy();
-  };
-
-  const expectDialogWithExpressionHelp = (): void => {
-    expect(dialogText()).toContain(normalize(EXPRESSION_HELP));
-    expect(dialogText()).not.toContain('Plain (non dynamic) plan values');
-    expectLearnMoreLinkUnderEditor();
-  };
-
-  const expectDialogWithPlainHelp = (): void => {
-    PLAIN_HELP_LINES.forEach((line) => expect(dialogText()).toContain(normalize(line)));
-    expect(dialogText()).not.toContain('Groovy expression');
-    expectLearnMoreLinkUnderEditor();
-  };
-
   const expectDialogWithoutHelp = (): void => {
     expect(dialogText()).toContain(DIALOG_TITLE);
     expect(dialogText()).not.toContain('Groovy expression');
@@ -239,29 +203,24 @@ describe('Dynamic forms help in the free text editor dialog', () => {
     document.querySelectorAll('.cdk-overlay-container > *').forEach((item) => item.remove());
   });
 
-  it.each(ALL_KINDS)('AC-11: %s in expression mode opens the editor dialog with the expression help', (kind) =>
+  it.each(ALL_KINDS)('AC-11: %s in expression mode opens the editor dialog without inline help', (kind) =>
     fakeAsync(() => {
       render(kind, EXPRESSION_VALUE);
 
       clickEditButton();
 
       expect(dialogText()).toContain(DIALOG_TITLE);
-      expectDialogWithExpressionHelp();
+      expectDialogWithoutHelp();
     })(),
   );
 
-  it('AC-12: plain text textfield opens the editor dialog with both paragraphs of the plain-value help', fakeAsync(() => {
+  it('AC-12: plain text textfield opens the editor dialog without inline help', fakeAsync(() => {
     render('textfield', PLAIN_VALUES.textfield);
 
     clickEditButton();
 
     expect(dialogText()).toContain(DIALOG_TITLE);
-    expectDialogWithPlainHelp();
-    // The placeholder syntax is shown literally, as text.
-    expect(dialogText()).toContain('${...}');
-    expect(
-      Array.from(editorDialog().querySelectorAll('p')).filter((item) => normalize(item.textContent).length > 0),
-    ).toHaveLength(2);
+    expectDialogWithoutHelp();
   }));
 
   it('AC-13: password textfield in plain mode opens the editor dialog without help', fakeAsync(() => {
@@ -298,17 +257,16 @@ describe('Dynamic forms help in the free text editor dialog', () => {
   }));
 
   it.each(['expression', 'plain'] as const)(
-    'AC-14: Save in the dialog with %s help writes the edited text back to the field',
+    'AC-14: Save in the dialog in %s mode writes the edited text back to the field',
     (mode) =>
       fakeAsync(() => {
         render('textfield', mode === 'expression' ? EXPRESSION_VALUE : PLAIN_VALUES.textfield);
         clickEditButton();
-        expect(learnMoreLinksInDialog()).toHaveLength(1);
+        expect(learnMoreLinksInDialog()).toHaveLength(0);
 
         typeIntoEditor('edited text');
 
-        // The help stays visible while the user edits.
-        expect(learnMoreLinksInDialog()).toHaveLength(1);
+        expect(learnMoreLinksInDialog()).toHaveLength(0);
 
         dialogButton('Save').click();
         settle();
@@ -320,13 +278,13 @@ describe('Dynamic forms help in the free text editor dialog', () => {
   );
 
   it.each(['expression', 'plain'] as const)(
-    'AC-14: Cancel with unsaved changes in the dialog with %s help asks for confirmation before closing',
+    'AC-14: Cancel with unsaved changes in the dialog in %s mode asks for confirmation before closing',
     (mode) =>
       fakeAsync(() => {
         const initialValue = mode === 'expression' ? EXPRESSION_VALUE : PLAIN_VALUES.textfield;
         render('textfield', initialValue);
         clickEditButton();
-        expect(learnMoreLinksInDialog()).toHaveLength(1);
+        expect(learnMoreLinksInDialog()).toHaveLength(0);
 
         typeIntoEditor('unsaved text');
         // The change status is updated with a debounce.
@@ -347,10 +305,10 @@ describe('Dynamic forms help in the free text editor dialog', () => {
       })(),
   );
 
-  it('AC-14: Cancel without changes closes the dialog with help at once', fakeAsync(() => {
+  it('AC-14: Cancel without changes closes the dialog at once', fakeAsync(() => {
     render('textfield', EXPRESSION_VALUE);
     clickEditButton();
-    expect(learnMoreLinksInDialog()).toHaveLength(1);
+    expect(learnMoreLinksInDialog()).toHaveLength(0);
 
     dialogButton('Cancel').click();
     settle();

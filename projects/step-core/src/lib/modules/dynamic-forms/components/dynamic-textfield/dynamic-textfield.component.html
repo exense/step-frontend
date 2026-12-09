@@ -28,7 +28,7 @@
         <step-icon name="help-circle" [matTooltip]="tooltip" matTooltipPosition="below" />
       </step-label-addon>
     }
-    @if (isNumber) {
+    @if (isNumber()) {
       <input
         type="number"
         [placeholder]="placeholder"
@@ -36,10 +36,10 @@
         (ngModelChange)="onValueChange($event)"
         [disabled]="isDisabled"
         (blur)="onBlur()"
-        [stepAllowChars]="allowedChars"
-        [min]="isNegativeNumberAllowed ? null : 0"
+        [stepAllowChars]="allowedChars()"
+        [min]="isNegativeNumberAllowed() ? null : 0"
       />
-    } @else if (isPassword) {
+    } @else if (isPassword()) {
       <input
         type="password"
         autocomplete="new-password"
@@ -50,12 +50,9 @@
         (blur)="onBlur()"
       />
     } @else {
-      @let suggestionListId = plainValueHelpDropdown.panelId + '-suggestions';
-      @let hasSuggestions = !!interpolationSuggestions().length;
-      @let activeIndex = activeSuggestionIndex();
       <!-- Keep the native value available for caret events before NgModel applies its deferred update. -->
       <input
-        #plainInput
+        #plainTrigger="InputDropdownTrigger"
         type="text"
         [placeholder]="placeholder"
         [value]="value"
@@ -65,19 +62,11 @@
         (blur)="onBlur()"
         [stepInputDropdownTrigger]="plainValueHelpDropdown"
         [stepInputDropdownDisabled]="isDisabled"
-        [attr.role]="hasSuggestions ? 'combobox' : null"
-        [attr.aria-autocomplete]="hasSuggestions ? 'list' : null"
-        [attr.aria-expanded]="hasSuggestions ? 'true' : null"
-        [attr.aria-controls]="hasSuggestions ? suggestionListId : null"
-        [attr.aria-activedescendant]="activeIndex >= 0 ? suggestionListId + '-' + activeIndex : null"
-        (input)="updateSuggestionQuery()"
-        (click)="updateSuggestionQuery()"
-        (keydown)="handleSuggestionKeys($event, suggestionListId)"
-        (keyup)="updateSuggestionQuery()"
-        (selectionchange)="updateSuggestionQuery()"
+        [stepTextCompletion]="completionSource()"
+        [stepTextCompletionEnabled]="plainTrigger.isOpen()"
       />
     }
-    @if (!isNumber) {
+    @if (!isNumber()) {
       <step-suffix class="button-suffix">
         <button
           type="button"
@@ -105,28 +94,11 @@
     </step-suffix>
   </step-form-field>
   <step-input-dropdown #plainValueHelpDropdown>
-    @if (!isNumber && !isPassword) {
-      @let suggestions = interpolationSuggestions();
-      @if (suggestions.length) {
-        @let suggestionListId = plainValueHelpDropdown.panelId + '-suggestions';
-        <ul
-          class="step-interpolation-suggestions"
-          role="listbox"
-          [id]="suggestionListId"
-          aria-label="Interpolation suggestions"
-        >
-          @for (suggestion of suggestions; track suggestion.expression) {
-            <li
-              role="option"
-              [id]="suggestionListId + '-' + $index"
-              [attr.aria-selected]="$index === activeSuggestionIndex()"
-              (click)="selectSuggestion(suggestion)"
-            >
-              <span>{{ suggestion.expression }}</span>
-              <span>{{ ' ' + suggestion.returnType }}</span>
-            </li>
-          }
-        </ul>
+    @if (!isNumber() && !isPassword()) {
+      @if (plainCompletion(); as inputCompletion) {
+        @if (inputCompletion.completion.suggestions().length || inputCompletion.completion.unknownProperties()) {
+          <step-text-completions [completion]="inputCompletion.completion" />
+        }
       }
       <step-input-dropdown-help>
         <step-help-message [help]="_plainValueHelp" />

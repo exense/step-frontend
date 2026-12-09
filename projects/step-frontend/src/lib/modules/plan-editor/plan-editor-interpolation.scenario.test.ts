@@ -1,4 +1,5 @@
 import { ApplicationRef, Component } from '@angular/core';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -28,14 +29,14 @@ import { SetArtefact } from '../artefacts/types/set.artefact';
 import { PlanCommonTreeEditorFormComponent } from './components/plan-common-tree-editor-form/plan-common-tree-editor-form.component';
 import { PlanEditorBaseComponent } from './components/plan-editor-base/plan-editor-base.component';
 
-const PREVIOUS_PRODUCT = 'previous.first_product_id';
-const KEYWORD_PRODUCT = 'output.first_product_id';
+const EXECUTION_PARAMETER = 'env';
+const KEYWORD_PRODUCT = 'output';
 const PLAN_VARIABLE = 'myVar';
 const KEYWORD_SCOPE = 'Inspect keyword output';
 const FOLLOWING_SIBLING = 'Show order status';
-const PLAIN_HELP = 'placeholder syntax';
+const PLAIN_HELP = 'Use ${variable} to insert a variable value.';
 const GROOVY_HELP = 'Groovy expression';
-const FIXTURE_EXPRESSIONS = [PREVIOUS_PRODUCT, KEYWORD_PRODUCT, PLAN_VARIABLE];
+const FIXTURE_EXPRESSIONS = [EXECUTION_PARAMETER, KEYWORD_PRODUCT, PLAN_VARIABLE];
 
 @Component({
   imports: [DynamicFormsModule, FormsModule],
@@ -99,10 +100,51 @@ describe('Plan editor interpolation suggestions', () => {
   let fixture: ComponentFixture<PlanEditorBaseComponent>;
   let sibling: EchoArtefact;
 
+  function respondToSuggestions(): void {
+    const requests = TestBed.inject(HttpTestingController).match('rest/plans/variables/autocomplete');
+    for (const request of requests) {
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toMatchObject({
+        planId: 'checkout',
+        field: 'text',
+        plan: {
+          id: 'checkout',
+          root: { children: expect.arrayContaining([expect.objectContaining({ id: 'set-variable' })]) },
+        },
+        executionParameterNames: [],
+      });
+      const parentExpression = request.request.body.parentExpression;
+      if (parentExpression) {
+        request.flush(
+          parentExpression === 'currentArtefact'
+            ? [{ expression: 'currentArtefact.attributes', returnType: 'object', expandable: true }]
+            : parentExpression === 'currentArtefact.attributes'
+              ? [{ expression: 'currentArtefact.attributes.name', returnType: 'string', expandable: false }]
+              : parentExpression === 'currentReport'
+                ? [{ expression: 'currentReport.attachments', returnType: 'list', expandable: true, indexable: true }]
+                : parentExpression === 'currentReport.attachments[0]'
+                  ? [{ expression: 'currentReport.attachments[0].name', returnType: 'string', expandable: false }]
+                  : [],
+        );
+        continue;
+      }
+      request.flush([
+        { expression: EXECUTION_PARAMETER, returnType: 'string' },
+        { expression: PLAN_VARIABLE, returnType: 'string' },
+        { expression: 'currentArtefact', returnType: 'AbstractArtefact', expandable: true },
+        { expression: 'currentReport', returnType: 'ReportNode', expandable: true },
+        ...(request.request.body.nodeId === 'inspect-output'
+          ? [{ expression: KEYWORD_PRODUCT, returnType: 'object', expandable: true }]
+          : []),
+      ]);
+    }
+  }
+
   function settle(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     tick(500);
+    respondToSuggestions();
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
   }
@@ -144,6 +186,7 @@ describe('Plan editor interpolation suggestions', () => {
     fixture.componentRef.setInput('initialPlanContext', { id: plan.id, entityType: 'plans', entity: plan, plan });
     settle();
     selectNode(FOLLOWING_SIBLING);
+    settle();
     return textbox();
   }
 
@@ -171,8 +214,8 @@ describe('Plan editor interpolation suggestions', () => {
     return panel!;
   }
 
-  function productOption(input: HTMLInputElement): HTMLElement {
-    const option = visibleText(plainPanel(input), PREVIOUS_PRODUCT);
+  function parameterOption(input: HTMLInputElement): HTMLElement {
+    const option = visibleText(plainPanel(input), EXECUTION_PARAMETER);
     expect(option).toBeDefined();
     return option!;
   }
@@ -183,6 +226,7 @@ describe('Plan editor interpolation suggestions', () => {
       imports: [DRAG_DROP_EXPORTS, DynamicFormsModule, FormsModule, PlanTreeComponent, StandaloneFieldsComponent],
       providers: [
         provideTestStepApi(),
+        provideHttpClientTesting(),
         provideNoopAnimations(),
         provideRouter([]),
         { provide: LOCAL_STORAGE, useValue: localStorage },
@@ -220,16 +264,21 @@ describe('Plan editor interpolation suggestions', () => {
     registry.register('Echo', { icon: 'list', component: EchoComponent });
   });
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => {
+    fixture?.destroy();
+    TestBed.inject(HttpTestingController).verify();
+  });
 
-  it('AC-1: focusing editable plan text opens a suggestion above the existing help', fakeAsync(() => {
+  it('AC-1: plain text shows help on focus and suggestions after starting an interpolation', fakeAsync(() => {
     const input = openPlan();
     expect(describedPanel(input, PLAIN_HELP)).toBeUndefined();
 
     focusWithCaret(input);
+    expect(shownExpressions(plainPanel(input))).toEqual([]);
+    type(input, '${');
 
     const panel = plainPanel(input);
-    const option = productOption(input);
+    const option = parameterOption(input);
     const help = Array.from(panel.querySelectorAll('p')).find((paragraph) =>
       normalize(paragraph.textContent).includes(PLAIN_HELP),
     );
@@ -239,17 +288,67 @@ describe('Plan editor interpolation suggestions', () => {
   }));
 
   it.each([
-    { mode: 'Groovy', value: { dynamic: true, expression: 'prev' }, help: GROOVY_HELP },
-    { mode: 'plain text', value: { dynamic: false, value: 'prev' }, help: PLAIN_HELP },
-  ])('AC-1: $mode keeps its existing expanded editor help without suggestions', ({ mode, value, help }) =>
+    { mode: 'Groovy', value: { dynamic: true, expression: 'en' }, help: GROOVY_HELP },
+    { mode: 'plain text', value: { dynamic: false, value: '${en' }, help: PLAIN_HELP },
+  ])('AC-1: $mode offers the same completion inline and in the expanded editor', ({ value, help }) =>
     fakeAsync(() => {
       const input = openPlan(value);
       focusWithCaret(input);
-      if (mode === 'Groovy') {
-        const expressionPanel = describedPanel(input, GROOVY_HELP);
-        expect(expressionPanel).toBeDefined();
-        expect(shownExpressions(expressionPanel!)).toEqual([]);
+      const panel = describedPanel(input, help);
+      expect(panel).toBeDefined();
+      expect(shownExpressions(panel!)).toEqual([EXECUTION_PARAMETER]);
+
+      type(input, value.dynamic ? 'currentAr' : '${currentAr}');
+      if (!value.dynamic) {
+        input.setSelectionRange(input.value.length - 1, input.value.length - 1);
+        input.dispatchEvent(new Event('click', { bubbles: true }));
+        settle();
       }
+      press(input, 'Enter');
+      expect(input.value).toBe(value.dynamic ? 'currentArtefact' : '${currentArtefact.}');
+      expect(input.selectionStart).toBe(value.dynamic ? input.value.length : input.value.length - 1);
+      if (value.dynamic) {
+        expect(describedPanel(input, help)?.querySelector('[role="option"]')).toBeFalsy();
+        type(input, 'currentArtefact.');
+      }
+      expect(visibleText(describedPanel(input, help)!, 'currentArtefact.attributes')).toBeDefined();
+      press(input, 'Enter');
+      expect(input.value).toBe(value.dynamic ? 'currentArtefact.attributes' : '${currentArtefact.attributes.}');
+      if (value.dynamic) {
+        type(input, 'currentArtefact.attributes.');
+      }
+      press(input, 'Enter');
+      expect(input.value).toBe(
+        value.dynamic ? 'currentArtefact.attributes.name' : '${currentArtefact.attributes.name}',
+      );
+      type(input, value.dynamic ? 'currentAr?.attributes.name' : '${currentAr.attributes.name}');
+      const beforeSeparator = value.dynamic ? 'currentAr'.length : '${currentAr'.length;
+      input.setSelectionRange(beforeSeparator, beforeSeparator);
+      input.dispatchEvent(new Event('click', { bubbles: true }));
+      settle();
+      press(input, 'Enter');
+      expect(input.value).toBe(
+        value.dynamic ? 'currentArtefact?.attributes.name' : '${currentArtefact.attributes.name}',
+      );
+      expect(input.selectionStart).toBe(value.dynamic ? 'currentArtefact'.length : '${currentArtefact.'.length);
+      type(input, value.dynamic ? 'currentReport.att' : '${currentReport.att}');
+      focusWithCaret(input, input.value.length - (value.dynamic ? 0 : 1));
+      input.dispatchEvent(new Event('click', { bubbles: true }));
+      settle();
+      press(input, 'Enter');
+      expect(input.value).toBe(value.dynamic ? 'currentReport.attachments' : '${currentReport.attachments[]}');
+      expect(input.selectionStart).toBe(
+        value.dynamic ? 'currentReport.attachments'.length : '${currentReport.attachments['.length,
+      );
+      type(input, value.dynamic ? 'currentReport.attachments[0].na' : '${currentReport.attachments[0].na}');
+      focusWithCaret(input, input.value.length - (value.dynamic ? 0 : 1));
+      input.dispatchEvent(new Event('click', { bubbles: true }));
+      settle();
+      press(input, 'Enter');
+      expect(input.value).toBe(
+        value.dynamic ? 'currentReport.attachments[0].name' : '${currentReport.attachments[0].name}',
+      );
+      type(input, value.dynamic ? 'en' : '${en');
 
       const editor: HTMLElement = fixture.nativeElement;
       const editButton = Array.from(editor.querySelectorAll('button')).find((button) =>
@@ -263,108 +362,160 @@ describe('Plan editor interpolation suggestions', () => {
       editButton!.click();
       settle();
 
-      const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) =>
+      let dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) =>
         normalize(element.textContent).includes('Free text editor'),
       );
       expect(dialog).toBeDefined();
-      expect(normalize(dialog!.textContent)).toContain(help);
-      expect(shownExpressions(dialog!)).toEqual([]);
+      expect(normalize(dialog!.textContent)).not.toContain(help);
+      const textarea = dialog!.querySelector<HTMLTextAreaElement>('textarea')!;
+      textarea.focus();
+      settle();
+      expect(shownExpressions(document.body)).toEqual([EXECUTION_PARAMETER]);
+      textarea.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+      );
+      textarea.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+      );
+      settle();
+      expect(dialog!.isConnected).toBe(true);
+      expect(shownExpressions(document.body)).toEqual([]);
       visibleText(dialog!, 'Cancel')!.click();
       settle();
+      type(input, value.dynamic ? 'currentAr' : '${currentAr');
+      editButton!.click();
+      settle();
+      dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) =>
+        normalize(element.textContent).includes('Free text editor'),
+      );
+      for (const nextProperty of ['currentArtefact.attributes', 'currentArtefact.attributes.name', undefined]) {
+        dialog!
+          .querySelector<HTMLTextAreaElement>('textarea')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        settle();
+        if (nextProperty) {
+          if (value.dynamic) {
+            const editorInput = dialog!.querySelector<HTMLTextAreaElement>('textarea')!;
+            editorInput.setRangeText('.', editorInput.selectionStart, editorInput.selectionEnd, 'end');
+            editorInput.dispatchEvent(new InputEvent('input', { bubbles: true, data: '.', inputType: 'insertText' }));
+            settle();
+          }
+          expect(visibleText(document.body, nextProperty)).toBeDefined();
+        }
+      }
+      visibleText(dialog!, 'Save')!.click();
+      settle();
+      expect(sibling.text).toMatchObject(
+        value.dynamic
+          ? { dynamic: true, expression: 'currentArtefact.attributes.name' }
+          : { dynamic: false, value: '${currentArtefact.attributes.name}' },
+      );
     })(),
   );
 
-  it('AC-2: the keyword scope and following sibling offer different expressions and prev filters the list', fakeAsync(() => {
+  it('AC-2: the keyword scope and following sibling offer different expressions and en filters the list', fakeAsync(() => {
     const input = openPlan();
     focusWithCaret(input);
+    type(input, '${');
     const unfiltered = shownExpressions(plainPanel(input));
 
-    type(input, 'prev');
+    type(input, '${en');
     const filtered = shownExpressions(plainPanel(input));
 
     selectNode(KEYWORD_SCOPE);
     const keywordInput = textbox();
     focusWithCaret(keywordInput);
+    type(keywordInput, '${');
     const keywordExpressions = shownExpressions(plainPanel(keywordInput));
 
     expect({ unfiltered, filtered, keywordExpressions }).toEqual({
-      unfiltered: [PREVIOUS_PRODUCT, PLAN_VARIABLE],
-      filtered: [PREVIOUS_PRODUCT],
+      unfiltered: [EXECUTION_PARAMETER, PLAN_VARIABLE],
+      filtered: [EXECUTION_PARAMETER],
       keywordExpressions: expect.arrayContaining([KEYWORD_PRODUCT]),
     });
-    expect(keywordExpressions).not.toContain(PREVIOUS_PRODUCT);
+    expect(keywordExpressions).toContain(EXECUTION_PARAMETER);
+    visibleText(plainPanel(keywordInput), KEYWORD_PRODUCT)!.click();
+    settle();
+    expect(keywordInput.value).toBe('${output.');
+    expect(normalize(plainPanel(keywordInput).textContent)).toContain(
+      'No known properties here. Enter a property name.',
+    );
+    press(keywordInput, 'Escape');
+    expect(keywordInput.value).toBe('${output.');
+    expect(describedPanel(keywordInput, PLAIN_HELP)).toBeUndefined();
   }));
 
   it('AC-3: the suggestion displays the expression and its return type together', fakeAsync(() => {
     const input = openPlan();
     focusWithCaret(input);
-    const option = productOption(input);
+    type(input, '${');
+    const option = parameterOption(input);
     const text = normalize(
       option.closest('button, [role="option"], [role="menuitem"]')?.textContent ?? option.parentElement!.textContent,
     );
-    expect(text).toContain(PREVIOUS_PRODUCT);
-    expect(text).toMatch(/\b(?:string|boolean)\b/i);
+    expect(text).toContain(EXECUTION_PARAMETER);
+    expect(text).toMatch(/\bstring\b/i);
   }));
 
   it('AC-4 and AC-6: clicking a suggestion replaces the word and leaves the caret after the placeholder', fakeAsync(() => {
-    const input = openPlan({ dynamic: false, value: 'Order prev ready' });
-    focusWithCaret(input, 'Order prev'.length);
+    const input = openPlan({ dynamic: false, value: 'Order ${en ready' });
+    focusWithCaret(input, 'Order ${en'.length);
 
-    productOption(input).click();
+    parameterOption(input).click();
     settle();
 
-    expect(input.value).toBe('Order ${previous.first_product_id} ready');
-    expect(sibling.text).toMatchObject({ dynamic: false, value: 'Order ${previous.first_product_id} ready' });
-    const afterBrace = 'Order ${previous.first_product_id}'.length;
+    expect(input.value).toBe('Order ${env} ready');
+    expect(sibling.text).toMatchObject({ dynamic: false, value: 'Order ${env} ready' });
+    const afterBrace = 'Order ${env}'.length;
     expect(input.selectionStart).toBe(afterBrace);
     expect(input.selectionEnd).toBe(afterBrace);
   }));
 
   it.each(['', '}'])('AC-5: replaces the placeholder with closing text %j and preserves its neighbors', (closing) =>
     fakeAsync(() => {
-      const beforeCaret = 'Start ${myVar} order ${prev';
+      const beforeCaret = 'Start ${myVar} order ${en';
       const input = openPlan({ dynamic: false, value: `${beforeCaret}${closing} ready for \${host}` });
       focusWithCaret(input, beforeCaret.length);
 
-      productOption(input).click();
+      parameterOption(input).click();
       settle();
 
-      const expected = 'Start ${myVar} order ${previous.first_product_id} ready for ${host}';
+      const expected = 'Start ${myVar} order ${env} ready for ${host}';
       expect(input.value).toBe(expected);
       expect(sibling.text).toMatchObject({ dynamic: false, value: expected });
     })(),
   );
 
-  it('AC-6: Arrow Down and Enter select a matching suggestion', fakeAsync(() => {
+  it('AC-6: Enter accepts the initially selected matching suggestion', fakeAsync(() => {
     const input = openPlan();
     focusWithCaret(input);
-    type(input, 'prev');
-    productOption(input);
+    type(input, '${en');
+    parameterOption(input);
 
-    press(input, 'ArrowDown');
     press(input, 'Enter');
 
-    expect(input.value).toBe('${previous.first_product_id}');
-    expect(sibling.text).toMatchObject({ dynamic: false, value: '${previous.first_product_id}' });
+    expect(input.value).toBe('${env}');
+    expect(sibling.text).toMatchObject({ dynamic: false, value: '${env}' });
   }));
 
   it('AC-6: Escape dismisses suggestions without changing the field', fakeAsync(() => {
-    const input = openPlan({ dynamic: false, value: 'prev' });
+    const input = openPlan({ dynamic: false, value: '${en' });
     focusWithCaret(input);
-    const wasOffered = !!visibleText(plainPanel(input), PREVIOUS_PRODUCT);
+    const wasOffered = !!visibleText(plainPanel(input), EXECUTION_PARAMETER);
 
     press(input, 'Escape');
 
     expect(describedPanel(input, PLAIN_HELP)).toBeUndefined();
-    expect(input.value).toBe('prev');
-    expect(sibling.text).toMatchObject({ dynamic: false, value: 'prev' });
+    expect(input.value).toBe('${en');
+    expect(sibling.text).toMatchObject({ dynamic: false, value: '${en' });
     expect(wasOffered).toBe(true);
   }));
 
   it('AC-6: typing a non-matching value keeps the existing help and bound editing available', fakeAsync(() => {
     const input = openPlan();
     focusWithCaret(input);
-    const wasOffered = !!visibleText(plainPanel(input), PREVIOUS_PRODUCT);
+    type(input, '${');
+    const wasOffered = !!visibleText(plainPanel(input), EXECUTION_PARAMETER);
 
     type(input, 'unmatchedExpression');
 

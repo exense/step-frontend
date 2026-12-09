@@ -37,8 +37,8 @@ import {
 } from '../../../dynamic-forms/shared/interpolation-suggestions';
 import {
   getInterpolationPlanId,
-  MockInterpolationSuggestionLookupService,
-} from '../../injectables/mock-interpolation-suggestion-lookup.service';
+  PlanVariableSuggestionLookupService,
+} from '../../injectables/plan-variable-suggestion-lookup.service';
 
 const TREE_SIZE = 'TREE_SIZE';
 const ARTEFACT_DETAILS_SIZE = 'ARTEFACT_DETAILS_SIZE';
@@ -63,12 +63,12 @@ const ARTEFACT_DETAILS_SIZE = 'ARTEFACT_DETAILS_SIZE';
       provide: TreeActionsService,
       useExisting: forwardRef(() => PlanTreeComponent),
     },
-    MockInterpolationSuggestionLookupService,
+    PlanVariableSuggestionLookupService,
     {
       provide: InterpolationSuggestionLookup,
       useFactory: (): InterpolationSuggestionLookup =>
         inject(InterpolationSuggestionLookup, { skipSelf: true, optional: true }) ??
-        inject(MockInterpolationSuggestionLookupService),
+        inject(PlanVariableSuggestionLookupService),
     },
     {
       provide: INTERPOLATION_SUGGESTION_CONTEXT,

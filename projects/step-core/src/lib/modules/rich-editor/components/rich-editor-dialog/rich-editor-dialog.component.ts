@@ -1,5 +1,5 @@
 import { Component, DestroyRef, inject, OnInit, viewChild } from '@angular/core';
-import { DialogsService, HelpMessage, StepBasicsModule } from '../../../basics/step-basics.module';
+import { DialogsService, StepBasicsModule } from '../../../basics/step-basics.module';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { FormBuilder } from '@angular/forms';
 import { RichEditorComponent } from '../rich-editor/rich-editor.component';
@@ -9,6 +9,8 @@ import { RichEditorChangeStatus } from '../../types/rich-editor-change-status.en
 import { debounceTime, map } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RichEditorChangeStatusComponent } from '../rich-editor-change-status/rich-editor-change-status.component';
+import { TextCompletionSource } from '../../types/text-completion';
+import { TextCompletionService } from '../../injectables/text-completion.service';
 
 export interface RichEditorDialogData {
   title?: string;
@@ -17,7 +19,7 @@ export interface RichEditorDialogData {
   allowedModes?: AceMode[];
   isReadOnly?: boolean;
   wrapText?: boolean;
-  help?: HelpMessage;
+  completionSource?: TextCompletionSource;
 }
 
 type DialogRef = MatDialogRef<RichEditorDialogComponent, string>;
@@ -25,16 +27,18 @@ type DialogRef = MatDialogRef<RichEditorDialogComponent, string>;
 @Component({
   selector: 'step-rich-editor-dialog',
   imports: [StepBasicsModule, RichEditorComponent, RichEditorSettingsBarComponent, RichEditorChangeStatusComponent],
+  providers: [TextCompletionService],
   templateUrl: './rich-editor-dialog.component.html',
   styleUrl: './rich-editor-dialog.component.scss',
 })
 export class RichEditorDialogComponent implements OnInit {
+  protected readonly _completion = inject(TextCompletionService);
   private _fb = inject(FormBuilder).nonNullable;
   private _dialogRef = inject<DialogRef>(MatDialogRef);
   private _destroyRef = inject(DestroyRef);
   private _dialogs = inject(DialogsService);
 
-  private richEditor = viewChild(RichEditorComponent);
+  private readonly richEditor = viewChild(RichEditorComponent);
 
   protected _data = inject<RichEditorDialogData>(MAT_DIALOG_DATA);
   protected textControl = this._fb.control(this._data.text);
@@ -44,6 +48,7 @@ export class RichEditorDialogComponent implements OnInit {
   protected changeStatus = RichEditorChangeStatus.NO_CHANGES;
 
   ngOnInit(): void {
+    this._completion.source.set(this._data.isReadOnly ? undefined : this._data.completionSource);
     if (this._data.isReadOnly) {
       this.textControl.disable();
       return;
@@ -59,11 +64,12 @@ export class RichEditorDialogComponent implements OnInit {
       });
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields -- called by RichEditorDialogService after opening.
   focusEditor(): void {
     this.richEditor()?.focusOnText();
   }
 
-  cancel(): void {
+  protected cancel(): void {
     if (this.changeStatus === RichEditorChangeStatus.PENDING_CHANGES) {
       this._dialogs.showWarning('You have unsaved changed. Do you want to close the dialog?').subscribe((confirmed) => {
         if (confirmed) {
@@ -75,7 +81,7 @@ export class RichEditorDialogComponent implements OnInit {
     this._dialogRef.close(undefined);
   }
 
-  save(): void {
+  protected save(): void {
     this._dialogRef.close(this.textControl.value);
   }
 }

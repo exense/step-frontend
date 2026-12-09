@@ -1,29 +1,33 @@
 <step-form-field
-  [class.ng-invalid]="!!_ngControl.invalid || !!isParentInvalid"
-  [class.ng-touched]="!!_ngControl.touched || !!isParentTouched"
-  [showRequiredMarker]="showRequiredMarker"
+  [class.ng-invalid]="!!_ngControl.invalid || !!isParentInvalid()"
+  [class.ng-touched]="!!_ngControl.touched || !!isParentTouched()"
+  [showRequiredMarker]="showRequiredMarker()"
   alignLabelAddon="near"
 >
-  @if (label) {
-    <step-label>{{ label }}</step-label>
+  @if (label()) {
+    <step-label>{{ label() }}</step-label>
   }
-  @if (tooltip) {
+  @if (tooltip()) {
     <step-label-addon>
-      <step-icon name="help-circle" [matTooltip]="tooltip" matTooltipPosition="below" />
+      <step-icon name="help-circle" [matTooltip]="tooltip()" matTooltipPosition="below" />
     </step-label-addon>
   }
 
   <input
+    #expressionCompletion="TextCompletion"
+    #expressionTrigger="InputDropdownTrigger"
     type="text"
-    [required]="!!showRequiredMarker"
-    [placeholder]="placeholder"
-    [disabled]="isDisabled || !!isParentDisabled"
+    [required]="!!showRequiredMarker()"
+    [placeholder]="placeholder()"
+    [disabled]="isDisabled || !!isParentDisabled()"
+    [value]="expression"
     [ngModel]="expression"
     (ngModelChange)="onExpressionChange($event)"
-    [disabled]="isDisabled"
     (blur)="onBlur()"
     [stepInputDropdownTrigger]="expressionHelpDropdown"
-    [stepInputDropdownDisabled]="isDisabled || !!isParentDisabled"
+    [stepInputDropdownDisabled]="isDisabled || !!isParentDisabled()"
+    [stepTextCompletion]="completionSource()"
+    [stepTextCompletionEnabled]="expressionTrigger.isOpen()"
   />
 
   <step-suffix class="button-suffix">
@@ -32,7 +36,7 @@
       mat-stroked-button
       matTooltip="Open texteditor"
       matTooltipPosition="below"
-      [disabled]="isDisabled || !!isParentDisabled"
+      [disabled]="isDisabled || !!isParentDisabled()"
       (click)="editDynamicExpression()"
     >
       <step-icon name="edit" />
@@ -40,7 +44,7 @@
   </step-suffix>
 
   <step-suffix class="button-suffix">
-    @if (isDisabled || !!isParentDisabled) {
+    @if (isDisabled || !!isParentDisabled()) {
       <button type="button" mat-flat-button color="primary" [disabled]="true">
         <step-icon name="zap" />
       </button>
@@ -59,6 +63,9 @@
   </step-suffix>
 </step-form-field>
 <step-input-dropdown #expressionHelpDropdown>
+  @if (expressionCompletion.completion.suggestions().length || expressionCompletion.completion.unknownProperties()) {
+    <step-text-completions [completion]="expressionCompletion.completion" />
+  }
   <step-input-dropdown-help>
     <step-help-message [help]="_expressionHelp" />
   </step-input-dropdown-help>

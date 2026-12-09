@@ -10,13 +10,9 @@ type HelpValue = { html: string; learnMoreUrl: string };
 const LEARN_MORE_URL =
   'https://step.dev/knowledgebase/userdocs/plans/plans-variables/#embedding-variables-in-text-values';
 
-const EXPRESSION_HELP =
-  'The whole field is a Groovy expression, for example "http://" + host + ":8080/api". Use it when you need a number, a boolean or a complex object rather than text, or logic the placeholder syntax cannot express.';
+const EXPRESSION_HELP = 'Enter a Groovy expression, e.g. customerName or count + 1.';
 
-const PLAIN_HELP_LINES = [
-  'Plain (non dynamic) plan values can now embed variables using the ${...} placeholder syntax. A value containing ${ was previously used literally and is now evaluated, so existing values have to be escaped to keep their meaning.',
-  'This is done for you, in two different ways depending on where the value lives. Only the values containing ${ are ever rewritten: a value without it, including one containing $ or $$, is never touched.',
-];
+const PLAIN_HELP_LINES = ['Use ${variable} to insert a variable value.'];
 
 const CUSTOM_EXPRESSION_HELP: HelpValue = {
   html: '<p>Custom expression help with <strong>markup</strong>.</p>',
@@ -168,7 +164,7 @@ describe('Dynamic forms help texts from injection tokens', () => {
     expect(plainParagraphs).toEqual(PLAIN_HELP_LINES.map(normalize));
   });
 
-  it('AC-15: without overrides the field dropdown and the editor dialog show the default texts', fakeAsync(() => {
+  it('AC-15: without overrides the field dropdown shows the default help', fakeAsync(() => {
     createFixture();
     render(EXPRESSION_VALUE);
 
@@ -178,10 +174,10 @@ describe('Dynamic forms help texts from injection tokens', () => {
 
     textbox().blur();
     settle();
-    expectHelp(openEditorDialog(), [EXPRESSION_HELP], LEARN_MORE_URL);
+    expectNoDefaultHelp(openEditorDialog());
   }));
 
-  it('AC-15: a provided DYNAMIC_EXPRESSION_HELP value is shown in the field dropdown and in the editor dialog', fakeAsync(() => {
+  it('AC-15: a provided DYNAMIC_EXPRESSION_HELP value is shown in the field dropdown', fakeAsync(() => {
     createFixture([{ provide: DYNAMIC_EXPRESSION_HELP, useValue: CUSTOM_EXPRESSION_HELP }]);
     render(EXPRESSION_VALUE);
 
@@ -198,12 +194,12 @@ describe('Dynamic forms help texts from injection tokens', () => {
     settle();
     const dialog = openEditorDialog();
 
-    expectHelp(dialog, ['Custom expression help with markup.'], CUSTOM_EXPRESSION_HELP.learnMoreUrl);
+    expect(learnMoreLinks(dialog)).toHaveLength(0);
     expectNoDefaultHelp(dialog);
-    expect(normalize(dialog.querySelector('strong')?.textContent)).toBe('markup');
+    expect(dialog.querySelector('strong')).toBeNull();
   }));
 
-  it('AC-15: a provided PLAIN_VALUE_HELP value is shown in the field dropdown and in the editor dialog', fakeAsync(() => {
+  it('AC-15: a provided PLAIN_VALUE_HELP value is shown in the field dropdown', fakeAsync(() => {
     createFixture([{ provide: PLAIN_VALUE_HELP, useValue: CUSTOM_PLAIN_HELP }]);
     render(PLAIN_VALUE);
     const paragraphs = ['Custom plain help, first paragraph.', 'Custom plain help, second paragraph.'];
@@ -218,7 +214,7 @@ describe('Dynamic forms help texts from injection tokens', () => {
     settle();
     const dialog = openEditorDialog();
 
-    expectHelp(dialog, paragraphs, CUSTOM_PLAIN_HELP.learnMoreUrl);
+    expect(learnMoreLinks(dialog)).toHaveLength(0);
     expectNoDefaultHelp(dialog);
   }));
 

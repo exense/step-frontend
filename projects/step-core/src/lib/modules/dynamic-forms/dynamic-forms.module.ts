@@ -22,6 +22,7 @@ import { DynamicFieldComplexComponent } from './components/dynamic-field-complex
 import { DynamicFieldArrayEditorComponent } from './components/dynamic-field-array-editor/dynamic-field-array-editor.component';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { RESOURCE_INPUT_IMPORTS } from '../resource-input';
+import { TextCompletionDirective, TextCompletionsComponent } from '../rich-editor';
 
 @NgModule({
   declarations: [
@@ -51,6 +52,8 @@ import { RESOURCE_INPUT_IMPORTS } from '../resource-input';
     RESOURCE_INPUT_IMPORTS,
     DynamicFieldIsExpressionEditorAllowedPipe,
     NgxMatSelectSearchModule,
+    TextCompletionDirective,
+    TextCompletionsComponent,
   ],
   exports: [
     AddFieldButtonComponent,

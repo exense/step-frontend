@@ -8,11 +8,14 @@ export interface InterpolationSuggestionContext {
 
 export interface InterpolationSuggestionRequest extends InterpolationSuggestionContext {
   field: string;
+  parentExpression?: string;
 }
 
 export interface InterpolationSuggestion {
   expression: string;
   returnType: string;
+  expandable?: boolean;
+  indexable?: boolean;
 }
 
 export abstract class InterpolationSuggestionLookup {

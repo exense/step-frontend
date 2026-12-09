@@ -1,13 +1,22 @@
 .rich-body {
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
 }
 
 step-rich-editor {
   height: 50rem;
   display: block;
   flex: none;
+}
+
+.rich-body.with-assistance {
+  height: min(65vh, 65rem);
+
+  step-rich-editor {
+    height: auto;
+    min-height: 16rem;
+    flex: 1 1 auto;
+  }
 }
 
 .rich-header,
