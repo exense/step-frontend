@@ -1,6 +1,14 @@
 @if (reportNode(); as node) {
   @let errors = rootCauseErrors();
-  @if (!isTestCase() || !!errors) {
+  @if (
+    !isTestCase() ||
+    !!errors ||
+    !!node.error?.msg ||
+    children().length ||
+    errorResponse().loading ||
+    errorResponse().failed ||
+    errorPage()
+  ) {
     <div class="common-report-node-details">
       @if (errors) {
         <step-error-root-causes
@@ -9,7 +17,16 @@
           (onErrorSearch)="searchFor($event)"
         />
       }
-      @if (detailsComponent(); as detailsComponent) {
+      @if (isTestCase()) {
+        <step-test-case-errors
+          [errors]="testCaseErrors()"
+          [page]="errorPage()"
+          [hasMore]="hasMoreErrors()"
+          [loading]="errorResponse().loading"
+          [failed]="errorResponse().failed"
+          (pageChange)="errorPage.set($event)"
+        />
+      } @else if (detailsComponent(); as detailsComponent) {
         <step-custom-item-render [component]="detailsComponent" [context]="node" />
       } @else {
         <step-artefact-inline-details [reportInfo]="node" [isVertical]="true" />

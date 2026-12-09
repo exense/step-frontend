@@ -1,4 +1,13 @@
 <step-alt-report-node-performance [node]="currentAggregatedNode()" [statusFilter]="statusFilter()" />
+@if (errorSummary().length) {
+  <step-test-case-errors
+    class="iteration-errors"
+    [errors]="visibleErrors()"
+    [page]="errorPage()"
+    [hasMore]="hasMoreErrors()"
+    (pageChange)="errorPage.set($event)"
+  />
+}
 <section class="execution-report-node-details" matSort [matSortDisableClear]="true" stepElementSize>
   <div class="container-title">Iterations</div>
   <div class="iteration-controls">

@@ -162,6 +162,7 @@ import { CrossExecutionExecutionTableComponent } from './components/schedule-ove
 import { ExecutionAgentsListComponent } from './components/execution-agents-list/execution-agents-list.component';
 import { TestCaseInlineRootCauseComponent } from './components/test-case-inline-root-cause/test-case-inline-root-cause.component';
 import { ErrorRootCausesComponent } from './components/error-root-causes/error-root-causes.component';
+import { TestCaseErrorsComponent } from './components/test-case-errors/test-case-errors.component';
 import { AltExecutionErrorsWidgetComponent } from './components/alt-execution-errors-widget/alt-execution-errors-widget.component';
 import { CrossExecutionHeatmapComponent } from './components/schedule-overview/cross-execution-dashboard/heatmap/cross-execution-heatmap.component';
 import { GradientLegendComponent } from './components/schedule-overview/cross-execution-dashboard/heatmap/legend/gradient-legend.component';
@@ -515,6 +516,7 @@ import { ReportRowRenderDirective } from './directives/report-row-render.directi
     SearchPaginatorComponent,
     TestCaseInlineRootCauseComponent,
     ErrorRootCausesComponent,
+    TestCaseErrorsComponent,
     AltExecutionTimePopoverTitleDirective,
     TableCountsToggleComponent,
     AggregatedReportViewCountErrorsPipe,
