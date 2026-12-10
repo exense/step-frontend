@@ -1,9 +1,11 @@
-import { computed, Directive, effect, inject, input, model, output, signal } from '@angular/core';
+import { computed, Directive, effect, inject, input, model, output, signal, viewChild } from '@angular/core';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 import { DynamicValue } from '../../../../client/augmented/models/dynamic-value-complex-types';
-import { AceMode, RichEditorDialogService } from '../../../rich-editor';
+import { AceMode, RichEditorDialogService, TextCompletionDirective } from '../../../rich-editor';
 import { JsonFieldType } from '../../../json-forms';
 import { CONSTANT_VALUE_TOGGLE_TOOLTIP, DYNAMIC_EXPRESSION_TOGGLE_TOOLTIP } from '../../../basics/step-basics.module';
+import { DynamicValueSuggestionsService } from '../../services/dynamic-value-suggestions.service';
+import { DYNAMIC_EXPRESSION_HELP, PLAIN_VALUE_HELP } from '../../shared/dynamic-forms-help.token';
 
 type OnChange<T extends DynamicValue> = (dynamicValue?: T) => void;
 type OnTouch = () => void;
@@ -16,6 +18,11 @@ export abstract class DynamicFieldBaseComponent<T extends DynamicValue> implemen
   private _richEditorDialogs = inject(RichEditorDialogService);
   private readonly _expressionToggleTooltip = inject(DYNAMIC_EXPRESSION_TOGGLE_TOOLTIP);
   private readonly _constantToggleTooltip = inject(CONSTANT_VALUE_TOGGLE_TOOLTIP);
+  private readonly _suggestions = inject(DynamicValueSuggestionsService);
+  private readonly _parentControl = inject(NgControl, { skipSelf: true, optional: true });
+  protected readonly _plainValueHelp = inject(PLAIN_VALUE_HELP);
+  protected readonly _expressionHelp = inject(DYNAMIC_EXPRESSION_HELP);
+  protected readonly inputCompletion = viewChild(TextCompletionDirective);
 
   private onChange?: OnChange<T>;
   private onTouch?: OnTouch;
@@ -62,6 +69,11 @@ export abstract class DynamicFieldBaseComponent<T extends DynamicValue> implemen
   readonly value = computed(() => this.internalValue()?.value);
   protected readonly expression = computed(() => this.internalValue()?.expression);
   protected readonly dynamic = computed(() => this.internalValue()?.dynamic);
+  protected readonly completionField = computed(() => this._ngControl?.name || this._parentControl?.name);
+  protected readonly plainCompletionSource = computed(() => this._suggestions.source(this.completionField(), false));
+  protected readonly expressionCompletionSource = computed(() =>
+    this._suggestions.source(this.completionField(), true),
+  );
   protected readonly toggleTooltip = computed(() => {
     const dynamic = this.dynamic();
     return dynamic ? this._constantToggleTooltip : this._expressionToggleTooltip;
@@ -126,19 +138,32 @@ export abstract class DynamicFieldBaseComponent<T extends DynamicValue> implemen
     const value = this.value();
     const { valueStr, isComplexType } = this.valueToString(value);
 
-    this._richEditorDialogs.editText(valueStr, { predefinedMode }).subscribe((result) => {
-      if (result && isComplexType) {
-        result = JSON.parse(result);
-      }
-      this.handleValueChange(result);
-    });
+    this._richEditorDialogs
+      .editText(valueStr, {
+        predefinedMode,
+        completionSource:
+          this.fieldType() === JsonFieldType.NUMBER || this.fieldType() === JsonFieldType.BOOLEAN
+            ? undefined
+            : this.plainCompletionSource(),
+      })
+      .subscribe((result) => {
+        if (result && isComplexType) {
+          result = JSON.parse(result);
+        }
+        this.handleValueChange(result);
+      });
   }
 
   editExpressionInModal(): void {
     const text = this.expression() ?? '';
-    this._richEditorDialogs.editText(text, { predefinedMode: AceMode.GROOVY }).subscribe((expression) => {
-      this.handleExpressionChange(expression);
-    });
+    this._richEditorDialogs
+      .editText(text, {
+        predefinedMode: AceMode.GROOVY,
+        completionSource: this.expressionCompletionSource(),
+      })
+      .subscribe((expression) => {
+        this.handleExpressionChange(expression);
+      });
   }
 
   protected fixLabelFocus($event: MouseEvent): void {

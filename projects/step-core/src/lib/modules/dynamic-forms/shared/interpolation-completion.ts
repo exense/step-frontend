@@ -184,6 +184,7 @@ export function getInterpolationRange(value: string, start: number, end: number)
     start: opening,
     end: tokenEnd + (value[tokenEnd] === '}' ? 1 : 0),
     prefix: range.prefix,
+    allowFollowingSeparator: value[tokenEnd] !== '}',
     insertText: (expression, options) =>
       `\${${range.insertText(expression)}${!options?.continuePath || value[tokenEnd] === '}' ? '}' : ''}`,
   };

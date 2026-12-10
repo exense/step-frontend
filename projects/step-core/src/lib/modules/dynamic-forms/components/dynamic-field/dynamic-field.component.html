@@ -85,12 +85,18 @@
       }
       @default {
         <input
+          #plainTrigger="InputDropdownTrigger"
           type="text"
           [disabled]="isDisabled()"
+          [value]="value() ?? ''"
           [ngModel]="value()"
           (ngModelChange)="handleValueChange($event)"
           (blur)="handleBlur()"
           [tabindex]="tabIndex()"
+          [stepInputDropdownTrigger]="valueHelpDropdown"
+          [stepInputDropdownDisabled]="isDisabled()"
+          [stepTextCompletion]="plainCompletionSource()"
+          [stepTextCompletionEnabled]="plainTrigger.isOpen()"
         />
       }
     }
@@ -113,12 +119,18 @@
     }
   } @else {
     <input
+      #expressionTrigger="InputDropdownTrigger"
       type="text"
       [disabled]="isDisabled()"
+      [value]="expression() ?? ''"
       [ngModel]="expression()"
       (ngModelChange)="handleExpressionChange($event)"
       (blur)="handleBlur()"
       [tabindex]="tabIndex()"
+      [stepInputDropdownTrigger]="valueHelpDropdown"
+      [stepInputDropdownDisabled]="isDisabled()"
+      [stepTextCompletion]="expressionCompletionSource()"
+      [stepTextCompletionEnabled]="expressionTrigger.isOpen()"
     />
     <step-suffix class="button-suffix">
       <button
@@ -171,3 +183,13 @@
     </step-suffix>
   }
 </step-form-field>
+<step-input-dropdown #valueHelpDropdown>
+  @if (inputCompletion(); as activeCompletion) {
+    @if (activeCompletion.completion.suggestions().length || activeCompletion.completion.unknownProperties()) {
+      <step-text-completions [completion]="activeCompletion.completion" />
+    }
+  }
+  <step-input-dropdown-help>
+    <step-help-message [help]="dynamic() ? _expressionHelp : _plainValueHelp" />
+  </step-input-dropdown-help>
+</step-input-dropdown>

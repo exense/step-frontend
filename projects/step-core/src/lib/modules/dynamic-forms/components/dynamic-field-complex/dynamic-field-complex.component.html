@@ -28,12 +28,18 @@
       </step-prefix>
     }
     <input
+      #expressionTrigger="InputDropdownTrigger"
       type="text"
       [disabled]="isDisabled()"
+      [value]="expression() ?? ''"
       [ngModel]="expression()"
       (ngModelChange)="handleExpressionChange($event)"
       (blur)="handleBlur()"
       [tabindex]="tabIndex()"
+      [stepInputDropdownTrigger]="expressionHelpDropdown"
+      [stepInputDropdownDisabled]="isDisabled()"
+      [stepTextCompletion]="expressionCompletionSource()"
+      [stepTextCompletionEnabled]="expressionTrigger.isOpen()"
     />
     <step-suffix class="button-suffix">
       <button
@@ -84,6 +90,16 @@
       </step-suffix>
     }
   </step-form-field>
+  <step-input-dropdown #expressionHelpDropdown>
+    @if (inputCompletion(); as activeCompletion) {
+      @if (activeCompletion.completion.suggestions().length || activeCompletion.completion.unknownProperties()) {
+        <step-text-completions [completion]="activeCompletion.completion" />
+      }
+    }
+    <step-input-dropdown-help>
+      <step-help-message [help]="_expressionHelp" />
+    </step-input-dropdown-help>
+  </step-input-dropdown>
 } @else {
   <section class="complex-field">
     <div class="complex-field-header">

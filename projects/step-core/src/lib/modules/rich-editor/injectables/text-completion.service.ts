@@ -197,7 +197,8 @@ export class TextCompletionService {
   ): TextCompletionEdit {
     const continuePath = autoContinue && !!item.expandable;
     const separator = item.indexable ? /^\s*\[/ : /^\s*(?:\?\.|\*\.|\.)/;
-    const existingSeparator = continuePath ? separator.exec(value.slice(range.end))?.[0] : undefined;
+    const existingSeparator =
+      continuePath && range.allowFollowingSeparator !== false ? separator.exec(value.slice(range.end))?.[0] : undefined;
     const suffix = continuePath ? (existingSeparator ?? (item.indexable ? '[]' : '.')) : '';
     const text = range.insertText(item.expression + suffix, { continuePath });
     const closingBrace = continuePath && text.endsWith('}') ? 1 : 0;

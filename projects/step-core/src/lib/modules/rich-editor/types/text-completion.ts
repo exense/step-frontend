@@ -11,6 +11,7 @@ export interface TextCompletionRange {
   start: number;
   end: number;
   prefix: string;
+  allowFollowingSeparator?: boolean;
   insertText(expression: string, options?: { continuePath: boolean }): string;
 }
 
