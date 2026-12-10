@@ -15,7 +15,13 @@
     </section>
   </div>
   <div step-modal-window-body>
-    <step-rich-editor #richEditor [formControl]="textControl" [syntaxMode]="selectedMode" [wrapText]="_data.wrapText" />
+    <step-rich-editor
+      #richEditor
+      [formControl]="textControl"
+      [syntaxMode]="selectedMode"
+      [wrapText]="_data.wrapText"
+      [lineEndingToggle]="!_data.isReadOnly"
+    />
   </div>
   <div step-modal-window-buttons>
     <button type="button" mat-stroked-button (click)="cancel()">Cancel</button>

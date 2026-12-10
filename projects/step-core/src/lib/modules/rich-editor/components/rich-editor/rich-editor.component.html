@@ -1,1 +1,45 @@
 <div #editor></div>
+@if (lineEndingToggle()) {
+  @if (isDisabled()) {
+    <button type="button" class="line-ending-label" data-testid="rich-editor-line-ending" title="Line ending" disabled>
+      <ng-container *ngTemplateOutlet="lineEndingText" />
+    </button>
+  } @else {
+    <button
+      type="button"
+      class="line-ending-label"
+      data-testid="rich-editor-line-ending"
+      title="Line ending"
+      [matMenuTriggerFor]="lineEndingMenu"
+    >
+      <ng-container *ngTemplateOutlet="lineEndingText" />
+    </button>
+  }
+}
+<ng-template #lineEndingText>
+  @if (currentLineEnding() === LineEnding.CRLF) {
+    CRLF
+  } @else {
+    LF
+  }
+</ng-template>
+<mat-menu #lineEndingMenu="matMenu">
+  <button
+    mat-menu-item
+    role="menuitemradio"
+    [class.step-rich-editor-line-ending-current]="currentLineEnding() === LineEnding.LF"
+    [attr.aria-checked]="currentLineEnding() === LineEnding.LF"
+    (click)="changeLineEnding(LineEnding.LF)"
+  >
+    LF
+  </button>
+  <button
+    mat-menu-item
+    role="menuitemradio"
+    [class.step-rich-editor-line-ending-current]="currentLineEnding() === LineEnding.CRLF"
+    [attr.aria-checked]="currentLineEnding() === LineEnding.CRLF"
+    (click)="changeLineEnding(LineEnding.CRLF)"
+  >
+    CRLF
+  </button>
+</mat-menu>
