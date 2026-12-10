@@ -64,6 +64,8 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
 
   protected uplot!: UPlot;
   protected previousRange: TimeRange | undefined;
+  private resetTimer?: ReturnType<typeof setTimeout>;
+  private stopGripDrag?: () => void;
 
   protected start!: number;
   protected end!: number;
@@ -76,6 +78,8 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
   };
 
   ngOnDestroy(): void {
+    clearTimeout(this.resetTimer);
+    this.stopGripDrag?.();
     this.uplot?.destroy();
   }
 
@@ -126,6 +130,8 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
   }
 
   selectRange(range: TimeRange): void {
+    clearTimeout(this.resetTimer);
+    this.previousRange = range;
     const select = this.transformRangeToSelect(range);
     this.uplot.setSelect(select, false);
     this.emitSelectionToLinkedCharts();
@@ -150,7 +156,9 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
   resetSelect(emitResetEvent = false): void {
     // this is a 'hack'. when dblclick is triggered in another synced chart, it will remove the select for the ranger. this function is executed before that.
     // we have to wait the minimum amount of time so that sync event happens, and the selection is destroyed
-    setTimeout(() => {
+    clearTimeout(this.resetTimer);
+    this.previousRange = { from: this.start, to: this.end };
+    this.resetTimer = setTimeout(() => {
       const left = 0;
       const width = Math.round(this.uplot.valToPos(this.end, 'x')) - left;
       const height = this.uplot.bbox.height / devicePixelRatio;
@@ -166,6 +174,8 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
   }
 
   private createRanger(): void {
+    clearTimeout(this.resetTimer);
+    this.stopGripDrag?.();
     let x0: number;
     let lft0: number;
     let wid0: number;
@@ -183,35 +193,31 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
     const off = (ev: string, el: Node, fn: (event: MouseEvent) => void): void => {
       el.removeEventListener(ev, fn as EventListenerOrEventListenerObject);
     };
-    const debounce = (fn: Function): ((...args: unknown[]) => void) => {
-      let raf: number | null;
-      return (...args: unknown[]): void => {
-        if (raf) return;
-
-        raf = requestAnimationFrame(() => {
-          fn(...args);
-          raf = null;
-        });
-      };
-    };
     const bindMove = (e: MouseEvent, onMove: (event: MouseEvent) => void): void => {
+      this.stopGripDrag?.();
       x0 = e.clientX;
       lft0 = this.uplot.select.left;
       wid0 = this.uplot.select.width;
 
-      const _onMove = debounce(onMove);
-      on('mousemove', document, _onMove);
-
-      const _onUp = (e: MouseEvent): void => {
-        off('mouseup', document, _onUp);
-        off('mousemove', document, _onMove);
+      let frame: number | undefined;
+      const move = (event: MouseEvent): void => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => onMove(event));
+      };
+      const release = (event: MouseEvent): void => {
+        this.stopGripDrag?.();
+        onMove(event);
         this.emitSelectionToLinkedCharts();
         this.emitRangeEventIfChanged();
-
-        // viaGrip = false;
       };
-      on('mouseup', document, _onUp);
-
+      this.stopGripDrag = () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        off('mouseup', document, release);
+        off('mousemove', document, move);
+        this.stopGripDrag = undefined;
+      };
+      on('mousemove', document, move);
+      on('mouseup', document, release);
       e.stopPropagation();
     };
 
@@ -307,9 +313,10 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
               // we deal with full selection
               uRanger.setSelect({ left, width, height, top: 0 }, false);
             } else {
-              uRanger.setSelect(this.transformRangeToSelect(this.settings.selection));
+              uRanger.setSelect(this.transformRangeToSelect(this.settings.selection), false);
+              this.emitSelectionToLinkedCharts();
             }
-            this.previousRange = { from: this.start, to: this.end };
+            this.previousRange = this.settings.selection ?? { from: this.start, to: this.end };
             const sel = uRanger.root.querySelector('.u-select')!;
 
             on('mousedown', sel, (event: MouseEvent) => {
@@ -380,6 +387,7 @@ export class TSRangerComponent implements OnInit, AfterViewInit, OnChanges, OnDe
       return;
     }
     if (min != this.previousRange?.from || max !== this.previousRange?.to) {
+      clearTimeout(this.resetTimer);
       const currentRange = { from: min, to: max };
       this.previousRange = currentRange;
       this.rangeChange.emit(currentRange);

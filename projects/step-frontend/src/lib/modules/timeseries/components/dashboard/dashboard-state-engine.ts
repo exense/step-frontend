@@ -99,7 +99,7 @@ export class DashboardStateEngine {
           if (refreshRanger) {
             dashlets$.push(this.refreshRanger());
           }
-          return forkJoin(dashlets$).pipe(defaultIfEmpty([]));
+          return forkJoin(dashlets$.map((request) => request.pipe(defaultIfEmpty(undefined))));
         }),
         takeUntil(this.terminator$),
         finalize(() => (state.refreshInProgress = false)),

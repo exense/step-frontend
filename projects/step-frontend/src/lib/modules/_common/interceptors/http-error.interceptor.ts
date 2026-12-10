@@ -19,15 +19,27 @@ import {
   ENTITY_ACCESS_DENIED_CODE,
 } from '@exense/step-core';
 
+const DASHBOARD_DATA_ENDPOINT =
+  /(?:^|\/)(time-series\/buckets(?:\/with-fallback)?|executions\/search\/names\/by\/ids|(?:plans|scheduler\/task)\/find\/names\/by\/ids)$/;
+
 @Injectable()
 export class HttpErrorInterceptor implements HttpInterceptor {
   private _errorMessageHandler = inject(ErrorMessageHandlerService);
   private _errorLogger = inject(HttpErrorLoggerService);
 
-  private handleHttpError(error: HttpErrorResponse, skip401: boolean = false, isGetRequest: boolean): Observable<any> {
-    this._errorLogger.log('Network Error', error);
+  private handleHttpError(error: HttpErrorResponse, isGetRequest: boolean, endpoint?: string): Observable<any> {
+    this._errorLogger.log(
+      'Network Error',
+      endpoint
+        ? {
+            endpoint,
+            status: error.status,
+            requestId: error.headers?.get('X-Request-ID'),
+          }
+        : error,
+    );
 
-    if (error.status === HttpStatusCode.Unauthorized && skip401) {
+    if (error.status === HttpStatusCode.Unauthorized) {
       return throwError(() => error);
     }
 
@@ -39,10 +51,10 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       if (!isGetRequest) {
         const { parsedError, logMessages } = this.parseHttpError(error);
         const formattedError = HttpErrorInterceptor.formatError(parsedError);
-        if (!!logMessages?.length) {
+        if (!endpoint && logMessages?.length) {
           logMessages.forEach((errorMessage) => console.error(errorMessage));
         }
-        this.showError(formattedError);
+        this.showError(formattedError, endpoint);
       }
       return throwError(() => new NoAccessEntityError(error));
     }
@@ -54,11 +66,11 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       return throwError(() => new ConnectionError(error));
     }
 
-    if (!!logMessages?.length) {
+    if (!endpoint && logMessages?.length) {
       logMessages.forEach((errorMessage) => console.error(errorMessage));
     }
 
-    this.showError(formattedError);
+    this.showError(formattedError, endpoint);
 
     return throwError(() => error);
   }
@@ -116,11 +128,11 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return { parsedError: 'Unknown HTTP error' };
   }
 
-  private handleAsyncError(response: HttpEvent<any>): HttpEvent<any> {
+  private handleAsyncError(response: HttpEvent<any>, endpoint?: string): HttpEvent<any> {
     if (response instanceof HttpResponse && response.body?.error) {
-      this._errorLogger.log('Non HTTP Error', response.body?.error);
+      this._errorLogger.log('Non HTTP Error', endpoint ? { endpoint, status: response.status } : response.body?.error);
       const parsedError = HttpErrorInterceptor.formatError(response.body?.error);
-      this.showError(parsedError);
+      this.showError(parsedError, endpoint);
     }
     return response;
   }
@@ -150,9 +162,9 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return '';
   }
 
-  private showError(error: any) {
+  private showError(error: any, endpoint?: string): void {
     if (typeof error !== 'string' || error === '') {
-      this._errorLogger.log('Error with unknown format', error);
+      this._errorLogger.log('Error with unknown format', endpoint ? { endpoint } : error);
     } else {
       this._errorMessageHandler.showError(error);
     }
@@ -170,11 +182,12 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   }
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    const endpoint = DASHBOARD_DATA_ENDPOINT.exec(req.url.split('?')[0])?.[1];
     return next.handle(req).pipe(
       tap((response: HttpEvent<any>) => {
-        this.handleAsyncError(response);
+        this.handleAsyncError(response, endpoint);
       }),
-      catchError((error) => this.handleHttpError(error, true, req.method === 'GET')),
+      catchError((error) => this.handleHttpError(error, req.method === 'GET', endpoint)),
     );
   }
 }
