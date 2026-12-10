@@ -1,5 +1,7 @@
-<div>
-  @if (!_internalSettings() || (isLoading() && showLoadingSpinnerWhileLoading())) {
+<div (dblclick)="handlePlaceholderDoubleClick($event)">
+  @if (dataRequest.failed()) {
+    <div class="chart-state" [style.height.px]="height()" role="status">Unable to load {{ item().name }}.</div>
+  } @else if (!_internalSettings() || (dataRequest.loading() && showLoadingSpinnerWhileLoading())) {
     <step-chart-skeleton [height]="height()" [showLegend]="true" />
   } @else {
     <step-timeseries-chart

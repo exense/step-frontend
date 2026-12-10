@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { finalize, map, Observable, of, Subject, tap } from 'rxjs';
+import { defer, finalize, map, Observable, of, shareReplay, tap } from 'rxjs';
 import {
   AugmentedExecutionsService,
   Execution,
@@ -14,13 +14,13 @@ import {
 })
 export class TimeSeriesEntityService {
   private cache: Map<string, string> = new Map<string, string>();
-  private ongoingRequests = new Map<string, Subject<Record<string, string>>>();
+  private ongoingRequests = new Map<string, Observable<Record<string, string>>>();
 
   private _executionService = inject(AugmentedExecutionsService);
   private _planService = inject(PlansService);
   private _schedulerService = inject(SchedulerService);
 
-  clearCache() {
+  clearCache(): void {
     this.cache.clear();
   }
 
@@ -28,7 +28,7 @@ export class TimeSeriesEntityService {
     if (!ids || ids.length === 0) {
       return of({});
     }
-    const cachedResults: { [key: string]: string } = {};
+    const cachedResults: Record<string, string> = {};
     const idsToFetch: string[] = [];
     // Separate cached IDs from those that need to be fetched
     ids.forEach((id) => {
@@ -49,46 +49,18 @@ export class TimeSeriesEntityService {
     }
 
     const requestKey = idsToFetch.join(',');
-
-    if (this.ongoingRequests.has(requestKey)) {
-      // There is already an ongoing request for these IDs
-      return this.ongoingRequests
-        .get(requestKey)!
-        .asObservable()
-        .pipe(
-          map((fetchedResults) => {
-            return { ...cachedResults, ...fetchedResults };
-          }),
+    return defer(() => {
+      let request = this.ongoingRequests.get(requestKey);
+      if (!request) {
+        request = defer(() => this.getEntitiesNamesByIds(idsToFetch, type)).pipe(
+          tap((results) => Object.entries(results).forEach(([id, name]) => this.cache.set(id, name))),
+          finalize(() => this.ongoingRequests.delete(requestKey)),
+          shareReplay({ bufferSize: 1, refCount: true }),
         );
-    } else {
-      // Make a new request for the IDs that need to be fetched
-      const subject = new Subject<{ [key: string]: string }>();
-
-      this.ongoingRequests.set(requestKey, subject);
-
-      this.getEntitiesNamesByIds(idsToFetch, type)
-        .pipe(
-          tap((fetchedResults) => {
-            // Update the cache
-            Object.keys(fetchedResults).forEach((id) => {
-              this.cache.set(id, fetchedResults[id]);
-            });
-            subject.next(fetchedResults);
-            subject.complete();
-          }),
-          finalize(() => {
-            // Clean up the ongoing request cache
-            this.ongoingRequests.delete(requestKey);
-          }),
-        )
-        .subscribe();
-
-      return subject.asObservable().pipe(
-        map((fetchedResults) => {
-          return { ...cachedResults, ...fetchedResults };
-        }),
-      );
-    }
+        this.ongoingRequests.set(requestKey, request);
+      }
+      return request;
+    }).pipe(map((results) => ({ ...cachedResults, ...results })));
   }
 
   getEntitiesNamesByIds(ids: string[], entityType: string): Observable<Record<string, string>> {

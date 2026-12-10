@@ -28,19 +28,7 @@ import {
   TimeSeriesEntityService,
 } from '../../modules/_common';
 import { TimeSeriesChartComponent, TSChartSeries, TSChartSettings } from '../../modules/chart';
-import {
-  catchError,
-  defaultIfEmpty,
-  finalize,
-  forkJoin,
-  map,
-  Observable,
-  of,
-  skip,
-  Subscription,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { defaultIfEmpty, forkJoin, map, Observable, of, skip, Subscription, switchMap, tap } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { ChartDashletSettingsComponent } from '../chart-dashlet-settings/chart-dashlet-settings.component';
 import { ChartAggregation } from '../../modules/_common/types/chart-aggregation';
@@ -116,8 +104,6 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
   readonly zoomReset = output();
   readonly emptyStateChange = output<boolean>();
 
-  protected readonly isLoading = signal<boolean>(false);
-
   protected groupingSelection: MetricAttributeSelection[] = [];
   protected selectedAggregate!: ChartAggregation;
   protected selectedAggregatePcl?: number;
@@ -137,7 +123,7 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
       skip(1),
       switchMap((item) => {
         this.prepareState(item);
-        return this.refresh(true).pipe(catchError(() => of(undefined)));
+        return this.refresh(true);
       }),
       takeUntilDestroyed(this._destroyRef),
     )
@@ -152,9 +138,7 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
   }
 
   private createChart(): void {
-    this.fetchDataAndCreateChartSettings().subscribe((settings) => {
-      this._internalSettings.set(settings);
-    });
+    this.refresh().subscribe();
   }
 
   private subscribeToMasterDashletChanges(): void {
@@ -164,22 +148,22 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
       let syncGroup = this.context().getSyncGroup(this.item().masterChartId!);
       this.syncGroupSubscription.add(
         syncGroup.onSeriesShow().subscribe((s) => {
-          this.chart()!.showSeries(s);
+          this.chart()?.showSeries(s);
         }),
       );
       this.syncGroupSubscription.add(
         syncGroup.onSeriesHide().subscribe((s) => {
-          this.chart()!.hideSeries(s);
+          this.chart()?.hideSeries(s);
         }),
       );
       this.syncGroupSubscription.add(
         syncGroup.onAllSeriesShow().subscribe(() => {
-          this.chart()!.showAllSeries();
+          this.chart()?.showAllSeries();
         }),
       );
       this.syncGroupSubscription.add(
         syncGroup.onAllSeriesHide().subscribe(() => {
-          this.chart()!.hideAllSeries();
+          this.chart()?.hideAllSeries();
         }),
       );
     }
@@ -211,7 +195,22 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
     if (blur) {
       this.chart()?.setBlur(true);
     }
-    return this.fetchDataAndCreateChartSettings().pipe(tap((settings) => this._internalSettings.set(settings)));
+    const details = this.requestDetails();
+    return this.dataRequest.run(details, () =>
+      this.fetchDataAndCreateChartSettings(() => (details.operation = 'Build chart settings and resolve legend')).pipe(
+        tap((settings) => this._internalSettings.set(settings)),
+      ),
+    );
+  }
+
+  protected handlePlaceholderDoubleClick(event: MouseEvent): void {
+    const target = event.target;
+    if (
+      target === event.currentTarget ||
+      (target instanceof Element && target.closest('step-chart-skeleton, .chart-state'))
+    ) {
+      this.handleZoomReset();
+    }
   }
 
   protected handleZoomReset(): void {
@@ -237,10 +236,13 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
       secondaryAggregation!.params!['rateUnit'] = unit.unitKey;
     }
 
-    if (this.cachedResponse && this.cachedRequest) {
-      this.createChartSettings(this.cachedResponse, this.cachedRequest).subscribe((settings) =>
-        this._internalSettings.set(settings),
-      );
+    const response = this.cachedResponse;
+    const request = this.cachedRequest;
+    if (response && request && !this.dataRequest.loading() && !this.dataRequest.failed()) {
+      const details = { ...this.requestDetails(), operation: 'Build chart settings and resolve legend' };
+      this.dataRequest
+        .run(details, () => this.createChartSettings(response, request))
+        .subscribe((settings) => this._internalSettings.set(settings));
     } else {
       this.createChart();
     }
@@ -287,27 +289,25 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
     const item = this.item();
     const metric = this.context().getMetric(item.metricKey);
     const syncGroup = item.masterChartId ? this.context().getSyncGroup(item.masterChartId) : undefined;
-    return this._timeSeriesChartUtils
-      .createChartSettings({
-        response,
-        request,
-        metricKey: item.metricKey,
-        metricDisplayName: metric.displayName,
-        primaryAxes: item.chartSettings!.primaryAxes,
-        secondaryAxes: item.chartSettings!.secondaryAxes,
-        groupDimensions: this.getGroupDimensions(),
-        colorsPool: this.context().colorsPool,
-        title: this.getChartTitle(),
-        instrumentType: metric.instrumentType,
-        samplingMode: metric.samplingMode,
-        syncGroup,
-        hasExecutionAttribute: !!this._attributesByIds[TimeSeriesConfig.EXECUTION_ID_ATTRIBUTE],
-        showExecutionLinks: this.showExecutionLinks(),
-        secondaryAxesLabel: this.getSecondAxesLabel(),
-        useDefaultColorWithoutGrouping: true,
-        fetchLegendEntities: (series) => this.fetchLegendEntities(series),
-      })
-      .pipe(finalize(() => this.isLoading.set(false)));
+    return this._timeSeriesChartUtils.createChartSettings({
+      response,
+      request,
+      metricKey: item.metricKey,
+      metricDisplayName: metric.displayName,
+      primaryAxes: item.chartSettings!.primaryAxes,
+      secondaryAxes: item.chartSettings!.secondaryAxes,
+      groupDimensions: this.getGroupDimensions(),
+      colorsPool: this.context().colorsPool,
+      title: this.getChartTitle(),
+      instrumentType: metric.instrumentType,
+      samplingMode: metric.samplingMode,
+      syncGroup,
+      hasExecutionAttribute: !!this._attributesByIds[TimeSeriesConfig.EXECUTION_ID_ATTRIBUTE],
+      showExecutionLinks: this.showExecutionLinks(),
+      secondaryAxesLabel: this.getSecondAxesLabel(),
+      useDefaultColorWithoutGrouping: true,
+      fetchLegendEntities: (series) => this.fetchLegendEntities(series),
+    });
   }
 
   private getSecondAxesLabel(): string | undefined {
@@ -352,8 +352,7 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
     }
   }
 
-  private fetchDataAndCreateChartSettings(): Observable<TSChartSettings> {
-    this.isLoading.set(true);
+  private fetchDataAndCreateChartSettings(onResponse: () => void): Observable<TSChartSettings> {
     const groupDimensions = this.getGroupDimensions();
     const oqlFilter = this.composeRequestFilter();
     this.requestOql = oqlFilter;
@@ -374,6 +373,7 @@ export class ChartDashletComponent extends ChartDashlet implements OnInit, OnDes
     });
     return this._timeSeriesService.fetchBucketsWithFallback(request).pipe(
       tap((response) => {
+        onResponse();
         const responseMetadata = this._timeSeriesChartUtils.getResponseMetadata(response);
         this.showHigherResolutionWarning = responseMetadata.higherResolutionUsed;
         this.collectionResolutionUsed = responseMetadata.collectionResolution;

@@ -1,6 +1,8 @@
 <div class="main-container">
   <div class="ranger-container">
-    @if (!rangerSettings() || (showSpinnerWhileLoading() && isLoading())) {
+    @if (request.failed()) {
+      <div role="status">Unable to load navigator data.</div>
+    } @else if (!rangerSettings() || (showSpinnerWhileLoading() && request.loading())) {
       <step-chart-skeleton [height]="70" [noPadding]="true" />
     } @else {
       <step-ts-ranger

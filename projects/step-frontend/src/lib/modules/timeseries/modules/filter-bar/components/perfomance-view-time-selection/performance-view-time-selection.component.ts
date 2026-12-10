@@ -18,6 +18,7 @@ import {
   TimeSeriesUtils,
   TsFilteringSettings,
 } from '../../../_common';
+import { DashletRequest } from '../../../_common/types/dashlet-request';
 import { TSRangerSettings } from '../ranger/ts-ranger-settings';
 import { TSRangerComponent } from '../ranger/ts-ranger.component';
 import { FindBucketsRequestBuilder } from '../../types/find-buckets-request-builder';
@@ -37,15 +38,13 @@ export class PerformanceViewTimeSelectionComponent implements OnInit {
 
   readonly rangerLoaded = output<void>();
 
-  readonly rangerSettings = signal<TSRangerSettings | undefined>(undefined);
-  readonly rangerComponent = viewChild<TSRangerComponent>('rangerComponent');
-
-  timeLabels: number[] = [];
+  protected readonly rangerSettings = signal<TSRangerSettings | undefined>(undefined);
+  private readonly rangerComponent = viewChild<TSRangerComponent>('rangerComponent');
 
   private _timeSeriesService = inject(TimeSeriesService);
   private _destroyRef = inject(DestroyRef);
 
-  readonly isLoading = signal<boolean>(false);
+  protected readonly request = new DashletRequest();
 
   ngOnInit(): void {
     const context = this.context();
@@ -58,9 +57,9 @@ export class PerformanceViewTimeSelectionComponent implements OnInit {
       .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe((selection) => {
         if (context.isFullRangeSelected()) {
-          this.rangerComponent()!.resetSelect();
+          this.rangerComponent()?.resetSelect();
         } else {
-          this.rangerComponent()!.selectRange(selection);
+          this.rangerComponent()?.selectRange(selection);
         }
       });
     this.context()
@@ -72,16 +71,30 @@ export class PerformanceViewTimeSelectionComponent implements OnInit {
       .subscribe();
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields -- The dashboard resizes its navigator through this method.
   resizeRanger(): void {
     this.rangerComponent()?.resizeChart();
   }
 
+  // eslint-disable-next-line step-lint/component-public-fields -- The dashboard includes the navigator in manual refreshes.
   refreshRanger(): Observable<TimeSeriesAPIResponse> {
     return this.createRanger(this.context());
   }
 
-  createRanger(context: TimeSeriesContext): Observable<TimeSeriesAPIResponse> {
-    this.isLoading.set(true);
+  private createRanger(context: TimeSeriesContext): Observable<TimeSeriesAPIResponse> {
+    return this.request.run(
+      {
+        widget: 'Navigator',
+        metric: TimeSeriesConfig.METRIC_TYPE_RESPONSE_TIME,
+        range: context.getFullTimeRange(),
+        resolution: TimeSeriesConfig.MAX_BUCKETS_IN_CHART + ' buckets',
+        operation: 'POST time-series/buckets',
+      },
+      () => this.fetchRanger(context),
+    );
+  }
+
+  private fetchRanger(context: TimeSeriesContext): Observable<TimeSeriesAPIResponse> {
     const customFiltering = JSON.parse(JSON.stringify(this.context().getFilteringSettings())) as TsFilteringSettings;
 
     customFiltering.filterItems = []; // ignore visible filters.
@@ -95,11 +108,11 @@ export class PerformanceViewTimeSelectionComponent implements OnInit {
       .build();
     return this._timeSeriesService.fetchBuckets(request).pipe(
       tap((response) => {
-        this.timeLabels = TimeSeriesUtils.createTimeLabels(response.start, response.end, response.interval);
+        const timeLabels = TimeSeriesUtils.createTimeLabels(response.start, response.end, response.interval);
         let avgData: (number | null)[] = response.matrix[0]?.map((b) => b?.throughputPerHour || 0) || [];
         const customSelection = context.isFullRangeSelected() ? undefined : context.getSelectedTimeRange();
         this.rangerSettings.set({
-          xValues: this.timeLabels,
+          xValues: timeLabels,
           selection: customSelection,
           series: [
             {
@@ -111,18 +124,17 @@ export class PerformanceViewTimeSelectionComponent implements OnInit {
             },
           ],
         });
-        this.isLoading.set(false);
       }),
     );
   }
 
-  onRangerSelectionChange(event: TimeRange): void {
+  protected onRangerSelectionChange(event: TimeRange): void {
     // check for full range selection
     this.context().updateSelectedRange(event);
     // the linked charts are automatically updated by the uplot sync feature. if that will be replaced, the charts must subscribe to the state change
   }
 
-  onRangerZoomReset(): void {
+  protected onRangerZoomReset(): void {
     this.context().resetZoom();
   }
 }

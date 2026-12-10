@@ -47,7 +47,7 @@ import {
 import { TableDashletComponent } from '../table-dashlet/table-dashlet.component';
 import { ChartDashlet } from '../../modules/_common/types/chart-dashlet';
 import { DashboardStateEngine } from './dashboard-state-engine';
-import { catchError, forkJoin, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, defaultIfEmpty, forkJoin, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 
 //@ts-ignore
 import { DashboardState } from './dashboard-state';
@@ -689,7 +689,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         switchMap(() => {
           const tableRefreshes$ = this.dashlets()
             .filter((d) => d.getType() === 'TABLE')
-            .map((d) => (d as TableDashletComponent).refreshCompareData());
+            .map((d) => (d as TableDashletComponent).refreshCompareData().pipe(defaultIfEmpty(undefined)));
           return (tableRefreshes$.length ? forkJoin(tableRefreshes$) : of([])).pipe(catchError(() => of([])));
         }),
       )
