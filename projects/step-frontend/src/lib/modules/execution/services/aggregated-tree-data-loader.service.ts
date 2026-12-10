@@ -17,7 +17,7 @@ export class AggregatedTreeDataLoaderService implements OnDestroy {
   private currentExecution?: Execution;
   private currentTimeRange?: TimeRangeSelection;
   private stream$?: Observable<AggregatedReport>;
-  private previousRequestCounterInternal = signal(0);
+  private readonly previousRequestCounterInternal = signal(0);
   readonly previousRequestCounter = this.previousRequestCounterInternal.asReadonly();
 
   load(execution: Execution, timeRange: TimeRangeSelection): Observable<AggregatedReport> {
@@ -27,8 +27,7 @@ export class AggregatedTreeDataLoaderService implements OnDestroy {
       this.currentTimeRange = timeRange;
       return this.stream$;
     }
-    this.previousRequestCounterInternal.set(0);
-    this.terminate();
+    this.cancel();
     this.terminator$ = new Subject<void>();
     this.currentExecution = execution;
     this.currentTimeRange = timeRange;
@@ -39,13 +38,15 @@ export class AggregatedTreeDataLoaderService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.terminate();
+    this.cancel();
   }
 
-  private terminate(): void {
+  cancel(): void {
     this.terminator$?.next?.();
     this.terminator$?.complete?.();
     this.terminator$ = undefined;
+    this.stream$ = undefined;
+    this.previousRequestCounterInternal.set(0);
   }
 
   private needsToRecreateNewStream(execution: Execution, timeRange: TimeRangeSelection): boolean {

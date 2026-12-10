@@ -1,3 +1,12 @@
+<ng-template #idleOrPrint let-fields>
+  @defer (on idle) {
+    <ng-container [ngTemplateOutlet]="fields" />
+  } @placeholder {
+    @if (_isPrinting?.()) {
+      <ng-container [ngTemplateOutlet]="fields" />
+    }
+  }
+</ng-template>
 @if (!showFullInputsOutputs()) {
   @if (inputItems(); as inputItems) {
     <step-artefact-inline-field-list
@@ -32,7 +41,7 @@
 } @else {
   <step-artefact-inline-details-header [template]="headerTemplate()" />
   <step-artefact-inline-additional-info [context]="currentContext()" descriptionMode="only" />
-  @defer (on idle) {
+  <ng-template #fullInputsOutputs>
     @if (inputItems(); as inputItems) {
       <step-artefact-inline-field-list
         class="bold-labels detailed-mode"
@@ -57,7 +66,8 @@
         </step-artefact-inline-field-list-prefix>
       </step-artefact-inline-field-list>
     }
-  }
+  </ng-template>
+  <ng-container [ngTemplateOutlet]="idleOrPrint" [ngTemplateOutletContext]="{ $implicit: fullInputsOutputs }" />
 }
 @if (assertionErrors(); as assertionErrors) {
   @if (assertionErrors.length) {
@@ -72,12 +82,13 @@
   <step-artefact-inline-additional-info [context]="currentContext()" descriptionMode="errorOnly" />
 }
 @if (showAgentRouting() && routingItems(); as routingItems) {
-  @defer (on idle) {
+  <ng-template #routing>
     <step-artefact-inline-field-list class="bold-labels detailed-mode" [items]="routingItems" [isVertical]="true">
       <step-artefact-inline-field-list-prefix>
         <step-icon name="routing" matTooltip="Keyword routing" />
       </step-artefact-inline-field-list-prefix>
     </step-artefact-inline-field-list>
-  }
+  </ng-template>
+  <ng-container [ngTemplateOutlet]="idleOrPrint" [ngTemplateOutletContext]="{ $implicit: routing }" />
 }
 <step-artefact-inline-additional-info [context]="currentContext()" descriptionMode="attachmentsOnly" />

@@ -201,9 +201,6 @@ const createAltExecutionNodeDetailsRoute = (): Route => ({
       ],
       resolve: {
         drilldownState: (route: ActivatedRouteSnapshot) => {
-          const _aggregatedViewTreeStateContext = inject(AggregatedReportViewTreeStateContextService);
-          const partialTreeRootNodeId = _aggregatedViewTreeStateContext.getState().partialTreeRootNodeId();
-
           const url = route.url;
 
           const rootType = url[0].path as DrilldownRootType;
@@ -242,7 +239,6 @@ const createAltExecutionNodeDetailsRoute = (): Route => ({
                 type,
                 nodeId,
                 searchStatuses: selectedStatuses?.length ? selectedStatuses : undefined,
-                partialTreeRootNodeId,
               });
             }
           }
@@ -311,7 +307,7 @@ const staticAltExecutionReportRoute = (path: string, layoutId: string): Route =>
       data: { mode: ViewMode.VIEW },
       canActivate: [
         () => {
-          inject(AltExecutionRefreshActivityService).setupRefreshActivity(...ALL_ALT_EXECUTION_REFRESH_ACTIVITY);
+          inject(AltExecutionRefreshActivityService).setupReportRefreshActivity();
           return true;
         },
       ],
@@ -365,10 +361,7 @@ import { SummaryCardComponent } from './components/schedule-overview/cross-execu
 import { CrossExecutionCallCountsComponent } from './components/schedule-overview/cross-execution-dashboard/cross-execution-call-counts/cross-execution-call-counts.component';
 import { CrossExecutionStatusComponent } from './components/schedule-overview/cross-execution-dashboard/cross-execution-status/cross-execution-status.component';
 import { AltExecutionRefreshActivityService } from './services/alt-execution-refresh-activity.service';
-import {
-  ALL_ALT_EXECUTION_REFRESH_ACTIVITY,
-  AltExecutionRefreshActivity,
-} from './shared/alt-execution-refresh-activity.enum';
+import { AltExecutionRefreshActivity } from './shared/alt-execution-refresh-activity.enum';
 import { AltReportNodeSummarySkeletonComponent } from './components/alt-report-node-summary-skeleton/alt-report-node-summary-skeleton.component';
 import { AltExecutionTabsComponent } from './components/alt-execution-tabs/alt-execution-tabs.component';
 import { CrossExecutionTabsComponent } from './components/schedule-overview/cross-execution-dashboard/cross-execution-tabs/cross-execution-tabs.component';
@@ -892,9 +885,7 @@ export class ExecutionModule {
                     return true;
                   },
                   () => {
-                    inject(AltExecutionRefreshActivityService).setupRefreshActivity(
-                      ...ALL_ALT_EXECUTION_REFRESH_ACTIVITY,
-                    );
+                    inject(AltExecutionRefreshActivityService).setupReportRefreshActivity();
                     return true;
                   },
                 ],
