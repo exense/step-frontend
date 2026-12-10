@@ -152,10 +152,6 @@ export class TextCompletionService {
 
   handleKey(event: KeyboardEvent): boolean {
     this.escapeHandled = false;
-    if (event.key === 'Tab') {
-      this.dismiss();
-      return false;
-    }
     const items = this.suggestions();
     if (
       (!items.length && !this.unknownProperties()) ||
@@ -165,14 +161,20 @@ export class TextCompletionService {
       event.metaKey ||
       event.shiftKey
     ) {
+      if (event.key === 'Tab') {
+        this.dismiss();
+      }
       return false;
     }
     const index = this.activeIndex();
     if (event.key === 'Escape') {
       this.escapeHandled = true;
       this.dismiss();
-    } else if (event.key === 'Enter' && items[index]) {
+    } else if ((event.key === 'Enter' || event.key === 'Tab') && items[index]) {
       this.select(items[index]);
+    } else if (event.key === 'Tab') {
+      this.dismiss();
+      return false;
     } else if (items.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       const next =
         index < 0

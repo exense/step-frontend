@@ -70,6 +70,7 @@ export class RichEditorComponent implements AfterViewInit, OnDestroy, ControlVal
 
   private readonly editorElement = viewChild('editor', { read: ElementRef<HTMLDivElement> });
   private editor?: ace.Ace.Editor;
+  private tabMovesFocus = false;
   private scrollTopChange$ = new Subject<number>();
   private scrollTopChangeSubscription = this.scrollTopChange$
     .pipe(
@@ -129,6 +130,7 @@ export class RichEditorComponent implements AfterViewInit, OnDestroy, ControlVal
     this.updateCompletion();
   };
   private handleBlur = (): void => {
+    this.tabMovesFocus = false;
     this.onTouch?.();
     this.completion()?.enabled.set(false);
   };
@@ -138,7 +140,24 @@ export class RichEditorComponent implements AfterViewInit, OnDestroy, ControlVal
   };
   private handleSelection = (): void => this.updateCompletion();
   private handleCompletionKey = (event: KeyboardEvent): void => {
+    if (
+      this.tabMovesFocus &&
+      event.key === 'Tab' &&
+      !event.isComposing &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      this.tabMovesFocus = false;
+      // Leave the browser's focus navigation intact while bypassing Ace's indentation handler.
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+      this.tabMovesFocus = false;
+    }
     if (this.completionInView() && this.completion()?.handleKey(event)) {
+      this.tabMovesFocus = event.key === 'Escape';
       event.stopImmediatePropagation();
     }
   };
