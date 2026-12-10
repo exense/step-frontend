@@ -3,11 +3,7 @@ import { TextCompletionRange } from '../../rich-editor/types/text-completion';
 const IDENTIFIER_START = '[$_\\p{ID_Start}\\p{Sc}\\p{Pc}]';
 const IDENTIFIER_PART = '[$_\\p{ID_Continue}\\p{Sc}\\p{Pc}]';
 const IDENTIFIER = `${IDENTIFIER_START}${IDENTIFIER_PART}*`;
-const PATH_SEGMENT = `${IDENTIFIER}(?:\\s*\\[\\s*-?\\d+\\s*\\])*`;
-const PATH_END = new RegExp(
-  `(${PATH_SEGMENT}(?:\\s*(?:\\?\\.|\\*\\.|\\.)\\s*${PATH_SEGMENT})*(?:\\s*(?:\\?\\.|\\*\\.|\\.)\\s*)?)$`,
-  'u',
-);
+const IDENTIFIER_FIRST_CHARACTER = new RegExp(`^${IDENTIFIER_START}$`, 'u');
 const IDENTIFIER_CHARACTER = new RegExp(`^${IDENTIFIER_PART}$`, 'u');
 const IDENTIFIER_TOKEN = new RegExp(IDENTIFIER, 'uy');
 const NUMBER_TOKEN = /(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?[\d_]+)?[gGdDfFlLiI]?)/y;
@@ -104,13 +100,82 @@ function isGroovyCodeAt(value: string, position: number): boolean {
   return !contexts[contexts.length - 1].delimiter;
 }
 
-function pathRange(value: string, start: number, end: number): TextCompletionRange | undefined {
-  const match = PATH_END.exec(value.slice(0, start));
-  if (!match) {
+function previousCharacter(value: string, position: number): string {
+  const length = position > 1 && value.codePointAt(position - 2)! > 0xffff ? 2 : 1;
+  return value.slice(position - length, position);
+}
+
+function skipCharactersBackwards(value: string, position: number, characters: RegExp): number {
+  while (position > 0) {
+    const character = previousCharacter(value, position);
+    if (!characters.test(character)) {
+      break;
+    }
+    position -= character.length;
+  }
+  return position;
+}
+
+function pathSegmentStart(value: string, end: number): number | undefined {
+  let position = end;
+  while (value[position - 1] === ']') {
+    position = skipCharactersBackwards(value, position - 1, /\s/);
+    const digitsEnd = position;
+    position = skipCharactersBackwards(value, position, /\d/);
+    if (position === digitsEnd) {
+      return undefined;
+    }
+    if (value[position - 1] === '-') {
+      position--;
+    }
+    position = skipCharactersBackwards(value, position, /\s/);
+    if (value[position - 1] !== '[') {
+      return undefined;
+    }
+    position = skipCharactersBackwards(value, position - 1, /\s/);
+  }
+  const start = skipCharactersBackwards(value, position, IDENTIFIER_CHARACTER);
+  if (start === position || !IDENTIFIER_FIRST_CHARACTER.test(String.fromCodePoint(value.codePointAt(start)!))) {
     return undefined;
   }
-  const tokenStart = start - match[0].length;
-  const preceding = Array.from(value.slice(0, tokenStart)).at(-1);
+  return start;
+}
+
+function propertySeparatorStart(value: string, end: number): number | undefined {
+  let position = skipCharactersBackwards(value, end, /\s/);
+  if (value[position - 1] !== '.') {
+    return undefined;
+  }
+  position--;
+  if (value[position - 1] === '?' || value[position - 1] === '*') {
+    position--;
+  }
+  return skipCharactersBackwards(value, position, /\s/);
+}
+
+function pathStart(value: string, end: number): number | undefined {
+  let start = pathSegmentStart(value, end);
+  if (start === undefined) {
+    const separator = propertySeparatorStart(value, end);
+    start = separator === undefined ? undefined : pathSegmentStart(value, separator);
+  }
+  while (start !== undefined) {
+    const separator = propertySeparatorStart(value, start);
+    const parent = separator === undefined ? undefined : pathSegmentStart(value, separator);
+    if (parent === undefined) {
+      break;
+    }
+    start = parent;
+  }
+  return start;
+}
+
+function pathRange(value: string, start: number, end: number): TextCompletionRange | undefined {
+  const tokenStart = pathStart(value, start);
+  if (tokenStart === undefined) {
+    return undefined;
+  }
+  const preceding = tokenStart > 0 ? previousCharacter(value, tokenStart) : undefined;
   if (preceding && IDENTIFIER_CHARACTER.test(preceding)) {
     return undefined;
   }
@@ -128,7 +193,7 @@ function pathRange(value: string, start: number, end: number): TextCompletionRan
   if (end > tokenEnd) {
     return undefined;
   }
-  const raw = match[0];
+  const raw = value.slice(tokenStart, start);
   const separator = /\s*(?:\?\.|\*\.|\.)\s*/g;
   const index = /\s*\[\s*(-?\d+)\s*\]/g;
   const prefix = raw.replace(separator, '.').replace(index, '[$1]');
