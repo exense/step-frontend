@@ -8,10 +8,12 @@ export interface TextFilterConditionSource {
 }
 
 export class TextFilterCondition extends FilterCondition<TextFilterConditionSource> {
-  readonly filterConditionType = FilterConditionType.TEXT;
+  readonly filterConditionType: FilterConditionType = FilterConditionType.TEXT;
+  declare readonly sourceObject: TextFilterConditionSource;
 
-  constructor(override readonly sourceObject: TextFilterConditionSource) {
-    super(sourceObject);
+  constructor(source: TextFilterConditionSource | string = '') {
+    // Older Scope and Value filters stored just the regex string.
+    super(typeof source === 'string' ? { value: source, mode: 'regex' } : source);
   }
 
   override getSearchValue(): string {
@@ -22,12 +24,24 @@ export class TextFilterCondition extends FilterCondition<TextFilterConditionSour
     return this.sourceObject.value === '';
   }
 
+  protected get searchPattern(): string {
+    const { value, mode } = this.sourceObject;
+    return mode === 'text' ? value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : value;
+  }
+
+  createMatcher(): (value: string) => boolean {
+    try {
+      const pattern = new RegExp(this.searchPattern, 'i');
+      return (value) => pattern.test(value);
+    } catch {
+      return () => false;
+    }
+  }
+
   override toRequestFilterInternal(field: string): TableRequestFilter[] {
     if (this.isEmpty()) {
       return [];
     }
-    const { value, mode } = this.sourceObject;
-    const pattern = mode === 'text' ? value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : value;
-    return [{ field, value: pattern, regex: true }];
+    return [{ field, value: this.searchPattern, regex: true }];
   }
 }

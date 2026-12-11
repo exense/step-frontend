@@ -14,12 +14,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TABLE_PERSISTENCE_URL_PARAMS_SERIALIZERS } from './table-persistence-url-params-serializer.token';
 import { ArrayFilterCondition } from '../shared/array-filter-condition';
 import { FilterCondition } from '../shared/filter-condition';
+import { FilterConditionType } from '../shared/filter-condition-type.enum';
 import { TextFilterCondition, TextFilterConditionSource } from '../shared/text-filter-condition';
 import { QUERY_PARAMS_CLEANUP_NAVIGATION } from '../../routing/injectables/navigator-query-params-cleanup.service';
 
 export const TABLE_QUERY_PREFIX = 'tq_';
 
-export type ColumnFilterKind = 'text' | 'array';
+export type ColumnFilterKind = 'text' | 'local-text' | 'array';
 
 @Injectable()
 export class TablePersistenceUrlStateService extends TablePersistenceStateService {
@@ -35,10 +36,7 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
   private pendingTableQueryParams?: Params;
   private isUrlUpdateScheduled = false;
   private readonly columnFilters = new Map<string, { kind: ColumnFilterKind; connections: number }>();
-  private readonly unconnectedUrlFilters = new Map<
-    string,
-    { value?: SearchValue; source: TextFilterConditionSource }
-  >();
+  private readonly unconnectedUrlFilters = new Map<string, { value?: SearchValue; raw: string }>();
 
   private get currentRouterUrlPath(): string {
     const url = this._router.parseUrl(this._router.url);
@@ -146,13 +144,14 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
     const urlFilter = this.unconnectedUrlFilters.get(column);
     this.unconnectedUrlFilters.delete(column);
     const currentValue = search[column];
-    const urlSource = urlFilter?.value === currentValue ? urlFilter?.source : undefined;
+    const urlSource =
+      urlFilter && urlFilter.value === currentValue ? this.getCompactTextFilterSource(urlFilter.raw, kind) : undefined;
     if (kind === 'array' && urlSource && !(currentValue instanceof ArrayFilterCondition)) {
       const restoredSearch = { ...search };
       delete restoredSearch[column];
       return restoredSearch;
     }
-    if (kind === 'text') {
+    if (kind === 'text' || kind === 'local-text') {
       if (urlSource) {
         const restoredSearch = { ...search };
         if (urlSource.value) {
@@ -165,7 +164,10 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
       if (this.isLegacyRegex(currentValue)) {
         return {
           ...search,
-          [column]: this._filterConditionFactory.textFilterCondition({ value: currentValue.value, mode: 'regex' }),
+          [column]: this._filterConditionFactory.textFilterCondition({
+            value: currentValue.value,
+            mode: kind === 'local-text' ? 'text' : 'regex',
+          }),
         };
       }
     }
@@ -207,7 +209,12 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
   }
 
   private convertToUrlValue(searchValue: SearchValue): string {
-    if (searchValue instanceof TextFilterCondition && !searchValue.isEmpty()) {
+    // Compound filters keep their type in the URL so their query can be restored even when the column is hidden.
+    if (
+      searchValue instanceof TextFilterCondition &&
+      searchValue.filterConditionType === FilterConditionType.TEXT &&
+      !searchValue.isEmpty()
+    ) {
       const { value, mode } = searchValue.sourceObject;
       return mode === 'regex' ? `rx[${value}]` : `txt[${value}]`;
     }
@@ -221,18 +228,18 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
       return undefined;
     }
     const decoded = this.deserializeUrlParam(value);
-    const source = this.getCompactTextFilterSource(value);
     const kind = this.columnFilters.get(column)?.kind;
+    const source = this.getCompactTextFilterSource(value, kind);
     if (kind === 'array' && (source || decoded instanceof TextFilterCondition)) {
       return decoded instanceof ArrayFilterCondition ? decoded : undefined;
     }
     if (!source) {
       return decoded;
     }
-    if (kind === 'text') {
+    if (kind === 'text' || kind === 'local-text') {
       return source.value ? this._filterConditionFactory.textFilterCondition(source) : undefined;
     }
-    this.unconnectedUrlFilters.set(column, { value: decoded, source });
+    this.unconnectedUrlFilters.set(column, { value: decoded, raw: value });
     return decoded;
   }
 
@@ -242,7 +249,7 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
     return deserialized instanceof FilterCondition ? this._filterConditionFactory.create(deserialized) : deserialized;
   }
 
-  private getCompactTextFilterSource(value: string): TextFilterConditionSource | undefined {
+  private getCompactTextFilterSource(value: string, kind?: ColumnFilterKind): TextFilterConditionSource | undefined {
     if (!value.endsWith(']')) {
       return undefined;
     }
@@ -253,7 +260,7 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
       return { value: value.slice(4, -1), mode: 'text' };
     }
     if (value.startsWith('r[')) {
-      return { value: value.slice(2, -1), mode: 'regex' };
+      return { value: value.slice(2, -1), mode: kind === 'local-text' ? 'text' : 'regex' };
     }
     return undefined;
   }

@@ -35,6 +35,7 @@ import { FilterCondition } from './filter-condition';
 import { RequestContainer } from '../types/request-container';
 import { TableRegexError } from '../../../client/table/shared/table-regex-error';
 import { TextFilterCondition } from './text-filter-condition';
+import { TableRegexFilterValidation } from './table-regex-filter-validation';
 
 interface RemoteTableRequest extends RequestContainer<TableRequestData> {
   regexPatterns?: ReadonlyMap<string, string>;
@@ -138,7 +139,7 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   private currentRequestTerminator$?: Subject<void>;
   private requestRef$?: Observable<TableResponseGeneric<T> | null>;
   private lastSuccessfulQuery?: RemoteTableRequest;
-  private readonly invalidRegexFilterCount$ = new BehaviorSubject(0);
+  private readonly regexValidation = new TableRegexFilterValidation();
   private readonly regexRejection = signal<{ request?: TableRequestData; columns: Set<string> } | undefined>(undefined);
   private _request$ = new BehaviorSubject<RemoteTableRequest | undefined>(undefined);
   private readonly remoteResponses$ = this._request$.pipe(
@@ -189,9 +190,7 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
       return isProgressTriggered ? concat(of(undefined), this.requestRef$) : this.requestRef$;
     }),
   );
-  private readonly _response$ = this.invalidRegexFilterCount$.pipe(
-    map((count) => count > 0),
-    distinctUntilChanged(),
+  private readonly _response$ = this.regexValidation.hasInvalidFilter$.pipe(
     switchMap((invalid) => {
       if (!invalid) {
         return this.remoteResponses$;
@@ -262,12 +261,11 @@ export class TableRemoteDataSource<T> implements TableDataSource<T> {
   }
 
   registerInvalidRegexFilter(): () => void {
-    this.invalidRegexFilterCount$.next(this.invalidRegexFilterCount$.value + 1);
-    return () => this.invalidRegexFilterCount$.next(this.invalidRegexFilterCount$.value - 1);
+    return this.regexValidation.registerInvalidFilter();
   }
 
   destroy(): void {
-    this.invalidRegexFilterCount$.complete();
+    this.regexValidation.destroy();
     this.lastSuccessfulQuery = undefined;
     this.regexRejection.set(undefined);
     this.inProgressInternal$.complete();

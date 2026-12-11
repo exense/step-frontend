@@ -1,4 +1,4 @@
-import { Component, inject, Input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import {
   OperationDetails,
   STORE_ALL,
@@ -19,16 +19,16 @@ import { ExecutionViewServices } from '../../operations.module';
 export class OperationsListComponent {
   private _systemService = inject(SystemService);
 
-  @Input() executionViewServices?: ExecutionViewServices;
+  readonly executionViewServices = input<ExecutionViewServices>();
 
-  readonly dataSource = new TableFetchLocalDataSource<OperationDetails>(
+  protected readonly dataSource = new TableFetchLocalDataSource<OperationDetails>(
     () => this._systemService.getCurrentOperationsList(),
     TableFetchLocalDataSource.configBuilder<OperationDetails>()
-      .addSearchStringPredicate('tid', (item) => this.getThreadId(item)?.toString())
-      .addSearchStringPredicate('planName', (item) => this.getPlanName(item))
-      .addSearchStringPredicate('execution', (item) => this.getExecution(item))
-      .addSearchStringPredicate('testcase', (item) => this.getTestcase(item))
-      .addSearchStringPredicate('operation', (item) => this.getOperation(item))
+      .addTextFilter('tid', (item) => this.getThreadId(item)?.toString())
+      .addTextFilter('planName', (item) => this.getPlanName(item))
+      .addTextFilter('execution', (item) => this.getExecution(item))
+      .addTextFilter('testcase', (item) => this.getTestcase(item))
+      .addTextFilter('operation', (item) => this.getOperation(item))
       .addSortStringPredicate('tid', (item) => this.getThreadId(item)?.toString())
       .addSortStringPredicate('planName', (item) => this.getPlanName(item))
       .addSortStringPredicate('execution', (item) => this.getExecution(item))
@@ -37,7 +37,7 @@ export class OperationsListComponent {
       .build(),
   );
 
-  triggerRefresh(): void {
+  protected triggerRefresh(): void {
     this.dataSource.reload();
   }
 

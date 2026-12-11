@@ -1,20 +1,17 @@
-import { FilterCondition } from './filter-condition';
+import { TextFilterCondition } from './text-filter-condition';
 import { TableCollectionFilter, TableRequestFilter } from '../../../client/step-client-module';
 import { CompareCondition } from '../../basics/step-basics.module';
 import { FilterConditionType } from './filter-condition-type.enum';
 
-export class DynamicValueFilterCondition extends FilterCondition<string> {
-  readonly filterConditionType = FilterConditionType.DYNAMIC_VALUE;
+export class DynamicValueFilterCondition extends TextFilterCondition {
+  override readonly filterConditionType = FilterConditionType.DYNAMIC_VALUE;
 
-  constructor(searchValue?: string) {
-    super(searchValue);
-  }
-
-  toRequestFilterInternal(field: string): Array<TableRequestFilter | undefined> {
-    if (!this.sourceObject) {
+  override toRequestFilterInternal(field: string): TableRequestFilter[] {
+    if (this.isEmpty()) {
       return [];
     }
 
+    const expression = this.searchPattern;
     const filter: TableCollectionFilter = {
       collectionFilter: {
         type: CompareCondition.OR,
@@ -30,7 +27,7 @@ export class DynamicValueFilterCondition extends FilterCondition<string> {
               {
                 type: CompareCondition.REGEX,
                 field: `${field}.value`,
-                expression: this.sourceObject,
+                expression,
                 caseSensitive: false,
               },
             ],
@@ -46,7 +43,7 @@ export class DynamicValueFilterCondition extends FilterCondition<string> {
               {
                 type: CompareCondition.REGEX,
                 field: `${field}.expression`,
-                expression: this.sourceObject,
+                expression,
                 caseSensitive: false,
               },
             ],
@@ -56,9 +53,5 @@ export class DynamicValueFilterCondition extends FilterCondition<string> {
     };
 
     return [filter];
-  }
-
-  override isEmpty(): boolean {
-    return !this.sourceObject;
   }
 }

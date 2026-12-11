@@ -46,7 +46,7 @@
     <td mat-cell *matCellDef="let element">
       <step-operation
         [operation]="element.operation"
-        [executionViewServices]="executionViewServices"
+        [executionViewServices]="executionViewServices()"
         [showOnlyDetails]="true"
       ></step-operation>
     </td>

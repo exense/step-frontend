@@ -16,7 +16,8 @@ import { BaseFilterComponent, FilterRegexSwitcherService, isRegexValidator } fro
 import { InputFilterComponent } from '../../basics/components/input-filter/input-filter.component';
 import { SearchValue } from '../shared/search-value';
 import { FilterCondition } from '../shared/filter-condition';
-import { TextFilterCondition } from '../shared/text-filter-condition';
+import { TextFilterCondition, TextFilterConditionSource } from '../shared/text-filter-condition';
+import { TableLocalDataSource } from '../shared/table-local-data-source';
 import { TableRemoteDataSource } from '../shared/table-remote-data-source';
 import { TablePartDatasourceDirective } from './table-part-datasource.directive';
 import { TablePartSearchDirective } from './table-part-search.directive';
@@ -58,20 +59,18 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
 
   /** @Input() **/
   readonly conditionFnAdditionalParams = input<any>(undefined);
+  readonly createTextConditionFn = input<(source: TextFilterConditionSource) => TextFilterCondition>();
 
   readonly useRegex = input<boolean>();
   readonly useRegexChange = output<boolean>();
+  private readonly textFilterKind = computed(() =>
+    this._searchCol ? this._tableDatasource?.getTextFilterKind(this._searchCol.searchColumnName) : undefined,
+  );
   readonly canSwitch = computed(() => {
     const useRegex = this.useRegex();
     const createCondition = this.createConditionFn();
-    const dataSource = this._tableDatasource?.dataSource();
-    return (
-      this._filter?.constructor === InputFilterComponent &&
-      !!this._searchCol &&
-      dataSource instanceof TableRemoteDataSource &&
-      useRegex === undefined &&
-      !createCondition
-    );
+    const kind = this.textFilterKind();
+    return this._filter?.constructor === InputFilterComponent && !!kind && useRegex === undefined && !createCondition;
   });
 
   readonly isRegex = computed(() => {
@@ -98,7 +97,12 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
     const canSwitch = this.canSwitch();
     const isRegex = this.isRegex();
     const localError = this._filter?.invalidFilterMessage();
-    if (canSwitch && isRegex && localError && dataSource instanceof TableRemoteDataSource) {
+    if (
+      canSwitch &&
+      isRegex &&
+      localError &&
+      (dataSource instanceof TableRemoteDataSource || dataSource instanceof TableLocalDataSource)
+    ) {
       onCleanup(untracked(() => dataSource.registerInvalidRegexFilter()));
     }
   });
@@ -148,14 +152,18 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
 
   private connectColumnFilter(): (() => void) | undefined {
     const dataSource = this._tableDatasource?.dataSource();
-    if (!this._searchCol || !(dataSource instanceof TableRemoteDataSource)) {
+    if (!this._searchCol) {
       return undefined;
     }
     const column = this._searchCol.searchColumnName;
-    if (this.canSwitch()) {
-      return this._tableSearch?.connectColumnFilter(column, 'text');
+    const kind = this.textFilterKind();
+    if (kind && this.canSwitch() && !this.createTextConditionFn()) {
+      return this._tableSearch?.connectColumnFilter(column, kind);
     }
-    if (this.createConditionFn() === this._filterConditionFactory.arrayFilterCondition) {
+    if (
+      dataSource instanceof TableRemoteDataSource &&
+      this.createConditionFn() === this._filterConditionFactory.arrayFilterCondition
+    ) {
       return this._tableSearch?.connectColumnFilter(column, 'array');
     }
     return undefined;
@@ -208,7 +216,8 @@ export class FilterConnectDirective<T = any, CV = T> implements AfterViewInit, O
 
     const raw = value as string;
     if (this.canSwitch()) {
-      return this._filterConditionFactory.textFilterCondition({ value: raw, mode: this.isRegex() ? 'regex' : 'text' });
+      const factory = this.createTextConditionFn() ?? this._filterConditionFactory.textFilterCondition;
+      return factory.call(this._filterConditionFactory, { value: raw, mode: this.isRegex() ? 'regex' : 'text' });
     }
     return { value: raw, regex: this.hasRegex() };
   }

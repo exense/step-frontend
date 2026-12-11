@@ -3,7 +3,6 @@ import { MatColumnDef } from '@angular/material/table';
 import { SearchCellDefDirective } from './search-cell-def.directive';
 import { SearchColBase } from './search-col-base';
 import { SearchColumnAccessor } from '../shared/search-column-accessor';
-import { TableRemoteDataSource } from '../shared/table-remote-data-source';
 import { TablePartDatasourceDirective } from './table-part-datasource.directive';
 import { TablePartSearchDirective } from './table-part-search.directive';
 
@@ -35,11 +34,11 @@ export class SearchColDirective extends SearchColBase implements SearchColumnAcc
   }
 
   private readonly connectDefaultFilter = effect((onCleanup) => {
-    const dataSource = this._tableDatasource?.dataSource();
+    const kind = this._tableDatasource?.getTextFilterKind(this.searchColumnName);
     const searchDisabled = this.isSearchDisabled();
     const searchCell = this.searchCell;
-    if (dataSource instanceof TableRemoteDataSource && !searchDisabled && !searchCell) {
-      const disconnect = untracked(() => this._tablePartSearch?.connectColumnFilter(this.searchColumnName, 'text'));
+    if (kind && !searchDisabled && !searchCell) {
+      const disconnect = untracked(() => this._tablePartSearch?.connectColumnFilter(this.searchColumnName, kind));
       if (disconnect) {
         onCleanup(disconnect);
       }

@@ -17,6 +17,8 @@ import { Sort } from '@angular/material/sort';
 import { SearchValue } from './search-value';
 import { TableRequestData, TableParameters, StepDataSourceReloadOptions } from '../../../client/step-client-module';
 import { FilterCondition } from './filter-condition';
+import { TextFilterCondition } from './text-filter-condition';
+import { TableRegexFilterValidation } from './table-regex-filter-validation';
 import { InFilterCondition } from './in-filter-condition';
 import { TableLocalDataSourceConfig } from './table-local-data-source-config';
 import { TableLocalDataSourceConfigBuilder } from './table-local-data-source-config-builder';
@@ -37,10 +39,10 @@ export type TableLocalDataSourceSetupResult = Mutable<Pick<TableLocalDataSource<
 interface Request {
   page?: StepPageEvent;
   sort?: Sort;
-  search?: { [key: string]: SearchValue };
+  search?: Record<string, SearchValue>;
 }
 
-const isSimpleType = (value: any) => ['string', 'number', 'boolean'].includes(typeof value);
+const isSimpleType = (value: unknown): boolean => ['string', 'number', 'boolean'].includes(typeof value);
 
 export class TableLocalDataSource<
   T,
@@ -50,6 +52,7 @@ export class TableLocalDataSource<
     return new TableLocalDataSourceConfigBuilder();
   }
 
+  private readonly regexValidation = new TableRegexFilterValidation();
   private _terminator$ = new Subject<void>();
   private _source$!: Observable<T[] | undefined>;
 
@@ -80,6 +83,10 @@ export class TableLocalDataSource<
     this.forceNavigateToFirstPage$ = this.fields.forceNavigateToFirstPage$;
   }
 
+  supportsTextFilter(column: string): boolean {
+    return !!this._config.textFilterFields?.[column];
+  }
+
   protected setupStreams(
     source: T[] | undefined | Observable<T[] | undefined>,
     config: TableLocalDataSourceConfig<T>,
@@ -90,8 +97,9 @@ export class TableLocalDataSource<
     const requestResult$ = combineLatest([
       this._source$,
       this._request$.pipe(map(({ request }) => request ?? {})),
+      this.regexValidation.hasInvalidFilter$,
     ]).pipe(
-      map(([src, req]) => {
+      map(([src, req, hasInvalidFilter]) => {
         let total: number | null = null;
         let totalFiltered = null;
 
@@ -107,7 +115,7 @@ export class TableLocalDataSource<
         }
         total = src.length;
 
-        const allFiltered = this.applySearch(src, req.search);
+        const allFiltered = hasInvalidFilter ? [] : this.applySearch(src, req.search);
         totalFiltered = allFiltered.length;
 
         let data = this.applySort(allFiltered, req.sort);
@@ -171,7 +179,7 @@ export class TableLocalDataSource<
     return result ? result.toString() : '';
   }
 
-  private applySearch(source: T[], search?: { [key: string]: SearchValue }): T[] {
+  private applySearch(source: T[], search?: Record<string, SearchValue>): T[] {
     if (!search || Object.keys(search).length === 0) {
       return source;
     }
@@ -180,6 +188,12 @@ export class TableLocalDataSource<
       .map(([column, value]) => {
         if (!value) {
           return undefined;
+        }
+
+        const textField = this._config.textFilterFields?.[column];
+        if (textField && value instanceof TextFilterCondition) {
+          const matches = value.createMatcher();
+          return (item: T) => matches(textField(item) ?? '');
         }
 
         if (value instanceof FilterCondition) {
@@ -234,7 +248,7 @@ export class TableLocalDataSource<
       return source;
     }
 
-    const wholePredicate = (item: T) => predicates.reduce((res, p) => res && p!(item), true);
+    const wholePredicate = (item: T): boolean => predicates.reduce((res, p) => res && p!(item), true);
 
     return source.filter(wholePredicate);
   }
@@ -245,7 +259,7 @@ export class TableLocalDataSource<
       return source;
     }
 
-    const defaultSortPredicate = (itemA: T, itemB: T) => {
+    const defaultSortPredicate = (itemA: T, itemB: T): number => {
       const colValueA = isSimpleType(itemA) ? ((itemA as any) || '').toString() : this.getItemValue(itemA, sortBy);
 
       const colValueB = isSimpleType(itemB) ? ((itemB as any) || '').toString() : this.getItemValue(itemB, sortBy);
@@ -302,7 +316,12 @@ export class TableLocalDataSource<
     return this;
   }
 
+  registerInvalidRegexFilter(): () => void {
+    return this.regexValidation.registerInvalidFilter();
+  }
+
   destroy(): void {
+    this.regexValidation.destroy();
     this._terminator$.next();
     this._terminator$.complete();
     this._request$.complete();

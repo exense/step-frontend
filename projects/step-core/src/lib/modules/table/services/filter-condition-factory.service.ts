@@ -62,11 +62,11 @@ export class FilterConditionFactoryService {
     return this.configureCondition(new IncludesFilterCondition(item));
   }
 
-  textFilterCondition(source: TextFilterConditionSource): FilterCondition {
+  textFilterCondition(source: TextFilterConditionSource): TextFilterCondition {
     return this.configureCondition(new TextFilterCondition(source));
   }
 
-  scopeFilterCondition(value?: string): FilterCondition {
+  scopeFilterCondition(value?: string | TextFilterConditionSource): TextFilterCondition {
     return this.configureCondition(new ScopeFilterCondition(value));
   }
 
@@ -82,7 +82,7 @@ export class FilterConditionFactoryService {
     return this.configureCondition(new BooleanFilterCondition(value));
   }
 
-  dynamicValueFilterCondition(value?: string): FilterCondition {
+  dynamicValueFilterCondition(value?: string | TextFilterConditionSource): TextFilterCondition {
     return this.configureCondition(new DynamicValueFilterCondition(value));
   }
 
@@ -136,7 +136,7 @@ export class FilterConditionFactoryService {
     }
   }
 
-  private configureCondition(filterCondition: FilterCondition): FilterCondition {
+  private configureCondition<T extends FilterCondition>(filterCondition: T): T {
     filterCondition.assignRequestFilterInterceptors(this._interceptors);
     return filterCondition;
   }

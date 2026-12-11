@@ -18,6 +18,12 @@ export class TableLocalDataSourceConfigBuilder<T> {
     return this;
   }
 
+  addTextFilter(propertyName: string, getField: (item: T) => string | undefined): this {
+    this.resultConfig.textFilterFields ??= {};
+    this.resultConfig.textFilterFields[propertyName] = getField;
+    return this.addSearchStringPredicate(propertyName, getField);
+  }
+
   addSearchStringPredicate(propertyName: string, getField: (item: T) => string | undefined): this {
     const predicate = this.predicatesFactory.createSearchStringPredicate(getField);
     return this.addCustomSearchPredicate(propertyName, predicate);
