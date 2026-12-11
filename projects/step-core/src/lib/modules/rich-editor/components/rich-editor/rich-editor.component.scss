@@ -12,4 +12,19 @@ step-rich-editor {
   &.is-disabled > div {
     background: var.$gray-100;
   }
+
+  .ace_ghost_text {
+    color: var.$gray-400;
+  }
+}
+
+.step-rich-editor-completions {
+  inline-size: max-content;
+  min-inline-size: 24rem;
+  max-inline-size: min(48rem, calc(100vw - 3.2rem));
+  border: 1px solid var.$gray-200;
+  border-radius: 0.4rem;
+  background: var.$white;
+  box-shadow: 0 0.4rem 1.2rem #0002;
+  font-size: 1.3rem;
 }

@@ -1,1 +1,14 @@
 <div #editor></div>
+@if (completion(); as state) {
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="completionOrigin()"
+    [cdkConnectedOverlayOpen]="completionInView() && (!!state.suggestions().length || state.unknownProperties())"
+    [cdkConnectedOverlayPositions]="completionPositions"
+    [cdkConnectedOverlayViewportMargin]="16"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayDisableClose]="true"
+  >
+    <step-text-completions class="step-rich-editor-completions" [completion]="state" />
+  </ng-template>
+}

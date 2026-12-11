@@ -1,18 +1,10 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  OnDestroy,
-  Optional,
-  TemplateRef,
-  ViewEncapsulation,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, OnDestroy, TemplateRef, ViewEncapsulation } from '@angular/core';
 import { DynamicFieldBaseComponent } from '../dynamic-field-base/dynamic-field-base.component';
 import { DynamicComplexValue } from '../../../../client/step-client-module';
-import { NgControl } from '@angular/forms';
 import { ComplexFieldContext, ComplexFieldContextService } from '../../services/complex-field-context.service';
 import { AceMode } from '../../../rich-editor';
 import { SchemaField, JsonFieldType } from '../../../json-forms';
+import { DynamicValueSuggestionsService } from '../../services/dynamic-value-suggestions.service';
 
 @Component({
   selector: 'step-dynamic-field-complex',
@@ -21,6 +13,7 @@ import { SchemaField, JsonFieldType } from '../../../json-forms';
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
+  providers: [DynamicValueSuggestionsService],
 })
 export class DynamicFieldComplexComponent
   extends DynamicFieldBaseComponent<DynamicComplexValue>
@@ -28,18 +21,11 @@ export class DynamicFieldComplexComponent
 {
   protected fieldContext?: ComplexFieldContextService = this as ComplexFieldContextService;
 
-  /** @Input() **/
   readonly fieldObjectTemplate = input<TemplateRef<ComplexFieldContext> | undefined>();
 
-  /** @Input() **/
   readonly fieldArrayTemplate = input<TemplateRef<ComplexFieldContext> | undefined>();
 
-  /** @Input() **/
   readonly fieldSchema = input<SchemaField | undefined>();
-
-  constructor(@Optional() _ngControl?: NgControl) {
-    super(_ngControl);
-  }
 
   ngOnDestroy(): void {
     this.fieldContext = undefined;

@@ -22,6 +22,7 @@ import { DynamicFieldComplexComponent } from './components/dynamic-field-complex
 import { DynamicFieldArrayEditorComponent } from './components/dynamic-field-array-editor/dynamic-field-array-editor.component';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { RESOURCE_INPUT_IMPORTS } from '../resource-input';
+import { TextCompletionDirective, TextCompletionsComponent } from '../rich-editor';
 
 @NgModule({
   declarations: [
@@ -51,6 +52,8 @@ import { RESOURCE_INPUT_IMPORTS } from '../resource-input';
     RESOURCE_INPUT_IMPORTS,
     DynamicFieldIsExpressionEditorAllowedPipe,
     NgxMatSelectSearchModule,
+    TextCompletionDirective,
+    TextCompletionsComponent,
   ],
   exports: [
     AddFieldButtonComponent,
@@ -80,4 +83,6 @@ export * from './components/add-field-button/add-field-button.component';
 export * from './components/add-field-schema-button/add-field-schema-button.component';
 export * from './components/dynamic-time-input/dynamic-time-input.component';
 export * from './shared/dynamic-field-group-value';
+export * from './shared/dynamic-forms-help.token';
+export * from './shared/interpolation-suggestions';
 export * from './services/schemas-factory.service';
