@@ -343,7 +343,7 @@ export class CustomFormComponent implements OnInit, OnDestroy {
     let valueHasBeenChanged = false;
     let model = this.internalModel();
     for (let item of inputs) {
-      const defaultValue = item.type === 'CHECKBOX' ? (item.defaultValue ?? false) : item.defaultValue;
+      const defaultValue = item.type === 'CHECKBOX' ? (item.defaultValue ?? 'false') : item.defaultValue;
       if (defaultValue !== null && defaultValue !== undefined && defaultValue !== '') {
         model = this._objectUtils.setObjectFieldValue(model, item.id!, defaultValue);
         valueHasBeenChanged = true;
