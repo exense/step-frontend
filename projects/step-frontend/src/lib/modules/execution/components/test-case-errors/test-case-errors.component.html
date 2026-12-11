@@ -1,0 +1,58 @@
+<div class="data-container">
+  <div class="container-title">Errors</div>
+  <div class="test-case-error-list">
+    @for (error of errors(); track error.id) {
+      <div class="test-case-error">
+        <step-icon name="alert-triangle" />
+        <button
+          type="button"
+          class="error-message"
+          matTooltip="Click to view full error"
+          (click)="showError(error.message)"
+        >
+          <span stepClampFade [lines]="5">
+            @if (error.name) {
+              <strong>{{ error.name }}: </strong>
+            }
+            {{ error.message }}
+          </span>
+          @if (error.count && error.count > 1) {
+            <span class="error-count">({{ error.count }}x)</span>
+          }
+        </button>
+      </div>
+    }
+  </div>
+  @if (loading()) {
+    <span class="muted" role="status">Loading errors…</span>
+  } @else if (failed()) {
+    <span class="muted" role="status">Could not load additional errors.</span>
+  }
+  @if (hasMore() || page() > 0) {
+    <div class="error-pagination">
+      @if (!loading() && !failed()) {
+        <span>Errors {{ rangeStart() }}–{{ rangeEnd() }}</span>
+      }
+      <button
+        type="button"
+        mat-icon-button
+        aria-label="Previous errors"
+        matTooltip="Previous errors"
+        [disabled]="page() === 0 || loading()"
+        (click)="pageChange.emit(page() - 1)"
+      >
+        <step-icon name="chevron-left" />
+      </button>
+      <button
+        type="button"
+        mat-icon-button
+        aria-label="Next errors"
+        matTooltip="Next errors"
+        [disabled]="!hasMore() || loading()"
+        (click)="pageChange.emit(page() + 1)"
+      >
+        <step-icon name="chevron-right" />
+      </button>
+    </div>
+  }
+</div>
