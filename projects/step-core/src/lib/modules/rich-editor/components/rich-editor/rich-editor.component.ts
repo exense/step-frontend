@@ -125,7 +125,7 @@ export class RichEditorComponent implements AfterViewInit, OnDestroy, ControlVal
     this.editor?.setOption?.('fontSize', fontSize);
   });
 
-  writeValue(value: string): void {
+  writeValue(value: string = ''): void {
     this.initializeLineEnding();
     this.detectLineEnding(value);
     if (this.editor) {

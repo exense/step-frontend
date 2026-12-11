@@ -1,20 +1,15 @@
 <div #editor></div>
 @if (lineEndingToggle()) {
-  @if (isDisabled()) {
-    <button type="button" class="line-ending-label" data-testid="rich-editor-line-ending" title="Line ending" disabled>
-      <ng-container *ngTemplateOutlet="lineEndingText" />
-    </button>
-  } @else {
-    <button
-      type="button"
-      class="line-ending-label"
-      data-testid="rich-editor-line-ending"
-      title="Line ending"
-      [matMenuTriggerFor]="lineEndingMenu"
-    >
-      <ng-container *ngTemplateOutlet="lineEndingText" />
-    </button>
-  }
+  <button
+    type="button"
+    class="line-ending-label"
+    data-testid="rich-editor-line-ending"
+    title="Line ending"
+    [matMenuTriggerFor]="lineEndingMenu"
+    [disabled]="isDisabled()"
+  >
+    <ng-container *ngTemplateOutlet="lineEndingText" />
+  </button>
 }
 <ng-template #lineEndingText>
   @if (currentLineEnding() === LineEnding.CRLF) {
