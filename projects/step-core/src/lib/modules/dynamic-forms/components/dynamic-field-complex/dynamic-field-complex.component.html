@@ -12,6 +12,8 @@
               type="text"
               [disabled]="isDisabled()"
               (click)="fixLabelFocus($event)"
+              [attr.aria-invalid]="labelError() ? true : null"
+              [attr.aria-description]="labelError()"
               [(ngModel)]="labelModel"
               (blur)="labelChange.emit(labelModel())"
               [tabindex]="tabIndex()"
@@ -83,6 +85,9 @@
         </button>
       </step-suffix>
     }
+    @if (labelError(); as error) {
+      <step-error>{{ error }}</step-error>
+    }
   </step-form-field>
 } @else {
   <section class="complex-field">
@@ -95,12 +100,17 @@
                 type="text"
                 [disabled]="isDisabled()"
                 (click)="fixLabelFocus($event)"
+                [attr.aria-invalid]="labelError() ? true : null"
+                [attr.aria-description]="labelError()"
                 [(ngModel)]="labelModel"
                 (blur)="labelChange.emit(labelModel())"
                 [tabindex]="tabIndex()"
                 (focusin)="forceFocus.set(true)"
                 (focusout)="forceFocus.set(false)"
               />
+              @if (labelError(); as error) {
+                <step-error>{{ error }}</step-error>
+              }
             </step-form-field>
           } @else {
             <span [matTooltip]="label() ?? ''">{{ label() }}</span>
