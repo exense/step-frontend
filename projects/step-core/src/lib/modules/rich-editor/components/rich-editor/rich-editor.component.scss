@@ -1,6 +1,7 @@
 @use 'projects/step-core/styles/core-variables' as var;
 
 step-rich-editor {
+  position: relative;
   display: grid;
   width: 100%;
   min-height: 20rem;
@@ -12,4 +13,30 @@ step-rich-editor {
   &.is-disabled > div {
     background: var.$gray-100;
   }
+
+  & > .line-ending-label {
+    position: absolute;
+    right: 2rem;
+    bottom: 0.4rem;
+    z-index: 7;
+    padding: 0 0.4rem;
+    border: none;
+    border-radius: 0.3rem;
+    background: transparent;
+    color: var.$gray-500;
+    font-size: 1.1rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var.$gray-100;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+}
+
+.step-rich-editor-line-ending-current {
+  background-color: var.$light-white-gray;
 }
