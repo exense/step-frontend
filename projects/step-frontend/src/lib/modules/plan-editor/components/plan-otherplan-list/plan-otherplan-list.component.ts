@@ -40,6 +40,7 @@ export class PlanOtherplanListComponent {
 
   private reloadTargetExecutionParametersEffect = effect(() => {
     this._planEditorService.targetExecutionParameters();
+    this._planEditorService.automationPackageId();
     this.dataSource.reload({ immediateHideProgress: true });
   });
 
@@ -47,11 +48,14 @@ export class PlanOtherplanListComponent {
     AugmentedPlansService,
   ).getPlansTableDataSource() as TableRemoteDataSource<Plan>;
 
-  private selectionList = viewChild('selectionList', { read: SelectionList<string, Plan> });
+  private readonly selectionList = viewChild('selectionList', { read: SelectionList<string, Plan> });
 
   protected readonly currentPlanId = computed(() => this._planEditorService.plan().id);
   protected readonly activatableEntitiesTableParams = computed(() =>
-    createActivatableEntitiesTableParams(this._planEditorService.targetExecutionParameters()),
+    createActivatableEntitiesTableParams({
+      bindings: this._planEditorService.targetExecutionParameters(),
+      automationPackageId: this._planEditorService.automationPackageId(),
+    }),
   );
 
   readonly addPlans = output<string[]>();

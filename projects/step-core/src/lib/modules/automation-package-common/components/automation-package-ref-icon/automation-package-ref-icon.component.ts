@@ -42,8 +42,10 @@ export class AutomationPackageRefIconComponent<T extends AutomationPackageChildE
     if (!automationPackageFileName) {
       return;
     }
+    // The list hides the automation package dependencies unless asked to show them
+    const showDependencies = automationPackage?.dependencyInfo ? true : undefined;
     this._router.navigate(['automation-package', 'list'], {
-      queryParams: { automationPackageFileName },
+      queryParams: { automationPackageFileName, showDependencies },
     });
   }
 }

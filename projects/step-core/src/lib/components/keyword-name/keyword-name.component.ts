@@ -61,6 +61,7 @@ export class KeywordNameComponent implements ReferenceArtefactNameConfig<CallFun
     return this._keywordApi.lookupCallFunctionWithBindings({
       callFunction: artefact,
       bindings: this._planEditorService.targetExecutionParameters(),
+      automationPackageId: this._planEditorService.automationPackageId(),
     });
   }
 }

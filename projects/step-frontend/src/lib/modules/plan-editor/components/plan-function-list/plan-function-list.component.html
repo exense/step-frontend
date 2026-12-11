@@ -38,6 +38,9 @@
       </td>
     </ng-container>
     <ng-template #cellSuffix let-element>
+      @if (element.customFields?.automationPackageDependency === true) {
+        <step-automation-package-ref-icon [entity]="element" />
+      }
       @if (element.customFields?.activated === false) {
         <step-icon
           class="version-warning"

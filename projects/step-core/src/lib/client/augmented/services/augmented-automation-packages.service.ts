@@ -6,6 +6,7 @@ import {
   ExecutiontTaskParameters,
   Plan,
   TableBulkOperationRequest,
+  TableParameters,
 } from '../../generated';
 import {
   StepDataSource,
@@ -48,6 +49,18 @@ export interface AutomationPackageResourceParams {
   managedLibraryName?: string;
 }
 
+export const AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE = 'step.automation.packages.AutomationPackageTableParameters';
+
+/**
+ * The type of the table parameters naming an automation package, for the tables of plans, keywords, parameters and
+ * resources. They then also return the entities of the dependencies of this automation package.
+ */
+export const AUTOMATION_PACKAGE_SCOPED_TABLE_PARAMS_TYPE = 'step.core.table.AutomationPackageScopedTableParameters';
+
+export type AutomationPackageTableParameters = TableParameters & {
+  includeDependencies: boolean;
+};
+
 @Injectable({
   providedIn: 'root',
 })
@@ -56,6 +69,13 @@ export class AugmentedAutomationPackagesService
   implements HttpOverrideResponseInterceptor
 {
   static readonly AUTOMATION_PACKAGE_TABLE_ID = 'automationPackages';
+  /**
+   * The table parameters showing the automation package dependencies too. Without them, the table hides them
+   */
+  static readonly INCLUDING_DEPENDENCIES_TABLE_PARAMS: TableParameters = Object.freeze<AutomationPackageTableParameters>({
+    type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+    includeDependencies: true,
+  });
 
   private _http = inject(HttpClient);
   private _tableRest = inject(TableApiWrapperService);
@@ -112,6 +132,7 @@ export class AugmentedAutomationPackagesService
     return this._tableRest
       .requestTable<ExecutiontTaskParameters>(AugmentedAutomationPackagesService.AUTOMATION_PACKAGE_TABLE_ID, {
         filters: [idsFilter],
+        tableParameters: AugmentedAutomationPackagesService.INCLUDING_DEPENDENCIES_TABLE_PARAMS,
       })
       .pipe(map((response) => response.data));
   }
@@ -126,6 +147,7 @@ export class AugmentedAutomationPackagesService
             regex: true,
           },
         ],
+        tableParameters: AugmentedAutomationPackagesService.INCLUDING_DEPENDENCIES_TABLE_PARAMS,
       })
       .pipe(
         map((response) => response?.data ?? []),

@@ -6,6 +6,7 @@ import { HttpOverrideResponseInterceptor } from '../shared/http-override-respons
 import { HttpOverrideResponseInterceptorService } from './http-override-response-interceptor.service';
 import { HttpRequestContextHolderService } from './http-request-context-holder.service';
 import { HttpEvent } from '@angular/common/http';
+import { automationPackageIdFilter } from '../shared/automation-package-id-filter';
 
 @Injectable({ providedIn: 'root' })
 export class AugmentedParametersService extends ParametersService implements HttpOverrideResponseInterceptor {
@@ -22,11 +23,11 @@ export class AugmentedParametersService extends ParametersService implements Htt
     return this;
   }
 
-  createDataSource(automationPackageId?: string): StepDataSource<Parameter> {
+  createDataSource(automationPackageId?: string | string[]): StepDataSource<Parameter> {
     let filters: Parameters<typeof this._dataSourceFactory.createDataSource>[2] = undefined;
     if (automationPackageId) {
       filters = filters ?? {};
-      filters['customFields.automationPackageId'] = { value: `^${automationPackageId}$`, regex: true };
+      filters['customFields.automationPackageId'] = automationPackageIdFilter(automationPackageId);
     }
 
     return this._dataSourceFactory.createDataSource(

@@ -55,6 +55,7 @@ export class PlanNameComponent implements ReferenceArtefactNameConfig<CallPlan, 
     return this._plansApi.lookupCallPlanWithBindings({
       callPlan: artefact,
       bindings: this._planEditorService.targetExecutionParameters(),
+      automationPackageId: this._planEditorService.automationPackageId(),
     });
   }
 }

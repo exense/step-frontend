@@ -38,6 +38,15 @@ export class PlanEditorService implements PlanEditorStrategy, OnDestroy {
     return planContext?.plan ?? ({} as Plan);
   });
 
+  /**
+   * The automation package of the edited plan or composite keyword, if any. Plans and keywords are looked up in it
+   * and in its dependencies first, as during an execution.
+   */
+  readonly automationPackageId = computed(() => {
+    const context = this.planContextInternal();
+    return context?.entity.customFields?.['automationPackageId'] as string | undefined;
+  });
+
   readonly strategyChanged$ = this.strategyChangedInternal$.asObservable();
   readonly targetExecutionParameters = this.targetExecutionParametersInternal.asReadonly();
 

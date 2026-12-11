@@ -77,6 +77,15 @@ export const $AutomationPackage = {
     executeFunctionsLocally: {
       type: 'boolean',
     },
+    automationPackageDependencyIds: {
+      type: 'array',
+      contains: {
+        type: 'string',
+      },
+    },
+    dependencyInfo: {
+      type: 'AutomationPackageDependencyInfo',
+    },
     id: {
       type: 'string',
       pattern: '[a-f0-9]{24}}',

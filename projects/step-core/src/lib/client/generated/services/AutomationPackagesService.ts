@@ -399,6 +399,38 @@ export class AutomationPackagesService {
   }
 
   /**
+   * Returns the automation packages that declare the given automation package dependency.
+   * @param id
+   * @returns AutomationPackage default response
+   * @throws ApiError
+   */
+  public getAutomationPackageConsumers(id: string): Observable<Array<AutomationPackage>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/automation-packages/{id}/consumers',
+      path: {
+        id: id,
+      },
+    });
+  }
+
+  /**
+   * Returns the dependencies of the given automation package, in declaration order.
+   * @param id
+   * @returns AutomationPackage default response
+   * @throws ApiError
+   */
+  public getAutomationPackageDependencies(id: string): Observable<Array<AutomationPackage>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/automation-packages/{id}/dependencies',
+      path: {
+        id: id,
+      },
+    });
+  }
+
+  /**
    * @returns string default response
    * @throws ApiError
    */

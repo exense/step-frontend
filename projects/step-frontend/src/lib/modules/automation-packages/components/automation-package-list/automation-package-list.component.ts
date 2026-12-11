@@ -1,7 +1,9 @@
-import { Component, effect, forwardRef, inject, OnInit, viewChild } from '@angular/core';
+import { Component, computed, effect, forwardRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import {
+  AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
   AugmentedAutomationPackagesService,
   AutomationPackage,
+  AutomationPackageTableParameters,
   DateFormat,
   DialogParentService,
   EntityRefDirective,
@@ -50,6 +52,13 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
 
   protected isReady = false;
 
+  protected readonly showDependencies = signal(false);
+
+  protected readonly tableParams = computed<AutomationPackageTableParameters>(() => ({
+    type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+    includeDependencies: this.showDependencies(),
+  }));
+
   private automationPackageFileName?: string;
 
   private readonly table = viewChild('table', { read: TableComponent<AutomationPackage> });
@@ -69,8 +78,9 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
   }
 
   ngOnInit(): void {
-    this.getAutomationPackageFileFilter().subscribe((automationPackageFileName) => {
+    this.getAutomationPackageFileFilter().subscribe(({ automationPackageFileName, showDependencies }) => {
       this.automationPackageFileName = automationPackageFileName;
+      this.showDependencies.set(showDependencies);
       this.isReady = true;
     });
   }
@@ -111,18 +121,23 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
     this._router.navigate(['..', 'libraries'], { relativeTo: this._activatedRoute });
   }
 
-  private getAutomationPackageFileFilter(): Observable<string | undefined> {
-    const automationPackageFileName = this._activatedRoute.snapshot.queryParams?.['automationPackageFileName'];
+  private getAutomationPackageFileFilter(): Observable<{
+    automationPackageFileName?: string;
+    showDependencies: boolean;
+  }> {
+    const queryParams = this._activatedRoute.snapshot.queryParams;
+    const automationPackageFileName = queryParams?.['automationPackageFileName'];
+    const showDependencies = queryParams?.['showDependencies'] === 'true';
     if (!automationPackageFileName) {
-      return of(undefined);
+      return of({ showDependencies });
     }
     return fromPromise(
       this._router.navigate([], {
-        queryParams: { automationPackageFileName: undefined },
+        queryParams: { automationPackageFileName: undefined, showDependencies: undefined },
         queryParamsHandling: 'merge',
         relativeTo: this._activatedRoute,
       }),
-    ).pipe(map(() => automationPackageFileName));
+    ).pipe(map(() => ({ automationPackageFileName, showDependencies })));
   }
 
   protected readonly DateFormat = DateFormat;

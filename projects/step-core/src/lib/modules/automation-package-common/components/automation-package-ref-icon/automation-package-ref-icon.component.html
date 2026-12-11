@@ -1,7 +1,15 @@
 @if (automationPackage(); as automationPackage) {
-  <step-icon
-    name="automation"
-    matTooltip="This entity is part of the package: {{ automationPackage?.attributes?.['name'] }}"
-    (click)="openPackageList(automationPackage)"
-  />
+  @if (automationPackage.dependencyInfo; as dependencyInfo) {
+    <step-icon
+      name="automation"
+      matTooltip="This entity is part of the automation package dependency: {{ automationPackage.attributes?.['name'] }} ({{ dependencyInfo.packageReference }})"
+      (click)="openPackageList(automationPackage)"
+    />
+  } @else {
+    <step-icon
+      name="automation"
+      matTooltip="This entity is part of the package: {{ automationPackage.attributes?.['name'] }}"
+      (click)="openPackageList(automationPackage)"
+    />
+  }
 }

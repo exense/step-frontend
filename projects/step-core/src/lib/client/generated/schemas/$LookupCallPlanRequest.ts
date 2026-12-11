@@ -12,5 +12,8 @@ export const $LookupCallPlanRequest = {
         properties: {},
       },
     },
+    automationPackageId: {
+      type: 'string',
+    },
   },
 } as const;

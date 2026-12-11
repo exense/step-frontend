@@ -18,6 +18,9 @@ export { AugmentedQuotaManagerService } from './services/augmented-quota-manager
 export {
   AugmentedAutomationPackagesService,
   AutomationPackageParams,
+  AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+  AUTOMATION_PACKAGE_SCOPED_TABLE_PARAMS_TYPE,
+  AutomationPackageTableParameters,
 } from './services/augmented-automation-packages.service';
 export { AugmentedBookmarksService } from './services/augmented-bookmarks.service';
 export { AugmentedTimeSeriesService } from './services/augmented-time-series.service';

@@ -1,5 +1,17 @@
 <step-drag-drop-container>
-  <step-table class="paddingless" [dataSource]="dataSource()" matSort [matSortDisableClear]="true">
+  <step-table
+    class="paddingless"
+    [dataSource]="dataSource()"
+    [tableParams]="tableParams()"
+    stepCustomCellSuffix="attributes.name"
+    matSort
+    [matSortDisableClear]="true"
+  >
+    <ng-template #cellSuffix let-element>
+      @if (element.customFields?.automationPackageDependency === true) {
+        <step-automation-package-ref-icon [entity]="element" />
+      }
+    </ng-template>
     <step-entity-column-container entityName="plans" />
     <ng-container matColumnDef="actions" stepActionCol>
       <th mat-header-cell *matHeaderCellDef class="cell-actions">

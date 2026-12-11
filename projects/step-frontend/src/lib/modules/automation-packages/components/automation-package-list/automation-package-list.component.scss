@@ -37,3 +37,8 @@ step-icon.maven {
   align-items: center;
   gap: 0.5rem;
 }
+
+.dependency-cell {
+  display: flex;
+  flex-direction: column;
+}

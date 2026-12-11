@@ -41,15 +41,19 @@ export class PlanFunctionListComponent {
     AugmentedKeywordsService,
   ).createFilteredTableDataSource() as TableRemoteDataSource<Keyword>;
 
-  private selectionList = viewChild('selectionList', { read: SelectionList<string, Keyword> });
+  private readonly selectionList = viewChild('selectionList', { read: SelectionList<string, Keyword> });
 
   private reloadTargetExecutionParametersEffect = effect(() => {
     this._planEditorService.targetExecutionParameters();
+    this._planEditorService.automationPackageId();
     this.dataSource.reload({ immediateHideProgress: true });
   });
 
   protected readonly activatableEntitiesTableParams = computed(() =>
-    createActivatableEntitiesTableParams(this._planEditorService.targetExecutionParameters()),
+    createActivatableEntitiesTableParams({
+      bindings: this._planEditorService.targetExecutionParameters(),
+      automationPackageId: this._planEditorService.automationPackageId(),
+    }),
   );
   readonly addKeywords = output<string[]>();
 

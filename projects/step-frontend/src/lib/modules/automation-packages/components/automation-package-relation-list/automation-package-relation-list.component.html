@@ -1,0 +1,20 @@
+@if (automationPackages(); as automationPackages) {
+  <div class="relation-list">
+    @for (automationPackage of automationPackages; track automationPackage.id) {
+      <div class="relation-row">
+        <a href="#" (click)="openAutomationPackage.emit(automationPackage); (false)">
+          {{ automationPackage.attributes?.['name'] }}
+        </a>
+        <span class="relation-source">
+          {{ automationPackage.dependencyInfo?.packageReference ?? automationPackage.versionName }}
+        </span>
+      </div>
+    } @empty {
+      @if (relation() === 'dependencies') {
+        <span>This automation package has no dependency you can read.</span>
+      } @else {
+        <span>No automation package you can read uses this dependency.</span>
+      }
+    }
+  </div>
+}

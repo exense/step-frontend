@@ -1,0 +1,12 @@
+:host {
+  .relation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .relation-row {
+    display: flex;
+    gap: 1rem;
+  }
+}
