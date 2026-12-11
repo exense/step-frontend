@@ -8,8 +8,7 @@ export enum AggregatedTreeNodeType {
 }
 
 export interface AggregatedTreeNode
-  extends Omit<ArtefactTreeNode, 'nodeType'>,
-    AggregatedArtefactInfo<AbstractArtefact> {
+  extends Omit<ArtefactTreeNode, 'nodeType'>, AggregatedArtefactInfo<AbstractArtefact> {
   countByStatus?: Record<string, number>;
   nodeType: AggregatedTreeNodeType;
   artefactId?: string;

@@ -1,3 +1,11 @@
-<step-form-field [matTooltip]="(invalidFilterMessage$ | async)!">
-  <input type="text" [formControl]="filterControl" />
+<step-form-field [matTooltip]="useRegexSwitcher() ? '' : invalidFilterMessage()">
+  <input #filterInput type="text" [formControl]="filterControl" [attr.aria-invalid]="isInvalid() ? 'true' : null" />
+  @if (useRegexSwitcher()) {
+    <step-form-field-focus-addon>
+      <step-input-filter-regex-switcher
+        [fieldInput]="filterInput"
+        (focusInput)="filterInput.focus({ preventScroll: true })"
+      />
+    </step-form-field-focus-addon>
+  }
 </step-form-field>

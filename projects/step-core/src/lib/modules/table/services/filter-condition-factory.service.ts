@@ -21,6 +21,7 @@ import { BooleanArrayFilterCondition } from '../shared/boolean-array-filter-cond
 import { InFilterCondition } from '../shared/in-filter-condition';
 import { MatchAnyFilterCondition } from '../shared/match-any-filter-condition';
 import { IncludesFilterCondition } from '../shared/includes-filter-condition';
+import { TextFilterCondition, TextFilterConditionSource } from '../shared/text-filter-condition';
 
 @Injectable({
   providedIn: 'root',
@@ -59,6 +60,10 @@ export class FilterConditionFactoryService {
 
   includesFilterCondition(item?: string): FilterCondition {
     return this.configureCondition(new IncludesFilterCondition(item));
+  }
+
+  textFilterCondition(source: TextFilterConditionSource): FilterCondition {
+    return this.configureCondition(new TextFilterCondition(source));
   }
 
   scopeFilterCondition(value?: string): FilterCondition {
@@ -119,6 +124,13 @@ export class FilterConditionFactoryService {
         return this.inFilterCondition(filterCondition?.sourceObject);
       case FilterConditionType.INCLUDES:
         return this.includesFilterCondition(filterCondition?.sourceObject);
+      case FilterConditionType.TEXT: {
+        const source = filterCondition.sourceObject;
+        if (typeof source?.value === 'string' && (source.mode === 'text' || source.mode === 'regex')) {
+          return this.textFilterCondition(source);
+        }
+        return undefined;
+      }
       default:
         return undefined;
     }

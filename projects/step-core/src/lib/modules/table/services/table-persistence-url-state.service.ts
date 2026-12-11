@@ -12,10 +12,14 @@ import {
 } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TABLE_PERSISTENCE_URL_PARAMS_SERIALIZERS } from './table-persistence-url-params-serializer.token';
+import { ArrayFilterCondition } from '../shared/array-filter-condition';
 import { FilterCondition } from '../shared/filter-condition';
+import { TextFilterCondition, TextFilterConditionSource } from '../shared/text-filter-condition';
 import { QUERY_PARAMS_CLEANUP_NAVIGATION } from '../../routing/injectables/navigator-query-params-cleanup.service';
 
 export const TABLE_QUERY_PREFIX = 'tq_';
+
+export type ColumnFilterKind = 'text' | 'array';
 
 @Injectable()
 export class TablePersistenceUrlStateService extends TablePersistenceStateService {
@@ -30,6 +34,11 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
   private previousQueryParams = this._activatedRoute.snapshot.queryParams;
   private pendingTableQueryParams?: Params;
   private isUrlUpdateScheduled = false;
+  private readonly columnFilters = new Map<string, { kind: ColumnFilterKind; connections: number }>();
+  private readonly unconnectedUrlFilters = new Map<
+    string,
+    { value?: SearchValue; source: TextFilterConditionSource }
+  >();
 
   private get currentRouterUrlPath(): string {
     const url = this._router.parseUrl(this._router.url);
@@ -108,14 +117,70 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
     super.saveSearch(search);
   }
 
+  connectColumnFilter(
+    column: string,
+    kind: ColumnFilterKind,
+    search: Record<string, SearchValue>,
+  ): { search: Record<string, SearchValue>; disconnect: () => void } {
+    let connection = this.columnFilters.get(column);
+    if (connection?.kind === kind) {
+      connection.connections++;
+    } else {
+      connection = { kind, connections: 1 };
+      this.columnFilters.set(column, connection);
+      search = this.restoreColumnFilter(column, kind, search);
+    }
+    const disconnect = (): void => {
+      if (--connection.connections === 0 && this.columnFilters.get(column) === connection) {
+        this.columnFilters.delete(column);
+      }
+    };
+    return { search, disconnect };
+  }
+
+  private restoreColumnFilter(
+    column: string,
+    kind: ColumnFilterKind,
+    search: Record<string, SearchValue>,
+  ): Record<string, SearchValue> {
+    const urlFilter = this.unconnectedUrlFilters.get(column);
+    this.unconnectedUrlFilters.delete(column);
+    const currentValue = search[column];
+    const urlSource = urlFilter?.value === currentValue ? urlFilter?.source : undefined;
+    if (kind === 'array' && urlSource && !(currentValue instanceof ArrayFilterCondition)) {
+      const restoredSearch = { ...search };
+      delete restoredSearch[column];
+      return restoredSearch;
+    }
+    if (kind === 'text') {
+      if (urlSource) {
+        const restoredSearch = { ...search };
+        if (urlSource.value) {
+          restoredSearch[column] = this._filterConditionFactory.textFilterCondition(urlSource);
+        } else {
+          delete restoredSearch[column];
+        }
+        return restoredSearch;
+      }
+      if (this.isLegacyRegex(currentValue)) {
+        return {
+          ...search,
+          [column]: this._filterConditionFactory.textFilterCondition({ value: currentValue.value, mode: 'regex' }),
+        };
+      }
+    }
+    return search;
+  }
+
   private getUrlSearch(queryParams: Params): Record<string, SearchValue> {
+    this.unconnectedUrlFilters.clear();
     const result = Object.entries(queryParams).reduce(
       (res, [key, value]) => {
         const tableKey = this.getTableKey(key);
         if (!tableKey) {
           return res;
         }
-        const tableValue = this.parseUrlValue(value);
+        const tableValue = this.parseUrlValue(tableKey, value);
         if (!tableValue) {
           return res;
         }
@@ -142,20 +207,65 @@ export class TablePersistenceUrlStateService extends TablePersistenceStateServic
   }
 
   private convertToUrlValue(searchValue: SearchValue): string {
+    if (searchValue instanceof TextFilterCondition && !searchValue.isEmpty()) {
+      const { value, mode } = searchValue.sourceObject;
+      return mode === 'regex' ? `rx[${value}]` : `txt[${value}]`;
+    }
     const serializer = this._urlParamsSerializers.find((item) => item.isValueMatchForSerialize(searchValue))!;
 
     return serializer.serialize(searchValue);
   }
 
-  private parseUrlValue(value: string): SearchValue | undefined {
-    const serializer = this._urlParamsSerializers.find((item) => item.isValueMatchForDeserialize(value))!;
-
-    const searchValue = serializer.deserialize(value);
-    if (!(searchValue instanceof FilterCondition)) {
-      return searchValue;
+  private parseUrlValue(column: string, value: unknown): SearchValue | undefined {
+    if (typeof value !== 'string') {
+      return undefined;
     }
+    const decoded = this.deserializeUrlParam(value);
+    const source = this.getCompactTextFilterSource(value);
+    const kind = this.columnFilters.get(column)?.kind;
+    if (kind === 'array' && (source || decoded instanceof TextFilterCondition)) {
+      return decoded instanceof ArrayFilterCondition ? decoded : undefined;
+    }
+    if (!source) {
+      return decoded;
+    }
+    if (kind === 'text') {
+      return source.value ? this._filterConditionFactory.textFilterCondition(source) : undefined;
+    }
+    this.unconnectedUrlFilters.set(column, { value: decoded, source });
+    return decoded;
+  }
 
-    return this._filterConditionFactory.create(searchValue);
+  private deserializeUrlParam(value: string): SearchValue | undefined {
+    const serializer = this._urlParamsSerializers.find((item) => item.isValueMatchForDeserialize(value))!;
+    const deserialized = serializer.deserialize(value);
+    return deserialized instanceof FilterCondition ? this._filterConditionFactory.create(deserialized) : deserialized;
+  }
+
+  private getCompactTextFilterSource(value: string): TextFilterConditionSource | undefined {
+    if (!value.endsWith(']')) {
+      return undefined;
+    }
+    if (value.startsWith('rx[')) {
+      return { value: value.slice(3, -1), mode: 'regex' };
+    }
+    if (value.startsWith('txt[')) {
+      return { value: value.slice(4, -1), mode: 'text' };
+    }
+    if (value.startsWith('r[')) {
+      return { value: value.slice(2, -1), mode: 'regex' };
+    }
+    return undefined;
+  }
+
+  private isLegacyRegex(searchValue?: SearchValue): searchValue is { regex: true; value: string } {
+    return (
+      !!searchValue &&
+      typeof searchValue !== 'string' &&
+      !(searchValue instanceof FilterCondition) &&
+      searchValue.regex === true &&
+      !!searchValue.value
+    );
   }
 
   private hasUrlSearch(queryParams: Params): boolean {
