@@ -11,6 +11,8 @@
             type="text"
             [disabled]="isDisabled()"
             (click)="fixLabelFocus($event)"
+            [attr.aria-invalid]="labelError() ? true : null"
+            [attr.aria-description]="labelError()"
             [(ngModel)]="labelModel"
             (blur)="labelChange.emit(labelModel())"
             [tabindex]="tabIndex()"
@@ -169,5 +171,8 @@
         <step-icon name="x" />
       </button>
     </step-suffix>
+  }
+  @if (labelError(); as error) {
+    <step-error>{{ error }}</step-error>
   }
 </step-form-field>

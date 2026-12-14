@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, OnDestroy, output, signal, TemplateRef } from '@angular/core';
+import { Component, effect, inject, input, OnDestroy, output, signal, TemplateRef, untracked } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { debounceTime, Subject, takeUntil } from 'rxjs';
 import { DynamicValue } from '../../../../client/step-client-module';
@@ -22,7 +22,7 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
 
   private terminator$?: Subject<void>;
 
-  private schemaJson = '';
+  private schemaJson?: string;
   private lastFormValue?: DynamicFieldArrayValue;
 
   protected readonly DynamicFieldType = JsonFieldType;
@@ -53,7 +53,7 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
   /** @Output() **/
   readonly valueChange = output<DynamicFieldArrayValue | undefined>();
 
-  protected fields = signal<JsonFieldMetaData<DynamicValue>[]>([]);
+  protected readonly fields = signal<JsonFieldMetaData<DynamicValue>[]>([]);
   protected form = this._fb.group({
     items: this._fbNonNullable.array<DynamicValue>([]),
   });
@@ -63,26 +63,18 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
 
   private effHandleChanges = effect(() => {
     const schema = this.schema();
-    const value = this.value();
+    const inputValue = this.value();
+    const value = Array.isArray(inputValue) ? inputValue : [];
 
-    const schemaChanged = JSON.stringify(schema) !== this.schemaJson;
-    if (schemaChanged) {
-      this.buildForm(schema, value);
-    } else if (value && !this.areDynamicFieldArraysEqual(value, this.lastFormValue)) {
-      this.assignValueToForm(value);
-    }
-  });
-
-  private areDynamicFieldArraysEqual(a?: DynamicFieldArrayValue, b?: DynamicFieldArrayValue): boolean {
-    return this._utils.areArraysEqual(a, b, (valueA, valueB) => {
-      return !(
-        valueA?.dynamic !== valueB?.dynamic ||
-        valueA?.value !== valueB?.value ||
-        valueA?.expression !== valueB?.expression ||
-        valueA?.expressionType !== valueB?.expressionType
-      );
+    untracked(() => {
+      const schemaChanged = (JSON.stringify(schema) ?? '') !== this.schemaJson;
+      if (schemaChanged) {
+        this.buildForm(schema, value);
+      } else if (!this._utils.areArraysEqual(value, this.lastFormValue, this._utils.areDynamicValuesEqual)) {
+        this.assignValueToForm(schema, value);
+      }
     });
-  }
+  });
 
   ngOnDestroy(): void {
     this.destroyForm();
@@ -102,31 +94,27 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
     this.formItems.removeAt(formIndex);
   }
 
-  private buildForm(schema?: SchemaField, value: DynamicFieldArrayValue = []): void {
-    this.schemaJson = schema ? JSON.stringify(schema) : '';
+  private buildForm(schema: SchemaField | undefined, value: DynamicFieldArrayValue): void {
+    this.schemaJson = JSON.stringify(schema) ?? '';
     this.destroyForm();
     value.forEach((item) => this.addFieldInternal(schema, item));
     this.enableDisableForm(this.isDisabled());
+    this.lastFormValue = value;
     this.setupFormBehavior();
   }
 
-  private assignValueToForm(value: DynamicFieldArrayValue): void {
+  private assignValueToForm(schema: SchemaField | undefined, value: DynamicFieldArrayValue): void {
     this.terminate();
-    const previousLength = this.formItems.length;
-    if (value.length < previousLength) {
-      // If new value length is lower than previous one
-      // remove unnecessary items
-      const removeCount = previousLength - value.length;
-      const itemsToRemove = this.fields().slice(-removeCount);
-      itemsToRemove.forEach((item) => this.removeField(item));
-    } else if (value.length > previousLength) {
-      // If new value length is greater than previous one
-      // add required items
-      const addCount = value.length - previousLength;
-      for (let i = 0; i < addCount; i++) {
-        this.addField();
-      }
+    for (let index = this.formItems.length - 1; index >= value.length; index--) {
+      this.formItems.removeAt(index);
     }
+
+    const retainedFields = this.fields()
+      .slice(0, value.length)
+      .map((field, index) => ({ ...field, ...this._utils.determineDynamicFieldMetaParameters(schema, value[index]) }));
+    this.fields.set(retainedFields);
+    value.slice(retainedFields.length).forEach((item) => this.addFieldInternal(schema, item));
+
     this.formItems.setValue(value);
     this.enableDisableForm(this.isDisabled());
     this.lastFormValue = value;
@@ -143,13 +131,7 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
       });
   }
 
-  private addFieldInternal(fieldDescription: SchemaField = {}, value?: DynamicValue): void {
-    const { fieldSchema, fieldType, enumItems, tooltip } = this._utils.determineFieldMetaParameters(fieldDescription);
-
-    if (!fieldType) {
-      throw new Error('Invalid schema');
-    }
-
+  private addFieldInternal(fieldDescription?: SchemaField, value?: DynamicValue): void {
     const fieldValue: DynamicValue = value ?? this._dynamicValueUtils.createEmptyDynamicValue();
     if (fieldValue.value === undefined && value === undefined) {
       fieldValue.value = this._utils.getDefaultValueForDynamicModel(fieldDescription);
@@ -160,11 +142,8 @@ export class DynamicFieldArrayEditorComponent implements OnDestroy {
     const meta: JsonFieldMetaData<DynamicValue> = {
       trackId: `track_${v4()}`,
       key: `temp_${v4()}`,
-      tooltip,
       control,
-      fieldType,
-      fieldSchema,
-      enumItems,
+      ...this._utils.determineDynamicFieldMetaParameters(fieldDescription, fieldValue),
     };
 
     this.formItems.push(meta.control);

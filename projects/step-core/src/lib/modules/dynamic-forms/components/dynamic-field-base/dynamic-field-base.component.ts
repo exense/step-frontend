@@ -33,10 +33,12 @@ export abstract class DynamicFieldBaseComponent<T extends DynamicValue> implemen
   /** @Input() **/
   readonly label = input<string | undefined>();
 
+  readonly labelError = input<string>();
+
   /** @Output() **/
   readonly labelChange = output<string | undefined>();
 
-  protected labelModel = model<string | undefined>();
+  protected readonly labelModel = model<string | undefined>();
 
   private effSyncLabel = effect(() => {
     const inputLabel = this.label();
@@ -57,14 +59,15 @@ export abstract class DynamicFieldBaseComponent<T extends DynamicValue> implemen
   /** @Input() **/
   readonly elementRefMapKey = input<string | undefined>();
 
-  protected forceFocus = signal(false);
+  protected readonly forceFocus = signal(false);
   readonly isDisabled = signal(false);
-  protected internalValue = signal<T | undefined>(undefined);
+  protected readonly internalValue = signal<T | undefined>(undefined);
 
   readonly value = computed(() => this.internalValue()?.value);
-  protected expression = computed(() => this.internalValue()?.expression);
-  protected dynamic = computed(() => this.internalValue()?.dynamic);
+  protected readonly expression = computed(() => this.internalValue()?.expression);
+  protected readonly dynamic = computed(() => this.internalValue()?.dynamic);
 
+  // eslint-disable-next-line @angular-eslint/prefer-inject -- Subclasses pass their optional NgControl to this base accessor.
   protected constructor(public readonly _ngControl?: NgControl) {
     if (this._ngControl) {
       this._ngControl.valueAccessor = this;

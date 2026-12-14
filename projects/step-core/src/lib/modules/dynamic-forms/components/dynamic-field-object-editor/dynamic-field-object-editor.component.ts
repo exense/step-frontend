@@ -5,6 +5,7 @@ import {
   Input,
   OnChanges,
   OnDestroy,
+  OnInit,
   Output,
   SimpleChanges,
   TemplateRef,
@@ -26,30 +27,38 @@ import {
 } from '../../../json-forms';
 import { DynamicValuesUtilsService } from '../../../basics/step-basics.module';
 
+type ObjectField = Omit<JsonFieldMetaData<DynamicValue>, 'key'> & { key?: string; labelError?: string };
+
+const NAME_REQUIRED = 'Name is required to save this change.';
+
 @Component({
   selector: 'step-dynamic-field-object-editor',
   templateUrl: './dynamic-field-object-editor.component.html',
   styleUrls: ['./dynamic-field-object-editor.component.scss'],
   standalone: false,
 })
-export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy {
+export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy, OnInit {
   private _fb = inject(FormBuilder);
   private _utils = inject(JsonFieldUtilsService);
   private _dynamicValueUtils = inject(DynamicValuesUtilsService);
   private terminator$?: Subject<void>;
 
   private readonly formBuilder: NonNullableFormBuilder = this._fb.nonNullable;
-  private schemaJson: string = '';
+  private schemaJson = '';
 
   private lastFormValue?: DynamicFieldObjectValue;
 
+  /* eslint-disable @angular-eslint/prefer-signals -- Preserve the writable inputs of the exported object editor. */
   @Input() primaryFieldsLabel?: string;
   @Input() optionalFieldsLabel?: string;
   @Input() primaryFieldsDescription?: string;
   @Input() optionalFieldsDescription?: string;
   @Input() addFieldBtnLabel?: string;
+  /* eslint-disable step-lint/template-name-inputs -- Nested editors pass both recursive templates through these public inputs. */
   @Input() complexObjectTemplate?: TemplateRef<ComplexFieldContext>;
   @Input() complexArrayTemplate?: TemplateRef<ComplexFieldContext>;
+
+  /* eslint-enable step-lint/template-name-inputs */
 
   @Input() isDisabled?: boolean;
   @Input() schema?: SchemaObjectField;
@@ -58,40 +67,34 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy {
   @Output() valueChange = new EventEmitter<DynamicFieldObjectValue | undefined>();
 
   @Input() isChildNode = false;
+  /* eslint-enable @angular-eslint/prefer-signals */
 
-  protected primaryFields: JsonFieldMetaData<DynamicValue>[] = [];
-  protected optionalFields: JsonFieldMetaData<DynamicValue>[] = [];
-  protected form = this.formBuilder.group({});
+  protected primaryFields: ObjectField[] = [];
+  protected optionalFields: ObjectField[] = [];
+  protected form = this.formBuilder.record<DynamicValue>({});
   protected possibleFieldsToAdd: string[] = [];
+
+  ngOnInit(): void {
+    if (!this.terminator$) {
+      this.setupFormBehavior();
+    }
+  }
 
   ngOnDestroy(): void {
     this.destroyForm();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    let schemeChanged = false;
-    let schema: SchemaObjectField | undefined = undefined;
-    let value: DynamicFieldObjectValue | undefined = undefined;
-
-    const cSchema = changes['schema'];
-    const cValue = changes['value'];
-
-    if (cSchema?.currentValue !== cSchema?.previousValue || cSchema?.firstChange) {
-      const schemaValue = cSchema?.currentValue;
-      const schemaValueJson = !schemaValue ? '' : JSON.stringify(schemaValue);
-      schemeChanged = schemaValueJson !== this.schemaJson;
-      if (schemeChanged) {
-        schema = schemaValue;
-      }
-    }
-
-    if (cValue?.currentValue !== cValue?.previousValue || cValue?.firstChange) {
-      value = cValue?.currentValue;
-    }
-
-    if (schemeChanged) {
+    const schema = this.schema;
+    const schemaJson = schema ? JSON.stringify(schema) : '';
+    const value = this.getObjectValue();
+    if (schemaJson !== this.schemaJson) {
+      this.schemaJson = schemaJson;
       this.buildForm(schema, value);
-    } else if (value && !this.areDynamicFieldObjectsEqual(value, this.lastFormValue)) {
+    } else if (
+      changes['value'] &&
+      !this._utils.areObjectsEqual(value, this.lastFormValue, this._utils.areDynamicValuesEqual)
+    ) {
       this.assignValueToForm(value);
     }
 
@@ -101,49 +104,51 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy {
     }
   }
 
-  private areDynamicFieldObjectsEqual(objectA?: DynamicFieldObjectValue, objectB?: DynamicFieldObjectValue): boolean {
-    return this._utils.areObjectsEqual(objectA, objectB, (valueA, valueB) => {
-      return !(
-        valueA?.dynamic !== valueB?.dynamic ||
-        valueA?.value !== valueB?.value ||
-        valueA?.expression !== valueB?.expression ||
-        valueA?.expressionType !== valueB?.expressionType
-      );
-    });
+  private getObjectValue(): DynamicFieldObjectValue | undefined {
+    const value = this.value;
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
   }
 
-  protected updateLabel(field: JsonFieldMetaData<DynamicValue>, label?: string): void {
-    if (field.label === label) {
+  protected updateLabel(field: ObjectField, label?: string): void {
+    field.label = label;
+    if (label === field.key && field.key !== undefined) {
+      field.labelError = undefined;
       return;
     }
-    field.label = label;
-    const usedKeys = [...this.primaryFields, ...this.optionalFields]
-      .filter((input) => input !== field)
-      .map((input) => input.key)
-      .filter((key) => !key.startsWith('temp_'));
 
-    const newKey = !label || usedKeys.includes(label) ? this.createTemporaryKey() : label;
-    this.form.removeControl(field.key);
-    field.key = newKey;
-    this.form.addControl(field.key, field.control);
+    if (!label?.trim()) {
+      field.labelError = NAME_REQUIRED;
+      return;
+    }
+    if ([...this.primaryFields, ...this.optionalFields].some((other) => other !== field && other.key === label)) {
+      field.labelError = 'Name already exists. Choose a unique name to save this change.';
+      return;
+    }
+
+    field.labelError = undefined;
+    field.key = label;
+    this.updateFieldValue(field, field.control.value);
+    this.updatePossibleFieldsToAdd();
   }
 
   protected addOptionalField(fieldName?: string): void {
-    const isAdditional = !fieldName;
-    this.addFieldInternal(this.schema, fieldName || '', this.value, { isAdditional });
+    const isAdditional = fieldName === undefined;
+    if (fieldName !== undefined && !this.possibleFieldsToAdd.includes(fieldName)) {
+      return;
+    }
+    this.addFieldInternal(this.schema, fieldName, undefined, { isAdditional });
+    this.updatePossibleFieldsToAdd();
   }
 
-  protected removeField(field: JsonFieldMetaData<DynamicValue>): void {
+  protected removeField(field: ObjectField): void {
     const fields = field.isRequired ? this.primaryFields : this.optionalFields;
     const index = fields.indexOf(field);
     if (index < 0) {
       return;
     }
     fields.splice(index, 1);
-    this.form.removeControl(field.key);
-    if (!field.isRequired && !field.isAdditional) {
-      this.possibleFieldsToAdd.push(field.key);
-    }
+    this.form.removeControl(field.trackId);
+    this.updatePossibleFieldsToAdd();
   }
 
   private destroyForm(): void {
@@ -155,32 +160,29 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy {
   }
 
   private buildForm(schema?: JsonFieldsSchema, value?: DynamicFieldObjectValue): void {
-    schema = schema || this.schema;
-    value = value || this.value;
-    this.schemaJson = schema ? JSON.stringify(schema) : '';
     this.destroyForm();
 
     const allSchemaFields = Object.keys(schema?.properties || {});
     const valueFields = Object.keys(value || {});
-    const requiredFields = schema?.required || [];
-    const nonRequiredFields = allSchemaFields.filter((field) => !requiredFields.includes(field));
-    const additionalFields = valueFields.filter((field) => !allSchemaFields.includes(field));
-
-    this.possibleFieldsToAdd = [...nonRequiredFields];
+    const requiredFields = new Set(schema?.required);
+    const nonRequiredFields = allSchemaFields.filter((field) => !requiredFields.has(field));
+    const additionalFields = valueFields.filter(
+      (field) => !requiredFields.has(field) && !allSchemaFields.includes(field),
+    );
 
     // add required fields
-    requiredFields.forEach((field) => this.addFieldInternal(schema!, field, value, { isRequired: true }));
+    requiredFields.forEach((field) => this.addFieldInternal(schema, field, value, { isRequired: true }));
 
     // for non required and additional fields add only those, which exist in value
     nonRequiredFields
       .filter((field) => valueFields.includes(field))
       .forEach((field) => this.addFieldInternal(schema, field, value));
 
-    additionalFields
-      .filter((field) => valueFields.includes(field))
-      .forEach((field) => this.addFieldInternal(schema, field, value, { isAdditional: true }));
+    additionalFields.forEach((field) => this.addFieldInternal(schema, field, value, { isAdditional: true }));
 
+    this.updatePossibleFieldsToAdd();
     this.enableDisableForm(this.isDisabled);
+    this.lastFormValue = value;
     this.setupFormBehavior();
   }
 
@@ -196,123 +198,127 @@ export class DynamicFieldObjectEditorComponent implements OnChanges, OnDestroy {
   private setupFormBehavior(): void {
     this.terminator$ = new Subject<void>();
 
-    this.form.valueChanges
-      .pipe(debounceTime(300), takeUntil(this.terminator$))
-      .subscribe((formValue: DynamicFieldObjectValue) => {
-        //remove temp values
-        const result = Object.keys(formValue)
-          .filter((key) => !key.startsWith('temp_'))
-          .reduce((res, key) => {
-            res[key] = formValue[key];
-            return res;
-          }, {} as DynamicFieldObjectValue);
-        this.lastFormValue = result;
-        this.valueChange.emit(result);
+    this.form.valueChanges.pipe(debounceTime(300), takeUntil(this.terminator$)).subscribe((formValue) => {
+      const entries = [...this.primaryFields, ...this.optionalFields].flatMap(({ key, trackId }) => {
+        const value = formValue[trackId];
+        return key !== undefined && value !== undefined ? [[key, value] as const] : [];
       });
+      const result = Object.fromEntries(entries);
+      this.lastFormValue = result;
+      this.valueChange.emit(result);
+    });
   }
 
-  private assignValueToForm(value: DynamicFieldObjectValue): void {
+  private assignValueToForm(value: DynamicFieldObjectValue = {}): void {
     this.terminate();
 
     // assign required inputs
     this.primaryFields.forEach((field) => {
-      const fieldValue = value[field.key] ?? this._dynamicValueUtils.createEmptyDynamicValue();
-      field.control.setValue(fieldValue);
+      const key = field.key;
+      const incomingValue = key !== undefined && Object.hasOwn(value, key) ? value[key] : undefined;
+      this.updateFieldValue(field, incomingValue ?? this._dynamicValueUtils.createEmptyDynamicValue());
     });
 
     // add/remove optional inputs
-    const fieldsToRemove: JsonFieldMetaData<DynamicValue>[] = [];
+    const fieldsToRemove: ObjectField[] = [];
     this.optionalFields.forEach((field) => {
-      const fieldValue = value[field.key];
-      fieldValue ? field.control.setValue(fieldValue) : fieldsToRemove.push(field);
+      const key = field.key;
+      if (key === undefined) {
+        return;
+      }
+      if (Object.hasOwn(value, key)) {
+        this.updateFieldValue(field, value[key]);
+      } else {
+        fieldsToRemove.push(field);
+      }
     });
 
     fieldsToRemove.forEach((field) => this.removeField(field));
 
     // add possible new optional inputs
     [...this.possibleFieldsToAdd]
-      .filter((fieldKey) => !!value[fieldKey])
+      .filter((fieldKey) => Object.hasOwn(value, fieldKey))
       .forEach((fieldKey) => this.addFieldInternal(this.schema, fieldKey, value));
 
     // add new additional inputs
     const formFieldKeys = [...this.primaryFields, ...this.optionalFields].map((field) => field.key);
     const newAdditionalInputs = Object.keys(value).filter((fieldKey) => !formFieldKeys.includes(fieldKey));
 
-    newAdditionalInputs.filter((fieldKey) =>
+    newAdditionalInputs.forEach((fieldKey) =>
       this.addFieldInternal(this.schema, fieldKey, value, { isAdditional: true }),
     );
 
+    this.updatePossibleFieldsToAdd();
     this.enableDisableForm(this.isDisabled);
     this.lastFormValue = value;
     this.setupFormBehavior();
   }
 
+  private updateFieldValue(field: ObjectField, value: DynamicValue): void {
+    const description = this.getSchemaField(this.schema, field.key);
+    Object.assign(field, this.resolveFieldMeta(description, value, !!field.isAdditional));
+    field.control.setValue(value);
+  }
+
+  private getSchemaField(schema: JsonFieldsSchema | undefined, key?: string): SchemaField | undefined {
+    const properties = schema?.properties;
+    return key !== undefined && properties && Object.hasOwn(properties, key) ? properties[key] : undefined;
+  }
+
+  private resolveFieldMeta(
+    description: SchemaField | undefined,
+    value: DynamicValue,
+    isAdditional: boolean,
+  ): ReturnType<JsonFieldUtilsService['determineDynamicFieldMetaParameters']> {
+    const meta = this._utils.determineDynamicFieldMetaParameters(description, value);
+    const missingTemplate =
+      (meta.fieldType === JsonFieldType.OBJECT && !this.complexObjectTemplate) ||
+      (meta.fieldType === JsonFieldType.ARRAY && !this.complexArrayTemplate);
+    return isAdditional && missingTemplate
+      ? { ...meta, fieldType: JsonFieldType.STRING, fieldSchema: undefined }
+      : meta;
+  }
+
   private addFieldInternal(
     schema: JsonFieldsSchema | undefined,
-    field: string,
+    field: string | undefined,
     value: DynamicFieldObjectValue = {},
     config?: { isRequired?: boolean; isAdditional?: boolean },
   ): void {
     const isRequired = !!config?.isRequired;
     const isAdditional = !!config?.isAdditional;
 
-    let fieldSchema: SchemaField | undefined;
-    let fieldType: JsonFieldType | undefined;
-    let tooltip: string | undefined;
-    let enumItems: string[] = [];
-
-    if (!isAdditional) {
-      const fieldDescription = schema?.properties[field];
-      if (!fieldDescription) {
-        throw new Error('Invalid schema');
-      }
-      const params = this._utils.determineFieldMetaParameters(fieldDescription);
-      fieldType = params.fieldType;
-      fieldSchema = params.fieldSchema;
-      tooltip = params.tooltip;
-      enumItems = params.enumItems;
-    } else {
-      fieldType = JsonFieldType.STRING;
-    }
-
-    if (!fieldType) {
-      throw new Error('Invalid schema');
-    }
-
-    const fieldValue: DynamicValue = value[field] ?? this._dynamicValueUtils.createEmptyDynamicValue();
-    if (fieldValue.value === undefined && value[field] === undefined) {
-      fieldValue.value = this._utils.getDefaultValueForDynamicModel(schema?.properties?.[field]);
+    const description = this.getSchemaField(schema, field);
+    const incomingValue = field !== undefined && Object.hasOwn(value, field) ? value[field] : undefined;
+    const fieldValue = incomingValue ?? this._dynamicValueUtils.createEmptyDynamicValue();
+    if (incomingValue === undefined) {
+      fieldValue.value = this._utils.getDefaultValueForDynamicModel(description);
     }
 
     const validator = isRequired ? DYNAMIC_FIELD_VALIDATOR : undefined;
     const control = this.formBuilder.control<DynamicValue>(fieldValue, validator);
 
-    const meta: JsonFieldMetaData<DynamicValue> = {
+    const meta: ObjectField = {
       trackId: `track_${v4()}`,
-      key: isAdditional && !field ? this.createTemporaryKey() : field,
-      label: field,
-      tooltip,
+      key: field,
+      label: field ?? '',
+      labelError: field === undefined ? NAME_REQUIRED : undefined,
       control,
-      fieldType,
-      fieldSchema,
+      ...this.resolveFieldMeta(description, fieldValue, isAdditional),
       isRequired,
       isAdditional,
-      enumItems,
     };
-    this.form.addControl(meta.key, control);
+    this.form.addControl(meta.trackId, control);
     if (isRequired) {
       this.primaryFields.push(meta);
     } else {
       this.optionalFields.push(meta);
     }
-
-    if (!isRequired && !isAdditional) {
-      this.possibleFieldsToAdd = this.possibleFieldsToAdd.filter((item) => item !== field);
-    }
   }
 
-  private createTemporaryKey(): string {
-    return `temp_${v4()}`;
+  private updatePossibleFieldsToAdd(): void {
+    const usedKeys = new Set([...this.primaryFields, ...this.optionalFields].map((field) => field.key));
+    this.possibleFieldsToAdd = Object.keys(this.schema?.properties ?? {}).filter((key) => !usedKeys.has(key));
   }
 
   private enableDisableForm(isDisabled?: boolean): void {
