@@ -15,9 +15,10 @@ type OnTouch = () => void;
   template: '',
   standalone: false,
 })
-export abstract class DynamicValueBaseComponent<D extends DynamicValueBase<T>, T = ValueType<D>>
-  implements ControlValueAccessor
-{
+export abstract class DynamicValueBaseComponent<
+  D extends DynamicValueBase<T>,
+  T = ValueType<D>,
+> implements ControlValueAccessor {
   @Input() label?: string;
   @Input() placeholder: string = '';
   @Input() tooltip?: string;

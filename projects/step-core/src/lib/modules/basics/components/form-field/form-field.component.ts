@@ -6,6 +6,7 @@ import { filter, map, startWith, switchMap, tap } from 'rxjs';
 
 export type AlignLabelAddon = 'separate' | 'near' | 'fill';
 
+import { FormFieldFocusAddonDirective } from '../../directives/form-field-focus-addon.directive';
 @Component({
   selector: 'step-form-field',
   templateUrl: './form-field.component.html',
@@ -25,6 +26,11 @@ export class FormFieldComponent {
   readonly showRequiredMarker = input<boolean | undefined>(undefined);
 
   protected contentControl = contentChild(NgControl);
+
+  /* @ContentChild(FormFieldFocusAddonDirective) */
+  private formFieldFocusAddon = contentChild(FormFieldFocusAddonDirective);
+
+  protected readonly hasFocusAddon = computed(() => this.formFieldFocusAddon());
 
   protected readonly control = computed(() => {
     const contentControl = this.contentControl()?.control;

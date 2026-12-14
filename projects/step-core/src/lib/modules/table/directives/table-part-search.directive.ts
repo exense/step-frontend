@@ -2,12 +2,14 @@ import { DestroyRef, Directive, forwardRef, inject, input, OnDestroy, OnInit, un
 import { HasFilter } from '../../entities-selection';
 import { TableSearch, TableSearchParams } from '../services/table-search';
 import { TablePersistenceStateService } from '../services/table-persistence-state.service';
+import { ColumnFilterKind, TablePersistenceUrlStateService } from '../services/table-persistence-url-state.service';
 import { SearchData } from '../types/search-data';
 import { BehaviorSubject, map, Observable } from 'rxjs';
 import { FilterCondition } from '../shared/filter-condition';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { SearchValue } from '../shared/search-value';
 import { isValidRegex } from '../../basics/step-basics.module';
+import { TextFilterCondition } from '../shared/text-filter-condition';
 
 const isEmptySearchValue = (value?: SearchValue): boolean => {
   if (value === undefined) {
@@ -40,6 +42,8 @@ export class TablePartSearchDirective implements OnInit, TableSearch, HasFilter,
   private _destroyRef = inject(DestroyRef);
 
   readonly defaultSearch = input<Record<string, SearchValue> | undefined>(undefined);
+
+  private readonly textFilterModes = new Map<string, boolean>();
 
   private searchInternal$ = new BehaviorSubject<SearchData>({
     search: this._tableState.getSearch(),
@@ -125,12 +129,43 @@ export class TablePartSearchDirective implements OnInit, TableSearch, HasFilter,
     if (!searchParams && isEmptySearchValue(search[column]) && isEmptySearchValue(searchCol)) {
       return;
     }
-    search[column] = searchCol;
+    if (searchCol instanceof TextFilterCondition && searchCol.isEmpty()) {
+      delete search[column];
+    } else {
+      search[column] = searchCol;
+    }
     this.searchInternal$.next({ search, resetPagination, isForce, hideProgress, immediateHideProgress });
   }
 
   getSearchValue$(column: string): Observable<SearchValue | undefined> {
     return this.searchInternal$.pipe(map((value) => value.search[column]));
+  }
+
+  connectColumnFilter(column: string, kind: ColumnFilterKind): (() => void) | undefined {
+    const current = this.search;
+    let search = current.search;
+    if (kind === 'array' && search[column] instanceof TextFilterCondition) {
+      search = { ...search };
+      delete search[column];
+    }
+    const urlState = this._tableState;
+    const connection =
+      urlState instanceof TablePersistenceUrlStateService
+        ? urlState.connectColumnFilter(column, kind, search)
+        : undefined;
+    search = connection?.search ?? search;
+    if (search !== current.search) {
+      this.searchInternal$.next({ ...current, search, isForce: true });
+    }
+    return connection?.disconnect;
+  }
+
+  getTextFilterRegex(column: string): boolean | undefined {
+    return this.textFilterModes.get(column);
+  }
+
+  setTextFilterRegex(column: string, regex: boolean): void {
+    this.textFilterModes.set(column, regex);
   }
 
   private setupDefaultSearch(): void {

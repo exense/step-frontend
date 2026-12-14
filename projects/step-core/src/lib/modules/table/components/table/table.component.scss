@@ -15,7 +15,19 @@ step-table {
       width: 100%;
       border-collapse: separate;
 
+      th.step-search-cell {
+        overflow: auto !important;
+
+        &:has(step-input-filter .form-field-focus-addon.has-focus-addon) {
+          overflow: visible !important;
+        }
+      }
+
       thead tr {
+        &:has(> .step-search-cell step-input-filter-regex-switcher) > .step-search-cell {
+          vertical-align: top;
+        }
+
         &:nth-child(1) {
           top: 0;
         }

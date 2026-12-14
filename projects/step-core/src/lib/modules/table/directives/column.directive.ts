@@ -1,4 +1,4 @@
-import { Directive, inject } from '@angular/core';
+import { Directive, inject, untracked } from '@angular/core';
 import { MatColumnDef } from '@angular/material/table';
 import { Observable, of } from 'rxjs';
 import { SearchColDirective } from './search-col.directive';
@@ -33,15 +33,17 @@ export class ColumnDirective {
   }
 
   get columnDefinitions(): MatColumnDef[] {
-    return !this.isCustom ? [this._matColumnDef!].filter((x) => !!x) : this._customColumns!.colDef?.map((x) => x) ?? [];
+    return !this.isCustom
+      ? [this._matColumnDef!].filter((x) => !!x)
+      : (this._customColumns!.colDef?.map((x) => x) ?? []);
   }
 
   get searchColumnDefinitions(): SearchColDirective[] {
     const searchCols = !this.isCustom
       ? [this._searchColumn!].filter((x) => !!x)
-      : this._customColumns!.searchColDef?.map((x) => x) ?? [];
+      : (this._customColumns!.searchColDef?.map((x) => x) ?? []);
 
-    return searchCols.filter((col) => !col.isSearchDisabled);
+    return searchCols.filter((col) => !untracked(col.isSearchDisabled));
   }
 
   get columnInfos(): ColumnInfo[] {

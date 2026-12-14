@@ -12,4 +12,5 @@ export enum FilterConditionType {
   BOOLEAN_ARRAY,
   IN,
   INCLUDES,
+  TEXT,
 }

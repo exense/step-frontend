@@ -1,8 +1,10 @@
-import { ContentChild, Directive, forwardRef, inject, Input } from '@angular/core';
+import { contentChild, Directive, effect, forwardRef, inject, input, untracked } from '@angular/core';
 import { MatColumnDef } from '@angular/material/table';
 import { SearchCellDefDirective } from './search-cell-def.directive';
 import { SearchColBase } from './search-col-base';
 import { SearchColumnAccessor } from '../shared/search-column-accessor';
+import { TablePartDatasourceDirective } from './table-part-datasource.directive';
+import { TablePartSearchDirective } from './table-part-search.directive';
 
 @Directive({
   selector: '[matColumnDef][stepSearchCol]',
@@ -17,14 +19,29 @@ import { SearchColumnAccessor } from '../shared/search-column-accessor';
 })
 export class SearchColDirective extends SearchColBase implements SearchColumnAccessor {
   private _matColumnDef = inject(MatColumnDef, { self: true });
-
-  @Input('stepSearchCol') searchCol?: string;
-  @Input() isSearchDisabled?: boolean;
+  private readonly _tableDatasource = inject(TablePartDatasourceDirective, { optional: true });
+  private readonly _tablePartSearch = inject(TablePartSearchDirective, { optional: true });
+  private readonly searchCellDef = contentChild(SearchCellDefDirective);
+  readonly searchCol = input<string>(undefined, { alias: 'stepSearchCol' });
+  readonly isSearchDisabled = input<boolean>();
 
   get searchColumnName(): string {
-    return this.searchCol || this._matColumnDef.name;
+    return untracked(this.searchCol) || this._matColumnDef.name;
   }
 
-  @ContentChild(SearchCellDefDirective)
-  searchCell?: SearchCellDefDirective;
+  get searchCell(): SearchCellDefDirective | undefined {
+    return this.searchCellDef();
+  }
+
+  private readonly connectDefaultFilter = effect((onCleanup) => {
+    const kind = this._tableDatasource?.getTextFilterKind(this.searchColumnName);
+    const searchDisabled = this.isSearchDisabled();
+    const searchCell = this.searchCell;
+    if (kind && !searchDisabled && !searchCell) {
+      const disconnect = untracked(() => this._tablePartSearch?.connectColumnFilter(this.searchColumnName, kind));
+      if (disconnect) {
+        onCleanup(disconnect);
+      }
+    }
+  });
 }

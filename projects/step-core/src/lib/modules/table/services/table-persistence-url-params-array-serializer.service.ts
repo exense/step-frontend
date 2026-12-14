@@ -1,6 +1,9 @@
-import { FilterCondition, FilterConditionFactoryService, FilterConditionType, SearchValue } from '../table.module';
-import { TablePersistenceUrlParamsSerializerService } from './table-persistence-url-params-serializer.service';
 import { inject, Injectable } from '@angular/core';
+import { FilterCondition } from '../shared/filter-condition';
+import { FilterConditionType } from '../shared/filter-condition-type.enum';
+import { SearchValue } from '../shared/search-value';
+import { FilterConditionFactoryService } from './filter-condition-factory.service';
+import { TablePersistenceUrlParamsSerializerService } from './table-persistence-url-params-serializer.service';
 
 @Injectable({
   providedIn: 'root',

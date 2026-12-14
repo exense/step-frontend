@@ -67,7 +67,7 @@
         data-step-testid="scope-input"
         *stepSearchCellDef
         stepFilterConnect
-        [createConditionFn]="_filterConditionFactory.scopeFilterCondition"
+        [createTextConditionFn]="_filterConditionFactory.scopeFilterCondition"
       />
       <th mat-header-cell *matHeaderCellDef mat-sort-header>
         <step-drag-column-caption>Scope</step-drag-column-caption>
@@ -97,7 +97,7 @@
       <step-input-filter
         *stepSearchCellDef
         stepFilterConnect
-        [createConditionFn]="_filterConditionFactory.dynamicValueFilterCondition"
+        [createTextConditionFn]="_filterConditionFactory.dynamicValueFilterCondition"
       />
       <th mat-header-cell *matHeaderCellDef mat-sort-header>
         <step-drag-column-caption>Value</step-drag-column-caption>

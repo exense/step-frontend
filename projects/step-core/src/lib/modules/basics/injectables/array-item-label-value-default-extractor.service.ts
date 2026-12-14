@@ -5,9 +5,10 @@ import { KeyValue } from '@angular/common';
 @Injectable({
   providedIn: 'root',
 })
-export class ArrayItemLabelValueDefaultExtractorService<T = unknown, V = unknown>
-  implements ArrayItemLabelValueExtractor<T, V>
-{
+export class ArrayItemLabelValueDefaultExtractorService<
+  T = unknown,
+  V = unknown,
+> implements ArrayItemLabelValueExtractor<T, V> {
   getLabel(item: T): string {
     return this.toKeyValue(item).value;
   }

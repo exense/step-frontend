@@ -12,7 +12,6 @@ import { TableDataSource } from '../shared/table-data-source';
 import { TableRemoteDataSource } from '../shared/table-remote-data-source';
 import { TableLocalDataSource } from '../shared/table-local-data-source';
 import { StepDataSource, TableRequestData } from '../../../client/step-client-module';
-import { SearchValue } from '../shared/search-value';
 import { TableFilter } from '../services/table-filter';
 import { EmptyState } from '../shared/empty-state.enum';
 
@@ -141,30 +140,17 @@ export class TablePartDatasourceDirective<T> implements OnDestroy, TableFilter {
       this.calculateCounts$,
     ])
       .pipe(takeUntil(this.dataSourceTerminator$))
-      .subscribe(
-        ([
-          { page, search, isForce, hideProgress, immediateHideProgress },
+      .subscribe(([pageAndSearch, sort, filter, params, staticFilters, calculateCounts]) => {
+        this._tableState.saveState(pageAndSearch.search, pageAndSearch.page, sort);
+        tableDataSource.getTableData({
+          ...pageAndSearch,
+          search: { ...pageAndSearch.search, ...staticFilters },
           sort,
           filter,
           params,
-          staticFilters,
           calculateCounts,
-        ]) => {
-          this._tableState.saveState(search, page, sort);
-          const mergedSearch: Record<string, SearchValue> = { ...search, ...staticFilters };
-          tableDataSource.getTableData({
-            page,
-            sort,
-            isForce,
-            hideProgress,
-            immediateHideProgress,
-            search: mergedSearch,
-            filter,
-            params,
-            calculateCounts,
-          });
-        },
-      );
+        });
+      });
 
     tableDataSource!.forceNavigateToFirstPage$.pipe(takeUntil(this.dataSourceTerminator$)).subscribe(() => {
       this._tablePagination.resetToFirstPage();
@@ -181,6 +167,16 @@ export class TablePartDatasourceDirective<T> implements OnDestroy, TableFilter {
     tableDataSource!.hasNext$.pipe(takeUntil(this.dataSourceTerminator$)).subscribe((hasNext) => {
       this.hasNextInternal.set(hasNext);
     });
+  }
+
+  getTextFilterKind(column: string): 'text' | 'local-text' | undefined {
+    const dataSource = this.dataSource();
+    if (dataSource instanceof TableRemoteDataSource) {
+      return 'text';
+    }
+    return dataSource instanceof TableLocalDataSource && dataSource.supportsTextFilter(column)
+      ? 'local-text'
+      : undefined;
   }
 
   getTableFilterRequest(): TableRequestData | undefined {

@@ -31,7 +31,7 @@ export class ObjectUtilsService {
       }
       const container = res as Record<string, unknown>;
 
-      container[fieldName] = index < pathParts.length - 1 ? container[fieldName] ?? {} : value;
+      container[fieldName] = index < pathParts.length - 1 ? (container[fieldName] ?? {}) : value;
 
       return container[fieldName];
     }, result);

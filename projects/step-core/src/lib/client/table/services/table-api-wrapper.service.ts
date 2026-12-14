@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { TableRequestData } from '../shared/table-request-data';
 import { TableResponseGeneric } from '../shared/table-response-generic';
-import { map, Observable, pipe, tap } from 'rxjs';
+import { catchError, map, Observable, pipe, tap } from 'rxjs';
 import {
   AsyncTasksService,
   AsyncTaskStatusResource,
@@ -13,12 +13,21 @@ import { pollAsyncTask, AsyncTaskStatus } from '../../async-task/async-task.modu
 import { HttpClient } from '@angular/common/http';
 import { FileDownloaderService } from '../../../modules/basics/injectables/file-downloader.service';
 
+import { HttpOverrideResponseInterceptorService } from '../../augmented/services/http-override-response-interceptor.service';
+import { rethrowTableRegexError } from '../shared/table-regex-error';
+
+interface TableQueryOptions {
+  includeGlobalEntities?: boolean;
+  handleRegexErrors?: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class TableApiWrapperService {
   private _httpClient = inject(HttpClient);
   private _tables = inject(TablesService);
+  private readonly _errorOverride = inject(HttpOverrideResponseInterceptorService);
   private _asyncTaskService = inject(AsyncTasksService);
   private _fileDownloader = inject(FileDownloaderService);
 
@@ -45,9 +54,17 @@ export class TableApiWrapperService {
   requestTable<T>(
     tableId: string,
     tableRequest: TableRequestData,
-    includeGlobalEntities = true,
+    options: boolean | TableQueryOptions = true,
   ): Observable<TableResponseGeneric<T>> {
-    return this._tables.request(tableId, includeGlobalEntities, tableRequest) as Observable<TableResponseGeneric<T>>;
+    const { includeGlobalEntities = true, handleRegexErrors } =
+      typeof options === 'boolean' ? { includeGlobalEntities: options } : options;
+    if (handleRegexErrors) {
+      this._errorOverride.overrideInterceptor(catchError(rethrowTableRegexError));
+    }
+    const response$ = this._tables.request(tableId, includeGlobalEntities, tableRequest) as Observable<
+      TableResponseGeneric<T>
+    >;
+    return handleRegexErrors ? response$.pipe(catchError(rethrowTableRegexError)) : response$;
   }
 
   exportTable(tableId: string, tableRequest: TableRequestData, fields: string[]): Observable<AsyncTaskStatus> {

@@ -1,24 +1,17 @@
-import { FilterCondition } from './filter-condition';
+import { TextFilterCondition } from './text-filter-condition';
 import { TableRequestFilter } from '../../../client/step-client-module';
 import { CompareCondition } from '../../basics/types/compare-condition.enum';
 import { FilterConditionType } from './filter-condition-type.enum';
 
-export class ScopeFilterCondition extends FilterCondition<string> {
-  readonly filterConditionType = FilterConditionType.SCOPE;
+export class ScopeFilterCondition extends TextFilterCondition {
+  override readonly filterConditionType = FilterConditionType.SCOPE;
 
-  constructor(searchValue?: string) {
-    super(searchValue);
-  }
-
-  override isEmpty(): boolean {
-    return !this.sourceObject;
-  }
-
-  override toRequestFilterInternal(field: string): Array<TableRequestFilter | undefined> {
-    if (!this.sourceObject) {
+  override toRequestFilterInternal(field: string): TableRequestFilter[] {
+    if (this.isEmpty()) {
       return [];
     }
 
+    const expression = this.searchPattern;
     return [
       {
         collectionFilter: {
@@ -27,13 +20,13 @@ export class ScopeFilterCondition extends FilterCondition<string> {
             {
               type: CompareCondition.REGEX,
               field: 'scope',
-              expression: this.sourceObject,
+              expression,
               caseSensitive: false,
             },
             {
               type: CompareCondition.REGEX,
               field: 'scopeEntity',
-              expression: this.sourceObject,
+              expression,
               caseSensitive: false,
             },
           ],

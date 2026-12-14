@@ -10,8 +10,7 @@ import { AbstractArtefact, ReportNode } from '../../../client/step-client-module
 export abstract class BaseInlineArtefactComponent<
   A extends AbstractArtefact,
   R extends ReportNode = ReportNodeWithArtefact<A>,
-> implements CustomComponent
-{
+> implements CustomComponent {
   private contextInternal = signal<InlineArtefactContext<A, R> | undefined>(undefined);
   protected info = computed(() => this.contextInternal()?.aggregatedInfo);
   protected headerTemplate = computed(() => this.contextInternal()?.headerTemplate);

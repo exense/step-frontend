@@ -35,5 +35,5 @@ export const SCHEDULER_COMMON_EXPORTS = [
   TaskReportPageUrlPipe,
   TaskPerformancePageUrlPipe,
   CrossExecutionPlanUrlPipe,
-  CrossExecutionRepositoryUrlPipe
+  CrossExecutionRepositoryUrlPipe,
 ];
