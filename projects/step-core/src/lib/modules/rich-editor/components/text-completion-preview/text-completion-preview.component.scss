@@ -1,0 +1,28 @@
+@use 'projects/step-core/styles/core-variables' as var;
+
+.form-field-content:has(> step-text-completion-preview) {
+  position: relative;
+}
+
+input.step-completion-preview-active {
+  -webkit-text-fill-color: transparent;
+}
+
+step-text-completion-preview {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+
+  > div {
+    width: 100%;
+    overflow: hidden;
+    white-space: pre;
+  }
+
+  .step-completion-ghost {
+    color: var.$gray-400;
+  }
+}

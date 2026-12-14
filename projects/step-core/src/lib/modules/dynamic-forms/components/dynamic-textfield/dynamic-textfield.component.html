@@ -28,7 +28,7 @@
         <step-icon name="help-circle" [matTooltip]="tooltip" matTooltipPosition="below" />
       </step-label-addon>
     }
-    @if (isNumber) {
+    @if (isNumber()) {
       <input
         type="number"
         [placeholder]="placeholder"
@@ -36,10 +36,10 @@
         (ngModelChange)="onValueChange($event)"
         [disabled]="isDisabled"
         (blur)="onBlur()"
-        [stepAllowChars]="allowedChars"
-        [min]="isNegativeNumberAllowed ? null : 0"
+        [stepAllowChars]="allowedChars()"
+        [min]="isNegativeNumberAllowed() ? null : 0"
       />
-    } @else if (isPassword) {
+    } @else if (isPassword()) {
       <input
         type="password"
         autocomplete="new-password"
@@ -50,16 +50,23 @@
         (blur)="onBlur()"
       />
     } @else {
+      <!-- Keep the native value available for caret events before NgModel applies its deferred update. -->
       <input
+        #plainTrigger="InputDropdownTrigger"
         type="text"
         [placeholder]="placeholder"
+        [value]="value"
         [ngModel]="value"
         (ngModelChange)="onValueChange($event)"
         [disabled]="isDisabled"
         (blur)="onBlur()"
+        [stepInputDropdownTrigger]="plainValueHelpDropdown"
+        [stepInputDropdownDisabled]="isDisabled"
+        [stepTextCompletion]="completionSource()"
+        [stepTextCompletionEnabled]="plainTrigger.isOpen()"
       />
     }
-    @if (!isNumber) {
+    @if (!isNumber()) {
       <step-suffix class="button-suffix">
         <button
           type="button"
@@ -77,7 +84,7 @@
       <button
         type="button"
         mat-stroked-button
-        matTooltip="Use a dynamic expression to set this attribute"
+        [matTooltip]="_toggleTooltip"
         matTooltipPosition="below"
         (click)="toggleDynamicExpression(true)"
         [disabled]="isDisabled"
@@ -86,4 +93,16 @@
       </button>
     </step-suffix>
   </step-form-field>
+  <step-input-dropdown #plainValueHelpDropdown>
+    @if (!isNumber() && !isPassword()) {
+      @if (plainCompletion(); as inputCompletion) {
+        @if (inputCompletion.completion.suggestions().length || inputCompletion.completion.unknownProperties()) {
+          <step-text-completions [completion]="inputCompletion.completion" />
+        }
+      }
+      <step-input-dropdown-help>
+        <step-help-message [help]="_plainValueHelp" />
+      </step-input-dropdown-help>
+    }
+  </step-input-dropdown>
 }

@@ -1,0 +1,30 @@
+@let state = completion();
+@let suggestions = state.suggestions();
+@if (suggestions.length) {
+  <ul [id]="state.listId" role="listbox" aria-label="Value suggestions">
+    @for (suggestion of suggestions; track suggestion.expression) {
+      <li
+        role="option"
+        [id]="state.listId + '-' + $index"
+        [attr.aria-selected]="$index === state.activeIndex()"
+        (mousedown)="$event.preventDefault()"
+        (click)="state.select(suggestion)"
+        (keydown.enter)="state.select(suggestion)"
+        tabindex="-1"
+      >
+        <span
+          ><span>{{ suggestion.expression }}</span>
+          @if (state.source()?.autoContinue && suggestion.expandable) {
+            <span aria-hidden="true">{{ suggestion.indexable ? '[]' : '.' }}</span>
+          }
+        </span>
+        @if (suggestion.returnType) {
+          <span class="step-completion-type">{{ ' ' + suggestion.returnType }}</span>
+        }
+      </li>
+    }
+  </ul>
+}
+@if (state.unknownProperties()) {
+  <p class="step-completion-properties-hint">No known properties here. Enter a property name.</p>
+}

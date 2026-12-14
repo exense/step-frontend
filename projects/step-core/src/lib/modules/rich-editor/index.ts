@@ -10,6 +10,9 @@ export * from './components/rich-editor-change-status/rich-editor-change-status.
 export * from './injectables/rich-editor-dialog.service';
 export * from './types/ace-mode.enum';
 export * from './types/rich-editor-change-status.enum';
+export * from './types/text-completion';
+export * from './directives/text-completion.directive';
+export * from './components/text-completions/text-completions.component';
 
 export const RICH_EDITOR_EXPORTS = [
   RichEditorComponent,
