@@ -107,10 +107,14 @@
 </div>
 
 <div class="table-container">
+  @if (dataRequest.failed() || compareRequest.failed()) {
+    <div role="status">Unable to load {{ item().name }}.</div>
+  }
   <step-table
+    [hidden]="dataRequest.failed() || compareRequest.failed()"
     [dataSource]="tableDataSource"
     [noResultsPlaceholder]="'No data'"
-    [inProgress]="isLoading() && showLoadingSpinnerWhileLoading()"
+    [inProgress]="(dataRequest.loading() || compareRequest.loading()) && showLoadingSpinnerWhileLoading()"
     matSort
     class="ts-table"
     [visibleColumns]="visibleColumnsIds"

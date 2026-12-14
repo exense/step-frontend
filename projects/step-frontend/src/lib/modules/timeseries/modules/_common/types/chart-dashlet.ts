@@ -1,3 +1,4 @@
+import { DashletRequest, DashletRequestDetails } from './dashlet-request';
 import { Observable } from 'rxjs';
 import { DashboardItem } from '@exense/step-core';
 import { TimeSeriesContext } from './time-series/time-series-context';
@@ -8,6 +9,19 @@ import { OQLBuilder } from './oql-builder';
 import { TsFilteringSettings } from './filter/ts-filtering-settings';
 
 export abstract class ChartDashlet {
+  protected readonly dataRequest = new DashletRequest();
+
+  protected requestDetails(context: TimeSeriesContext = this.getContext()): DashletRequestDetails {
+    const item = this.getItem();
+    return {
+      widget: item.name,
+      metric: item.metricKey,
+      range: context.getSelectedTimeRange(),
+      resolution: item.type === 'TABLE' ? '1 bucket' : context.getChartsResolution() || 'auto',
+      operation: 'POST time-series/buckets/with-fallback',
+    };
+  }
+
   /**
    * @param customContext - allows a custom context to be used while preparing the filters. Useful for tables when compare context should be used.
    * @protected
