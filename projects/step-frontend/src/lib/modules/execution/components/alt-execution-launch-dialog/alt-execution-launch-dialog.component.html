@@ -49,7 +49,10 @@
 </ng-template>
 
 <ng-template #launchBody>
-  <div step-modal-window-body [attr.inert]="loading() || screenTemplateLoading() ? '' : null">
+  <div
+    step-modal-window-body
+    [attr.inert]="loading() || (!parametersInitialized() && screenTemplateLoading()) ? '' : null"
+  >
     @for (item of bodyDashlets; track item.id) {
       <step-dashlet [itemKey]="item.template" [context]="dashletContext" />
     }

@@ -1,7 +1,5 @@
-//@ts-ignore
-import uPlot = require('uplot');
-import { Options } from 'uplot';
-import { inject, Injectable } from '@angular/core';
+import { Injectable } from '@angular/core';
+import type uPlot from 'uplot';
 import { TooltipContextData } from './tooltip-context-data';
 import { TSChartSeries } from '../types/ts-chart-series';
 import { TimeSeriesChartComponent } from '../components/time-series-chart/time-series-chart.component';
@@ -12,39 +10,28 @@ export class CustomTooltipPlugin {
    * Execution link can also be displayed in the tooltip. Settings and metadata have to be configured for these links.
    */
   createPlugin(ref: TimeSeriesChartComponent): uPlot.Plugin {
-    let chart: uPlot;
     let over: HTMLDivElement;
     let cursorIsOnChartArea = false; // will be changed by onmouseleave and onmouseenter events
     let tooltipActive = false;
 
-    const hideTooltip = () => {
+    const hideTooltip = (): void => {
       if (tooltipActive) {
         tooltipActive = false;
         ref.tooltipEvents.emit({ type: 'HIDE' });
       }
     };
 
-    const chartIsLocked = () => {
-      //@ts-ignore access the lock state directly in the library
-      return chart.cursor._lock;
-    };
+    const chartIsLocked = (chart: uPlot): boolean => !!(chart.cursor as uPlot.Cursor & { _lock?: boolean })._lock;
 
     return {
-      opts: (self: uPlot, opts: Options) => {
-        // here we can override the charts settings
-        return opts;
-      },
       hooks: {
         init: (u: uPlot) => {
-          chart = u;
           over = u.over;
 
           // since the charts are synchronized, the events are called in each chart, so we don't know if we're
           // hovering on one or on the other, so the following events keep track of the active chart.
           over.onclick = () => {
-            // @ts-ignore this is how we access the lock state directly in uPlot library
-            const lockState = u.cursor._lock;
-            ref.lockState.set(lockState);
+            ref.lockState.set(chartIsLocked(u));
           };
 
           over.onmouseenter = () => {
@@ -54,17 +41,19 @@ export class CustomTooltipPlugin {
 
           over.onmouseleave = () => {
             cursorIsOnChartArea = false;
-            if (!chartIsLocked()) {
+            if (!chartIsLocked(u)) {
               hideTooltip();
             }
           };
         },
-        destroy: (u: uPlot) => {},
-        setSize: (u: uPlot) => {},
+        destroy: () => {
+          hideTooltip();
+          ref.lockState.set(false);
+        },
         // this event is called on mouse move, and it manipulates the display
         setCursor: (u: uPlot) => {
           // this is called for all linked charts
-          if (chartIsLocked()) {
+          if (!u.over.isConnected || chartIsLocked(u)) {
             return;
           }
           if (!cursorIsOnChartArea) {

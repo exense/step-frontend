@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   Component,
   ComponentRef,
+  inject,
   Input,
   OnChanges,
   SimpleChanges,
@@ -9,7 +10,7 @@ import {
   ViewChild,
   ViewContainerRef,
 } from '@angular/core';
-import { CustomComponent } from '../../shared/custom-component';
+import { CustomComponent, IS_PRINTING } from '../../shared/custom-component';
 
 @Component({
   selector: 'step-custom-item-render',
@@ -18,19 +19,28 @@ import { CustomComponent } from '../../shared/custom-component';
   standalone: false,
 })
 export class CustomItemRenderComponent implements OnChanges, AfterViewInit {
+  /* eslint-disable @angular-eslint/prefer-signals -- Keep the exported renderer's mutable inputs and view container API. */
   @Input() component?: Type<CustomComponent>;
   @Input() context?: any;
   @Input() artefactId?: string;
 
+  // eslint-disable-next-line step-lint/component-public-fields -- Preserve the public view container.
   @ViewChild('container', { read: ViewContainerRef }) container!: ViewContainerRef;
+  /* eslint-enable @angular-eslint/prefer-signals */
 
+  private readonly _isPrinting = inject(IS_PRINTING, { optional: true });
   private componentRef?: ComponentRef<CustomComponent>;
 
+  // eslint-disable-next-line step-lint/component-public-fields -- BaseItemComponent forwards this accessor.
   get componentInstance(): CustomComponent | undefined {
     return this.componentRef?.instance;
   }
 
   ngAfterViewInit(): void {
+    if (this._isPrinting?.()) {
+      this.render(this.component);
+      return;
+    }
     // Rendering synchronously in `ngAfterViewInit` hook may cause `ExpressionChangedAfterItHasBeenCheckedError`
     // for some components. `queueMicrotask` invoke render asynchronously
     queueMicrotask(() => this.render(this.component));

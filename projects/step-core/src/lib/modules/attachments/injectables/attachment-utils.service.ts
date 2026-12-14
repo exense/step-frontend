@@ -15,7 +15,7 @@ export class AttachmentUtilsService {
   private _streamingResourceService = inject(AugmentedStreamingResourcesService);
   private _fileTypeUtils = inject(FileTypeUtilsService);
 
-  determineAttachmentType(attachment?: AttachmentMeta): AttachmentType {
+  determineAttachmentType(attachment?: AttachmentMeta, options?: { forDialog?: boolean }): AttachmentType {
     if (!attachment) {
       return AttachmentType.SKIPPED;
     }
@@ -25,7 +25,15 @@ export class AttachmentUtilsService {
     }
 
     const typeCategory = this._fileTypeUtils.checkTypeCategory(attachment.mimeType);
-    let result = this.determineAttachmentTypes(typeCategory, attachment.mimeType);
+    const result = this.determineAttachmentTypes(typeCategory, attachment.mimeType);
+
+    if (
+      options?.forDialog &&
+      attachment.type === STREAMING_ATTACHMENT_META &&
+      (attachment as StreamingAttachmentMeta).status === 'COMPLETED'
+    ) {
+      return result ?? this.determineAttachmentTypeByExtension(attachment.name);
+    }
 
     if (attachment.type === STREAMING_ATTACHMENT_META && !this.hasLines(attachment)) {
       const streamingAttachmentMeta = attachment as StreamingAttachmentMeta;
@@ -50,19 +58,7 @@ export class AttachmentUtilsService {
       return result;
     }
 
-    // Type is unknown and definitely not a streaming text.
-    // Make an attempt to determine attachment type by the extension
-    const nameParts = (attachment.name ?? '').split('.');
-    const extension = nameParts[nameParts.length - 1];
-
-    const typeInfo = this._fileTypeUtils.findByExtension(extension);
-    result = this.determineAttachmentTypes(typeInfo?.category, typeInfo?.mimeType);
-    if (result !== undefined) {
-      return result;
-    }
-
-    // Type hasn't been determined by mimeType or extension
-    return AttachmentType.DEFAULT;
+    return this.determineAttachmentTypeByExtension(attachment.name);
   }
 
   determineAttachmentTypeIcon(attachmentType: AttachmentType): string {
@@ -139,5 +135,11 @@ export class AttachmentUtilsService {
   private hasLines(meta: AttachmentMeta): boolean {
     const streamingMeta = meta as StreamingAttachmentMeta;
     return streamingMeta.currentNumberOfLines !== undefined && streamingMeta.currentNumberOfLines !== null;
+  }
+
+  private determineAttachmentTypeByExtension(name?: string): AttachmentType {
+    const extension = name?.split('.').pop();
+    const typeInfo = this._fileTypeUtils.findByExtension(extension);
+    return this.determineAttachmentTypes(typeInfo?.category, typeInfo?.mimeType) ?? AttachmentType.DEFAULT;
   }
 }

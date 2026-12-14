@@ -29,6 +29,7 @@ export class SplitAreaComponent implements AfterViewInit, OnDestroy {
 
   readonly sizeUpdateDebounce = input(300);
   readonly sizeType = input<SplitAreaSizeType>('pixel');
+  readonly initialSize = input<string>();
   readonly sizeInput = input<number | undefined>(undefined, { alias: 'size' });
   readonly isFixedInput = input(false, { alias: 'isFixedInput' });
 
@@ -119,7 +120,7 @@ export class SplitAreaComponent implements AfterViewInit, OnDestroy {
 
       default:
         this.setFlex({
-          flexBasis: `${size ?? this.width}px`,
+          flexBasis: size === undefined ? (this.initialSize() ?? `${this.width}px`) : `${size}px`,
         });
         break;
     }
