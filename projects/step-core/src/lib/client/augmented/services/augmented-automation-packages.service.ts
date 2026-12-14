@@ -59,6 +59,10 @@ export const AUTOMATION_PACKAGE_SCOPED_TABLE_PARAMS_TYPE = 'step.core.table.Auto
 
 export type AutomationPackageTableParameters = TableParameters & {
   includeDependencies: boolean;
+  /**
+   * The automation package whose dependencies are shown, ignored with includeDependencies
+   */
+  automationPackageId?: string;
 };
 
 @Injectable({
@@ -72,10 +76,11 @@ export class AugmentedAutomationPackagesService
   /**
    * The table parameters showing the automation package dependencies too. Without them, the table hides them
    */
-  static readonly INCLUDING_DEPENDENCIES_TABLE_PARAMS: TableParameters = Object.freeze<AutomationPackageTableParameters>({
-    type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
-    includeDependencies: true,
-  });
+  static readonly INCLUDING_DEPENDENCIES_TABLE_PARAMS: TableParameters =
+    Object.freeze<AutomationPackageTableParameters>({
+      type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+      includeDependencies: true,
+    });
 
   private _http = inject(HttpClient);
   private _tableRest = inject(TableApiWrapperService);

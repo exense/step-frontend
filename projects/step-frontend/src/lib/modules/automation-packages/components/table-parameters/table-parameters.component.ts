@@ -8,12 +8,19 @@ import {
   TablePersistenceStateService,
 } from '@exense/step-core';
 import { ParameterModule } from '../../../parameter/parameter.module';
+import { AutomationPackageDependencyLinkComponent } from '../automation-package-dependency-link/automation-package-dependency-link.component';
+import { AutomationPackageDependenciesToggleComponent } from '../automation-package-dependencies-toggle/automation-package-dependencies-toggle.component';
 import { AutomationPackageEntitiesScopeService } from '../../injectables/automation-package-entities-scope.service';
 import { StepCommonModule } from '../../../_common/step-common.module';
 
 @Component({
   selector: 'step-table-parameters',
-  imports: [StepCommonModule, ParameterModule],
+  imports: [
+    AutomationPackageDependenciesToggleComponent,
+    AutomationPackageDependencyLinkComponent,
+    StepCommonModule,
+    ParameterModule,
+  ],
   templateUrl: './table-parameters.component.html',
   styleUrl: './table-parameters.component.scss',
   providers: [

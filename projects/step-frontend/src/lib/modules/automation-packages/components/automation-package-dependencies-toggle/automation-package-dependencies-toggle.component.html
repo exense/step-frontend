@@ -1,0 +1,13 @@
+@if (_scope; as scope) {
+  @if (scope.dependencyIds().length) {
+    <mat-slide-toggle
+      data-step-testid="show-dependency-entities-toggle"
+      color="primary"
+      [checked]="scope.showDependencies()"
+      (change)="scope.showDependencies.set($event.checked)"
+      matTooltip="Show the entities of the dependencies of this automation package too"
+    >
+      Show dependencies
+    </mat-slide-toggle>
+  }
+}

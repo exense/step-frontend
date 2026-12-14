@@ -141,6 +141,11 @@ export class TableComponent<T>
 
   readonly trackBy = input<TrackByFunction<T>>((index) => index);
 
+  /**
+   * CSS class added to the row of an item, e.g. to tint particular rows
+   */
+  readonly rowClass = input<(row: T) => string | undefined>();
+
   private usedColumns = new Set<string>();
 
   private readonly isTableReadyToRenderColumns = signal(false);

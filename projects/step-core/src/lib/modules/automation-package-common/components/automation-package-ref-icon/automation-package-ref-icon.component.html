@@ -1,8 +1,8 @@
 @if (automationPackage(); as automationPackage) {
-  @if (automationPackage.dependencyInfo; as dependencyInfo) {
+  @if (automationPackage.dependencyInfo) {
     <step-icon
-      name="automation"
-      matTooltip="This entity is part of the automation package dependency: {{ automationPackage.attributes?.['name'] }} ({{ dependencyInfo.packageReference }})"
+      name="package"
+      matTooltip="This entity is part of the dependency: {{ automationPackage.attributes?.['name'] }}"
       (click)="openPackageList(automationPackage)"
     />
   } @else {

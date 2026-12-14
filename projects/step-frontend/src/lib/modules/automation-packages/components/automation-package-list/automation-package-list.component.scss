@@ -7,6 +7,43 @@
 
 .header {
   @include core.table-header;
+  align-items: center;
+}
+
+// The rows are rendered by the table component
+:host ::ng-deep tr.dependency-row {
+  background-color: var.$gray-50;
+}
+
+.dependency-badge {
+  padding: 0 0.6rem;
+  border: 1px solid var.$gray-300;
+  border-radius: 1rem;
+  font-size: 1.1rem;
+  line-height: 1.8rem;
+  color: var.$gray-500;
+}
+
+.relations-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.relation-chip {
+  padding: 0 0.8rem;
+  border: 1px solid var.$gray-300;
+  border-radius: 1rem;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var.$gray-100;
+  }
 }
 
 .cell-actions {
@@ -36,9 +73,4 @@ step-icon.maven {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.dependency-cell {
-  display: flex;
-  flex-direction: column;
 }

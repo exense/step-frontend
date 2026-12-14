@@ -1,0 +1,9 @@
+@if (dependency(); as dependency) {
+  <a
+    href="#"
+    matTooltip="Show the entities of this automation package dependency in this window"
+    (click)="open(); (false)"
+  >
+    {{ dependency.attributes?.['name'] }}
+  </a>
+}

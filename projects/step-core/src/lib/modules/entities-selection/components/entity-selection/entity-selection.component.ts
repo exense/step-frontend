@@ -16,6 +16,11 @@ export class EntitySelectionComponent<KEY, ENTITY> {
 
   readonly entity = input<ENTITY | undefined>(undefined);
 
+  protected readonly isDisabled = computed(() => {
+    const entity = this.entity();
+    return !!entity && !!this._selectionState && !this._selectionState.isSelectable(entity);
+  });
+
   protected readonly isSelected = computed(() => {
     const keys = this._selectionState?.selectedKeys?.();
     const entity = this.entity();

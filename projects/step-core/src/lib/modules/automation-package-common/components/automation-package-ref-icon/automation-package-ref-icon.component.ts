@@ -38,14 +38,14 @@ export class AutomationPackageRefIconComponent<T extends AutomationPackageChildE
   protected readonly automationPackage = toSignal(this.automationPackage$, { initialValue: undefined });
 
   protected openPackageList(automationPackage?: AutomationPackage): void {
-    const automationPackageFileName = automationPackage?.customFields?.['automationPackageFileName'];
-    if (!automationPackageFileName) {
+    const automationPackageName = automationPackage?.attributes?.['name'];
+    if (!automationPackageName) {
       return;
     }
     // The list hides the automation package dependencies unless asked to show them
     const showDependencies = automationPackage?.dependencyInfo ? true : undefined;
     this._router.navigate(['automation-package', 'list'], {
-      queryParams: { automationPackageFileName, showDependencies },
+      queryParams: { automationPackageName, showDependencies },
     });
   }
 }

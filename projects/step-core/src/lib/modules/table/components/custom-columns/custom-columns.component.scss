@@ -16,6 +16,12 @@ step-icon {
   }
 }
 
+.cell-with-suffix {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
 .col-description {
   z-index: 3;
 }

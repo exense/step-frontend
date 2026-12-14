@@ -1,23 +1,28 @@
 <step-modal-window [title]="title()">
   <div step-modal-window-body>
-    <div class="entities-header">
-      <step-tabs
-        [tabs]="tabs()"
-        [shrink]="true"
-        [activeTabId]="selectedTab()"
-        (activeTabIdChange)="selectedTab.set($event)"
-      />
-      @if (_scope.dependencyIds().length && !selectedRelation()) {
-        <mat-slide-toggle
-          color="primary"
-          [checked]="_scope.showDependencies()"
-          (change)="_scope.showDependencies.set($event.checked)"
-          matTooltip="Show the entities of the dependencies of this automation package too"
+    @if (previousPackages().length) {
+      <nav class="entities-breadcrumb" data-step-testid="automation-package-entities-breadcrumb">
+        <button
+          type="button"
+          mat-icon-button
+          matTooltip="Back to {{ previousPackages()[previousPackages().length - 1].name }}"
+          (click)="goBackTo(previousPackages().length - 1)"
         >
-          Show dependencies
-        </mat-slide-toggle>
-      }
-    </div>
+          <step-icon name="arrow-left" />
+        </button>
+        @for (visit of previousPackages(); track visit; let index = $index) {
+          <a href="#" (click)="goBackTo(index); (false)">{{ visit.name }}</a>
+          <step-icon class="breadcrumb-separator" name="chevron-right" />
+        }
+        <span class="breadcrumb-current">{{ _scope.automationPackage()?.attributes?.['name'] }}</span>
+      </nav>
+    }
+    <step-tabs
+      [tabs]="tabs()"
+      [shrink]="true"
+      [activeTabId]="selectedTab()"
+      (activeTabIdChange)="selectedTab.set($event)"
+    />
     <div class="tab-content">
       @if (_scope.automationPackageId(); as automationPackageId) {
         @if (selectedRelation(); as relation) {
@@ -31,8 +36,5 @@
         }
       }
     </div>
-  </div>
-  <div step-modal-window-buttons>
-    <button type="button" mat-stroked-button mat-dialog-close>Cancel</button>
   </div>
 </step-modal-window>

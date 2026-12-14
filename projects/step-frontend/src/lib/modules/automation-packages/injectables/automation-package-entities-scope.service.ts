@@ -6,7 +6,7 @@ import {
   AutomationPackage,
   TableParameters,
 } from '@exense/step-core';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, Observable, of, Subject, switchMap } from 'rxjs';
 
 export type AutomationPackageScopedTableParameters = TableParameters & {
   automationPackageId: string;
@@ -36,6 +36,33 @@ export class AutomationPackageEntitiesScopeService {
     const automationPackage = this.automationPackage();
     return automationPackage?.automationPackageDependencyIds ?? [];
   });
+
+  /**
+   * The dependencies of the automation package the user can read, to show which one an entity comes from
+   */
+  readonly dependencies = toSignal(
+    toObservable(this.automationPackage).pipe(
+      switchMap((automationPackage) =>
+        automationPackage?.id && automationPackage.automationPackageDependencyIds?.length
+          ? this._automationPackagesApi
+              .getAutomationPackageDependencies(automationPackage.id)
+              .pipe(catchError(() => of([] as AutomationPackage[])))
+          : of([] as AutomationPackage[]),
+      ),
+    ),
+    { initialValue: [] as AutomationPackage[] },
+  );
+
+  private readonly openRequests = new Subject<AutomationPackage>();
+
+  /**
+   * The automation packages the entity tables ask the dialog to show instead
+   */
+  readonly openRequest$: Observable<AutomationPackage> = this.openRequests.asObservable();
+
+  requestOpen(automationPackage: AutomationPackage): void {
+    this.openRequests.next(automationPackage);
+  }
 
   /**
    * The automation packages whose entities are shown

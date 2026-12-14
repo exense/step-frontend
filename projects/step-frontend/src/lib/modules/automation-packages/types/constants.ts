@@ -5,6 +5,7 @@ export const REGEX_EDITOR = /\/automation-package\/list\/upload\/(?:\d|\w){24}/;
 export const AP_LABEL_ENTITY = 'Automation Package';
 export const LABEL_MENU = 'Automation Packages';
 export const AP_ICON = 'automation';
+export const AP_DEPENDENCY_ICON = 'package';
 export const AP_RESOURCE_LIBRARY_ENTITY_ID = 'automationPackageLibrary';
 export const AP_RESOURCE_LIBRARY_LABEL_ENTITY = "Automation Package's Library";
 export const AP_RESOURCE_ICON = 'file-attachment-03';

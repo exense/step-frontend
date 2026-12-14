@@ -49,6 +49,9 @@ export class PlanFunctionListComponent {
     this.dataSource.reload({ immediateHideProgress: true });
   });
 
+  // Within an automation package, the panel also lists the entities of its dependencies
+  protected readonly automationPackageId = this._planEditorService.automationPackageId;
+
   protected readonly activatableEntitiesTableParams = computed(() =>
     createActivatableEntitiesTableParams({
       bindings: this._planEditorService.targetExecutionParameters(),

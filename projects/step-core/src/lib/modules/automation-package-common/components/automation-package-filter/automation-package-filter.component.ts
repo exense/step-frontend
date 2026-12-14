@@ -3,6 +3,7 @@ import {
   ElementRef,
   forwardRef,
   inject,
+  input,
   OnDestroy,
   OnInit,
   untracked,
@@ -66,6 +67,11 @@ export class AutomationPackageFilterComponent
   private _entityAutomationPackageService = inject(EntityAutomationPackageService);
   private _auth = inject(AuthService);
 
+  /**
+   * The automation package whose dependencies can be selected too, for tables showing their entities
+   */
+  readonly dependenciesOf = input<string | undefined>(undefined);
+
   protected selectedIds: string[] = [];
   protected tooltipText$: Observable<string> = of(DEFAULT_TOOLTIP);
 
@@ -113,6 +119,7 @@ export class AutomationPackageFilterComponent
 
     this.popoverStreamsTerminator$ = new Subject<void>();
 
+    component.dependenciesOf.set(this.dependenciesOf());
     component.select(this.filterControl.value as string[]);
     component.selected$.pipe(takeUntil(this.popoverStreamsTerminator$)).subscribe((selectedIds) => {
       if (this.compareArrays<string>(this.selectedIds, selectedIds) === false) {

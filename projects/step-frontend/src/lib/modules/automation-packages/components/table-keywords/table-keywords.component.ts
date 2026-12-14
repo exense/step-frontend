@@ -7,12 +7,14 @@ import {
   tablePersistenceConfigProvider,
   TablePersistenceStateService,
 } from '@exense/step-core';
+import { AutomationPackageDependencyLinkComponent } from '../automation-package-dependency-link/automation-package-dependency-link.component';
+import { AutomationPackageDependenciesToggleComponent } from '../automation-package-dependencies-toggle/automation-package-dependencies-toggle.component';
 import { AutomationPackageEntitiesScopeService } from '../../injectables/automation-package-entities-scope.service';
 import { StepCommonModule } from '../../../_common/step-common.module';
 
 @Component({
   selector: 'step-table-keywords',
-  imports: [StepCommonModule],
+  imports: [AutomationPackageDependenciesToggleComponent, AutomationPackageDependencyLinkComponent, StepCommonModule],
   templateUrl: './table-keywords.component.html',
   styleUrl: './table-keywords.component.scss',
   providers: [

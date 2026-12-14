@@ -1,20 +1,37 @@
 @if (automationPackages(); as automationPackages) {
-  <div class="relation-list">
-    @for (automationPackage of automationPackages; track automationPackage.id) {
-      <div class="relation-row">
-        <a href="#" (click)="openAutomationPackage.emit(automationPackage); (false)">
-          {{ automationPackage.attributes?.['name'] }}
-        </a>
-        <span class="relation-source">
-          {{ automationPackage.dependencyInfo?.packageReference ?? automationPackage.versionName }}
-        </span>
-      </div>
-    } @empty {
-      @if (relation() === 'dependencies') {
-        <span>This automation package has no dependency you can read.</span>
-      } @else {
-        <span>No automation package you can read uses this dependency.</span>
-      }
-    }
-  </div>
+  @if (automationPackages.length) {
+    <table class="relation-table">
+      <thead>
+        <tr>
+          <th>Automation package</th>
+          <th>Package</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (automationPackage of automationPackages; track automationPackage.id) {
+          <tr>
+            <td>
+              <a
+                href="#"
+                matTooltip="Show the entities of this automation package in this window"
+                (click)="openAutomationPackage.emit(automationPackage); (false)"
+              >
+                {{ automationPackage.attributes?.['name'] }}
+              </a>
+            </td>
+            <td>
+              {{
+                automationPackage.dependencyInfo?.packageReference ??
+                  automationPackage.customFields?.['automationPackageFileName']
+              }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else if (relation() === 'dependencies') {
+    <span>This automation package has no dependency you can read.</span>
+  } @else {
+    <span>No automation package you can read uses this dependency.</span>
+  }
 }

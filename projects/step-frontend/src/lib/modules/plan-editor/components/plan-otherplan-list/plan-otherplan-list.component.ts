@@ -51,6 +51,9 @@ export class PlanOtherplanListComponent {
   private readonly selectionList = viewChild('selectionList', { read: SelectionList<string, Plan> });
 
   protected readonly currentPlanId = computed(() => this._planEditorService.plan().id);
+  // Within an automation package, the panel also lists the entities of its dependencies
+  protected readonly automationPackageId = this._planEditorService.automationPackageId;
+
   protected readonly activatableEntitiesTableParams = computed(() =>
     createActivatableEntitiesTableParams({
       bindings: this._planEditorService.targetExecutionParameters(),

@@ -3,6 +3,7 @@ import {
   EDITOR_PATH,
   AP_ENTITY_ID,
   AP_ICON,
+  AP_DEPENDENCY_ICON,
   AP_LABEL_ENTITY,
   LABEL_MENU,
   AP_LIST_PATH,
@@ -17,11 +18,13 @@ import {
 import {
   AugmentedAutomationPackagesService,
   AugmentedResourcesService,
+  AutomationPackage,
   AutomationPackageEntityTableRegistryService,
   AuthService,
   checkEntityGuardFactory,
   dialogRoute,
   EntityRegistry,
+  EntityTypeResolver,
   InfoBannerService,
   MultipleProjectsService,
   SimpleOutletComponent,
@@ -45,6 +48,14 @@ const registerEntities = (): void => {
   const _entityRegistry = inject(EntityRegistry);
   _entityRegistry.register(AP_ENTITY_ID, AP_LABEL_ENTITY, { icon: AP_ICON });
   _entityRegistry.register(AP_RESOURCE_LIBRARY_ENTITY_ID, AP_RESOURCE_LIBRARY_LABEL_ENTITY, { icon: AP_RESOURCE_ICON });
+
+  // The automation package dependencies get their own icon
+  inject(EntityTypeResolver).registerResolver((entity, entityType) => {
+    if (entityType?.type === AP_ENTITY_ID && (entity as AutomationPackage).dependencyInfo) {
+      return { icon: AP_DEPENDENCY_ICON, tooltip: 'Automation package dependency' };
+    }
+    return undefined;
+  });
 };
 
 const registerRoutes = (): void => {
@@ -110,6 +121,7 @@ const registerRoutes = (): void => {
               dialogComponent: AutomationPackageEntitiesDialogComponent,
               resolve: {
                 automationPackageId: (route: ActivatedRouteSnapshot) => route.params['id'],
+                initialTab: (route: ActivatedRouteSnapshot) => route.queryParams['tab'],
               },
             },
             {

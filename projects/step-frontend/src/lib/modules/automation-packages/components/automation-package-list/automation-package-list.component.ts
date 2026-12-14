@@ -31,7 +31,11 @@ import { ExecutionModule } from '../../../execution/execution.module';
       entityTableRemoteId: AugmentedAutomationPackagesService.AUTOMATION_PACKAGE_TABLE_ID,
     }),
     tablePersistenceConfigProvider('automationPackagesList', STORE_ALL),
-    ...entitySelectionStateProvider<string, AutomationPackage>('id'),
+    // The automation package dependencies are managed through the packages declaring them: no bulk operation
+    ...entitySelectionStateProvider<string, AutomationPackage>(
+      'id',
+      (automationPackage) => !automationPackage.dependencyInfo,
+    ),
     {
       provide: DialogParentService,
       useExisting: forwardRef(() => AutomationPackageListComponent),
@@ -59,15 +63,19 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
     includeDependencies: this.showDependencies(),
   }));
 
-  private automationPackageFileName?: string;
+  protected readonly dependencyRowClass = (automationPackage: AutomationPackage): string | undefined =>
+    automationPackage.dependencyInfo ? 'dependency-row' : undefined;
+
+  private automationPackageName?: string;
 
   private readonly table = viewChild('table', { read: TableComponent<AutomationPackage> });
 
   private effectTableChange = effect(() => {
     const table = this.table();
-    if (table && this.automationPackageFileName) {
-      table?.onSearch('fileName', this.automationPackageFileName);
-      this.automationPackageFileName = undefined;
+    if (table && this.automationPackageName) {
+      // An exact match, shown in the search field of the name column, which can reset it
+      table?.onSearch('name', this.automationPackageName, false);
+      this.automationPackageName = undefined;
     }
   });
 
@@ -78,8 +86,8 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
   }
 
   ngOnInit(): void {
-    this.getAutomationPackageFileFilter().subscribe(({ automationPackageFileName, showDependencies }) => {
-      this.automationPackageFileName = automationPackageFileName;
+    this.getAutomationPackageNameFilter().subscribe(({ automationPackageName, showDependencies }) => {
+      this.automationPackageName = automationPackageName;
       this.showDependencies.set(showDependencies);
       this.isReady = true;
     });
@@ -97,8 +105,8 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
     this._actions.editAutomationPackage(automationPackage);
   }
 
-  protected showEntities(automationPackage: AutomationPackage): void {
-    this._actions.showAutomationPackageEntities(automationPackage);
+  protected showEntities(automationPackage: AutomationPackage, tab?: string): void {
+    this._actions.showAutomationPackageEntities(automationPackage, tab);
   }
 
   protected deletePackage(automationPackage: AutomationPackage): void {
@@ -121,23 +129,23 @@ export class AutomationPackageListComponent implements OnInit, DialogParentServi
     this._router.navigate(['..', 'libraries'], { relativeTo: this._activatedRoute });
   }
 
-  private getAutomationPackageFileFilter(): Observable<{
-    automationPackageFileName?: string;
+  private getAutomationPackageNameFilter(): Observable<{
+    automationPackageName?: string;
     showDependencies: boolean;
   }> {
     const queryParams = this._activatedRoute.snapshot.queryParams;
-    const automationPackageFileName = queryParams?.['automationPackageFileName'];
+    const automationPackageName = queryParams?.['automationPackageName'];
     const showDependencies = queryParams?.['showDependencies'] === 'true';
-    if (!automationPackageFileName) {
+    if (!automationPackageName) {
       return of({ showDependencies });
     }
     return fromPromise(
       this._router.navigate([], {
-        queryParams: { automationPackageFileName: undefined, showDependencies: undefined },
+        queryParams: { automationPackageName: undefined, showDependencies: undefined },
         queryParamsHandling: 'merge',
         relativeTo: this._activatedRoute,
       }),
-    ).pipe(map(() => ({ automationPackageFileName, showDependencies })));
+    ).pipe(map(() => ({ automationPackageName, showDependencies })));
   }
 
   protected readonly DateFormat = DateFormat;

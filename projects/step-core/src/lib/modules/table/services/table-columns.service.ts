@@ -68,7 +68,9 @@ export class TableColumnsService implements Reloadable, OnDestroy {
         {} as Record<string, ColumnInfo>,
       );
 
-    const mainColumnsDefinitions = contentColumns.filter((col) => !col.isActionColumn);
+    const mainColumnsDefinitions = contentColumns.filter((col) => !col.isActionColumn && !col.isTrailingColumn);
+
+    const trailingColumnsDefinitions = contentColumns.filter((col) => !col.isActionColumn && col.isTrailingColumn);
 
     const actionColumnsDefinitions = contentColumns.filter((col) => col.isActionColumn);
 
@@ -81,6 +83,13 @@ export class TableColumnsService implements Reloadable, OnDestroy {
     );
 
     columnSettingList = [...columnSettingList, ...remoteColumns];
+
+    // By default only: the saved settings keep the position the user gives them
+    const trailingColumns = trailingColumnsDefinitions
+      .reduce((res, col) => [...res, ...col.columnDefinitions], [] as MatColumnDef[])
+      .map((col, i) => this.createStandardColumnSettings(col, columnSettingList.length + i, infoDictionary));
+
+    columnSettingList = [...columnSettingList, ...trailingColumns];
 
     const actionsColumns = actionColumnsDefinitions
       .reduce((res, col) => [...res, ...col.columnDefinitions], [] as MatColumnDef[])

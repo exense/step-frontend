@@ -57,7 +57,10 @@ export class AutomationPackagesActionsService {
     this._router.navigateByUrl(url);
   }
 
-  showAutomationPackageEntities(automationPackage: AutomationPackage): void {
-    this._router.navigateByUrl(`${ROOT_URL}/entities/${automationPackage.id}`);
+  /**
+   * @param tab the tab to open first, e.g. the dependencies of the automation package
+   */
+  showAutomationPackageEntities(automationPackage: AutomationPackage, tab?: string): void {
+    this._router.navigate([ROOT_URL, 'entities', automationPackage.id], { queryParams: { tab } });
   }
 }

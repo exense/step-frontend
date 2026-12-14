@@ -1,5 +1,10 @@
-import { AfterViewInit, Component, EventEmitter, inject } from '@angular/core';
-import { AugmentedAutomationPackagesService, AutomationPackage } from '../../../../client/step-client-module';
+import { AfterViewInit, Component, computed, EventEmitter, inject, signal } from '@angular/core';
+import {
+  AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+  AugmentedAutomationPackagesService,
+  AutomationPackage,
+  AutomationPackageTableParameters,
+} from '../../../../client/step-client-module';
 import { entitySelectionStateProvider, EntitySelectionStateUpdatable } from '../../../entities-selection';
 import {
   tablePersistenceConfigProvider,
@@ -34,6 +39,19 @@ export class AutomationPackageFilterPopoverComponent implements AfterViewInit {
   readonly selected$ = toObservable(this._selectionState.selectedKeys).pipe(map((selected) => Array.from(selected)));
 
   readonly cleared = new EventEmitter<void>();
+
+  /**
+   * The automation package whose dependencies are listed too, for tables showing their entities
+   */
+  readonly dependenciesOf = signal<string | undefined>(undefined);
+
+  protected readonly tableParams = computed<AutomationPackageTableParameters | undefined>(() => {
+    const automationPackageId = this.dependenciesOf();
+    if (!automationPackageId) {
+      return undefined;
+    }
+    return { type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE, includeDependencies: false, automationPackageId };
+  });
 
   private preselectedIds?: string[];
   private isInitialised = false;
