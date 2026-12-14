@@ -270,7 +270,7 @@ export class TimeSeriesChartUtilsService {
           primaryAxes.displayType === 'STACKED_BAR'
             ? { y: { range: (_: any, _min: number, max: number) => [0, max] as [number, number] } }
             : undefined,
-        cursor: this.createCursor(primaryAxes, secondaryAxes),
+        cursor: { drag: { dist: 5 }, ...this.createCursor(primaryAxes, secondaryAxes) },
         truncated: response.truncated,
       })),
     );
