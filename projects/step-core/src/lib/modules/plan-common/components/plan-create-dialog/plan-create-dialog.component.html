@@ -22,7 +22,7 @@
       </step-form-field>
     } @else {
       <step-form-field>
-        <step-rich-editor [syntaxMode]="AceMode.YAML" name="yaml" [(ngModel)]="yamlPlan" />
+        <step-rich-editor [syntaxMode]="AceMode.YAML" [lineEndingToggle]="true" name="yaml" [(ngModel)]="yamlPlan" />
       </step-form-field>
     }
   </div>

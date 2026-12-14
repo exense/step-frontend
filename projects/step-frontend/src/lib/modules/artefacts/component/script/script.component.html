@@ -4,6 +4,7 @@
     <step-rich-editor
       [(ngModel)]="context.artefact!.script"
       [disabled]="context.readonly"
+      [lineEndingToggle]="true"
       name="script"
       [syntaxMode]="AceMode.GROOVY"
     />

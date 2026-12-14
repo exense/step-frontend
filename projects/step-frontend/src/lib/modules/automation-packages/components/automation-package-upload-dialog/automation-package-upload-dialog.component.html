@@ -70,7 +70,12 @@
                   <step-icon name="maven"></step-icon>
                 </button>
               </step-label-addon>
-              <step-rich-editor #apSnippetEditor [syntaxMode]="AceMode.XML" formControlName="apMavenSnippet" />
+              <step-rich-editor
+                #apSnippetEditor
+                [syntaxMode]="AceMode.XML"
+                [lineEndingToggle]="true"
+                formControlName="apMavenSnippet"
+              />
             </step-form-field>
           }
           @default {}
@@ -126,6 +131,7 @@
                 <step-rich-editor
                   #librarySnippetEditor
                   [syntaxMode]="AceMode.XML"
+                  [lineEndingToggle]="true"
                   formControlName="libraryMavenSnippet"
                 />
               </step-form-field>

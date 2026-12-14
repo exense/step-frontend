@@ -9,6 +9,7 @@ export * from './components/rich-editor-settings-bar/rich-editor-settings-bar.co
 export * from './components/rich-editor-change-status/rich-editor-change-status.component';
 export * from './injectables/rich-editor-dialog.service';
 export * from './types/ace-mode.enum';
+export * from './types/line-ending.enum';
 export * from './types/rich-editor-change-status.enum';
 
 export const RICH_EDITOR_EXPORTS = [

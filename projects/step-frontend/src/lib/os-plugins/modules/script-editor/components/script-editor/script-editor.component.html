@@ -27,7 +27,12 @@
   </mat-card-header>
   <mat-card-content>
     @if (syntaxMode(); as mode) {
-      <step-rich-editor [(ngModel)]="keywordScript" [disabled]="!('kw-write' | hasRight | async)" [syntaxMode]="mode" />
+      <step-rich-editor
+        [(ngModel)]="keywordScript"
+        [lineEndingToggle]="true"
+        [disabled]="!('kw-write' | hasRight | async)"
+        [syntaxMode]="mode"
+      />
     }
   </mat-card-content>
 </mat-card>
