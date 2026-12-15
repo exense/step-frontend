@@ -1,0 +1,23 @@
+{
+  "/rest": {
+    "target": "http://localhost:8083",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/rtm": {
+    "target": "http://localhost:8083",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/doc": {
+    "target": "http://localhost:8083",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/ws": {
+    "target": "http://localhost:8083",
+    "secure": false,
+    "changeOrigin": true,
+    "ws": true
+  }
+}
