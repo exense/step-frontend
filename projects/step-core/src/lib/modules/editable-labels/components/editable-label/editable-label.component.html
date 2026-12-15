@@ -10,17 +10,30 @@
   }
   @case (State.EDITABLE) {
     <step-form-field>
-      <input
-        #input
-        type="text"
-        class="border-primary max-width-100"
-        matInput
-        dynamicInputWidth
-        [text]="value"
-        [ngModel]="value"
-        (ngModelChange)="onValueChange($event)"
-        (blur)="onBlur()"
-      />
+      @if (multiline()) {
+        <textarea
+          #editor
+          rows="2"
+          class="border-primary"
+          matInput
+          [ngModel]="value"
+          (ngModelChange)="onValueChange($event)"
+          (keydown.enter)="$event.stopPropagation()"
+          (blur)="onBlur()"
+        ></textarea>
+      } @else {
+        <input
+          #editor
+          type="text"
+          class="border-primary max-width-100"
+          matInput
+          dynamicInputWidth
+          [text]="value"
+          [ngModel]="value"
+          (ngModelChange)="onValueChange($event)"
+          (blur)="onBlur()"
+        />
+      }
     </step-form-field>
     <step-editable-actions (cancel)="onCancel()" (apply)="onApply()" />
   }
