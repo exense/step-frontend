@@ -24,7 +24,8 @@ Run `npm run start:ide:local` to serve the Studio frontend on `http://localhost:
 the Studio backend on port 8083.
 
 A Studio started without a bundled UI uses these development ports. A central Step instance uses other ports
-(backend 8080, grid 8081, frontend 4201), so both can run at the same time. A Studio with a bundled UI picks a free port.
+(backend 8080, grid 8081, frontend 4201), so both can run at the same time. A Studio with a bundled UI uses port 8080,
+or a free port if 8080 is taken.
 
 ## Build Step
 

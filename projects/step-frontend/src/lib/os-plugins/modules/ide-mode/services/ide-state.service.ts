@@ -152,7 +152,7 @@ export class IdeStateService implements IdeStateStrategy {
     if (!automationPackage) {
       return;
     }
-    this._accessHistory.addToHistory(automationPackage);
+    this._accessHistory.refresh();
     if (!this.isHomeRoute()) {
       void this._router.navigateByUrl(this._defaultPage(true));
     }

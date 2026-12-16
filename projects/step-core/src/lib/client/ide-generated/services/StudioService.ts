@@ -68,6 +68,17 @@ export class StudioService {
   }
 
   /**
+   * @returns Array<AutomationPackageDescriptor> the automation packages opened recently, the last one first
+   * @throws ApiError
+   */
+  public getRecentAps(): Observable<Array<AutomationPackageDescriptor>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/local/studio/ap/recent',
+    });
+  }
+
+  /**
    * @returns RemoteDefaults default response
    * @throws ApiError
    */

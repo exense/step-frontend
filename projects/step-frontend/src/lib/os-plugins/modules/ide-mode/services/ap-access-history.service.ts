@@ -1,56 +1,31 @@
-import { effect, inject, Injectable, signal } from '@angular/core';
-import { ApStorageService } from './ap-storage.service';
-import { AutomationPackageDescriptor } from '@exense/step-core';
+import { inject, Injectable, signal } from '@angular/core';
+import { AutomationPackageDescriptor, StudioService } from '@exense/step-core';
+import { catchError, of } from 'rxjs';
 
-const LIMIT = 10;
-
+/**
+ * The automation packages opened recently. The Studio backend keeps them in a file, as the storage of the browser
+ * depends on the port of the Studio.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class ApAccessHistoryService {
-  private _apStorage = inject(ApStorageService);
+  private _studioApi = inject(StudioService);
 
-  private readonly historyInternal = signal(this.getHistory());
+  private readonly historyInternal = signal<AutomationPackageDescriptor[]>([]);
   readonly history = this.historyInternal.asReadonly();
 
-  private effectHistoryChange = effect(() => {
-    const history = this.history();
-    this.saveHistory(history);
-  });
-
-  addToHistory(automationPackage: AutomationPackageDescriptor): void {
-    this.historyInternal.update((history) => {
-      const sameDirectoryIndex = history.findIndex((item) => item.directory === automationPackage.directory);
-      if (sameDirectoryIndex !== -1) {
-        history.splice(sameDirectoryIndex, 1);
-      }
-      history = [automationPackage, ...history];
-      if (history.length > LIMIT) {
-        history = history.slice(0, LIMIT);
-      }
-      return history;
-    });
+  constructor() {
+    this.refresh();
   }
 
-  private saveHistory(history: AutomationPackageDescriptor[]): void {
-    const json = JSON.stringify(history);
-    this._apStorage.setItem('history', json);
-  }
-
-  private getHistory(): AutomationPackageDescriptor[] {
-    let result: AutomationPackageDescriptor[] = [];
-    const historyJson = this._apStorage.getItem('history');
-
-    if (!historyJson) {
-      return result;
-    }
-
-    try {
-      result = JSON.parse(historyJson) as AutomationPackageDescriptor[];
-    } catch (e) {
-      console.log(e);
-    }
-
-    return result;
+  /**
+   * Reloads the history, e.g. after an automation package has been opened: the backend records it
+   */
+  refresh(): void {
+    this._studioApi
+      .getRecentAps()
+      .pipe(catchError(() => of([] as AutomationPackageDescriptor[])))
+      .subscribe((history) => this.historyInternal.set(history ?? []));
   }
 }
