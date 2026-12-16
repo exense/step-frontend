@@ -4,8 +4,10 @@ import {
   AugmentedAutomationPackagesService,
   AutomationPackage,
   AutomationPackageTableParameters,
+  TableParameters,
 } from '../../../../client/step-client-module';
 import { entitySelectionStateProvider, EntitySelectionStateUpdatable } from '../../../entities-selection';
+import { IDE_MODE } from '../../../basics/step-basics.module';
 import {
   tablePersistenceConfigProvider,
   tableColumnsConfigProvider,
@@ -45,12 +47,22 @@ export class AutomationPackageFilterPopoverComponent implements AfterViewInit {
    */
   readonly dependenciesOf = signal<string | undefined>(undefined);
 
-  protected readonly tableParams = computed<AutomationPackageTableParameters | undefined>(() => {
+  // In Step Studio, the automation packages are the dependencies of the open package, which has no id
+  private _isIdeMode = inject(IDE_MODE);
+
+  protected readonly tableParams = computed<TableParameters | undefined>(() => {
     const automationPackageId = this.dependenciesOf();
-    if (!automationPackageId) {
+    if (automationPackageId) {
+      return {
+        type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+        includeDependencies: false,
+        automationPackageId,
+      } as AutomationPackageTableParameters;
+    } else if (this._isIdeMode) {
+      return AugmentedAutomationPackagesService.INCLUDING_DEPENDENCIES_TABLE_PARAMS;
+    } else {
       return undefined;
     }
-    return { type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE, includeDependencies: false, automationPackageId };
   });
 
   private preselectedIds?: string[];
