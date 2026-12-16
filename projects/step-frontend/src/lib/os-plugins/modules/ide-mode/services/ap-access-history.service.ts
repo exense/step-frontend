@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { AutomationPackageDescriptor, StudioService } from '@exense/step-core';
+import { AutomationPackageDescriptor, IDE_MODE, StudioService } from '@exense/step-core';
 import { catchError, of } from 'rxjs';
 
 /**
@@ -16,7 +16,10 @@ export class ApAccessHistoryService {
   readonly history = this.historyInternal.asReadonly();
 
   constructor() {
-    this.refresh();
+    // The service is created on a controller too, which has no Studio services
+    if (inject(IDE_MODE)) {
+      this.refresh();
+    }
   }
 
   /**

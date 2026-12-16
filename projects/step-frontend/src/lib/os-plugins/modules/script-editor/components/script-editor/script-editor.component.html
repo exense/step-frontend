@@ -6,7 +6,7 @@
     <section class="editor-buttons" [stepEntityRef]="$any(keyword())">
       <step-rich-editor-change-status
         [changeStatus]="changeStatus()"
-        [showSaveBtn]="!!('kw-write' | hasRight | async)"
+        [showSaveBtn]="!readOnlyReason() && !!('kw-write' | hasRight | async)"
         saveBtnTooltip="Save this keyword"
         (save)="save()"
       />
@@ -26,8 +26,15 @@
     </section>
   </mat-card-header>
   <mat-card-content>
+    @if (readOnlyReason(); as reason) {
+      <step-alert type="info" data-step-testid="script-editor-read-only-alert">{{ reason }}</step-alert>
+    }
     @if (syntaxMode(); as mode) {
-      <step-rich-editor [(ngModel)]="keywordScript" [disabled]="!('kw-write' | hasRight | async)" [syntaxMode]="mode" />
+      <step-rich-editor
+        [(ngModel)]="keywordScript"
+        [disabled]="!!readOnlyReason() || !('kw-write' | hasRight | async)"
+        [syntaxMode]="mode"
+      />
     }
   </mat-card-content>
 </mat-card>

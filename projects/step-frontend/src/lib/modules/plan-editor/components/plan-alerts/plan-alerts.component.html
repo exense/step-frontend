@@ -1,5 +1,5 @@
-@if (readOnlyFields(); as fields) {
-  <step-alert type="info">{{ fields['readOnlyReason'] || 'This plan is read-only.' }}</step-alert>
+@if (readOnlyReason(); as reason) {
+  <step-alert type="info">{{ reason }}</step-alert>
 }
 @for (alert of _planAlerts; track alert.id) {
   <step-dashlet [itemKey]="alert.template" [context]="planContext()" />
