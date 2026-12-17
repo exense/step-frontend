@@ -3,7 +3,7 @@
 </ng-container>
 <div *ngIf="node.measures">
   <div class="section-header2 node-link">
-    <a href="#" (click)="hideMeasures = !hideMeasures; (false)">Measurments ({{ node.measures.length }})</a>
+    <a href="#" (click)="hideMeasures = !hideMeasures; (false)">Measurements ({{ node.measures.length }})</a>
   </div>
   <div *ngIf="!hideMeasures" class="node-detail-text">
     <step-table [dataSource]="measuresDataSource" matSort>

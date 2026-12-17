@@ -158,7 +158,7 @@ export class DataSourceFieldsService {
 
   private createJsonArrayFields(dataSource: DataSourceConf, withIcon?: boolean): Observable<ArtefactInlineItemSource> {
     const itemType = withIcon ? ItemType.CONFIGURATION : undefined;
-    return of([{ label: 'json', value: dataSource.json, itemType }]);
+    return of([{ label: 'JSON', value: dataSource.json, itemType }]);
   }
 
   private extractJsonArraySearchFields(dataSource: DataSourceConf): DynamicSimpleValue[] {
@@ -167,7 +167,7 @@ export class DataSourceFieldsService {
 
   private createJsonFields(dataSource: DataSourceConf, withIcon?: boolean): Observable<ArtefactInlineItemSource> {
     const itemType = withIcon ? ItemType.CONFIGURATION : undefined;
-    return of([{ label: 'json string', value: dataSource.json, itemType }]);
+    return of([{ label: 'JSON string', value: dataSource.json, itemType }]);
   }
 
   private extractJsonSearchFields(dataSource: DataSourceConf): DynamicSimpleValue[] {

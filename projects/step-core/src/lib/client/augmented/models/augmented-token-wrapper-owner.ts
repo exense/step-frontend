@@ -2,7 +2,7 @@ import { TokenWrapperOwner } from '../../generated';
 
 export type AugmentedTokenWrapperOwner = TokenWrapperOwner & {
   executionDescription: string;
-  exeuctionId: string;
+  executionId: string;
   ipAddress: string;
   username: string;
 };

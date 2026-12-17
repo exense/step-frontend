@@ -102,7 +102,7 @@
           name="serviceAccountKey"
         />
         <step-dynamic-textfield
-          label="File Id"
+          label="File ID"
           [(ngModel)]="context.artefact!.dataSource!.fileId"
           [disabled]="context.readonly"
           name="fileId"
@@ -130,7 +130,7 @@
           name="end"
         />
         <step-dynamic-textfield
-          label="Inc"
+          label="Increment"
           [isNumber]="true"
           [(ngModel)]="context.artefact!.dataSource!.inc"
           [disabled]="context.readonly"
@@ -139,7 +139,7 @@
       }
       @case (DataSourceType.JSON_ARRAY) {
         <step-dynamic-textfield
-          label="Json"
+          label="JSON"
           [(ngModel)]="context.artefact!.dataSource!.json"
           [disabled]="context.readonly"
           name="json"
@@ -148,7 +148,7 @@
       }
       @case (DataSourceType.JSON) {
         <step-dynamic-textfield
-          label="Json string"
+          label="JSON string"
           [(ngModel)]="context.artefact!.dataSource!.json"
           [disabled]="context.readonly"
           [predefinedRichEditorMode]="AceMode.JSON"

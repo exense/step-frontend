@@ -23,7 +23,7 @@ export class ThreadGroupReportDetailsComponent extends BaseReportDetailsComponen
     return this._artefactInlineUtils.convert([
       { label: 'threads', value: artefact.users, itemType: ItemType.CONFIGURATION },
       { label: 'pacing', value: artefact.pacing, timeValueUnit: 'ms', itemType: ItemType.CONFIGURATION },
-      { label: 'ram up', value: artefact.rampup, timeValueUnit: 'ms', itemType: ItemType.CONFIGURATION },
+      { label: 'ram-up.', value: artefact.rampup, timeValueUnit: 'ms', itemType: ItemType.CONFIGURATION },
       { label: 'pack', value: artefact.pack, itemType: ItemType.CONFIGURATION },
       { label: 'start offset', value: artefact.startOffset, timeValueUnit: 'ms', itemType: ItemType.CONFIGURATION },
       { label: 'iterations', value: artefact.iterations, itemType: ItemType.CONFIGURATION },

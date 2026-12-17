@@ -43,9 +43,9 @@ export class AssertComponent extends BaseArtefactComponent<AssertArtefact> imple
     createOperatorTypeEntry(OperatorType.ENDS_WITH, 'ends with'),
     createOperatorTypeEntry(OperatorType.MATCHES, 'matches'),
     createOperatorTypeEntry(OperatorType.LESS_THAN, 'less than'),
-    createOperatorTypeEntry(OperatorType.LESS_THAN_OR_EQUALS, 'less than or equals'),
+    createOperatorTypeEntry(OperatorType.LESS_THAN_OR_EQUALS, 'less than or equal to'),
     createOperatorTypeEntry(OperatorType.GREATER_THAN, 'greater than'),
-    createOperatorTypeEntry(OperatorType.GREATER_THAN_OR_EQUALS, 'greater than or equals'),
+    createOperatorTypeEntry(OperatorType.GREATER_THAN_OR_EQUALS, 'greater than or equal to'),
     createOperatorTypeEntry(OperatorType.IS_NULL, 'is null'),
   ];
 

@@ -26,7 +26,7 @@ export class AddSchemaFieldDialogComponent implements OnInit {
   protected readonly errorsDictionary: Record<string, string> = {
     invalidNumber: 'Field should contain a valid numer',
     invalidBoolean: 'Field should contain "true" or "false" value',
-    json: 'Filed should contain a valid json object',
+    json: 'Filed should contain a valid JSON object',
     invalidComaSplitArray: 'Field should be a coma split array',
   };
 

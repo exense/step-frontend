@@ -14,7 +14,7 @@ export class YamlPlanEditorModule {
 
     _panTypeRegistry.register(
       'step.plans.parser.yaml.editor.YamlEditorPlan',
-      'Yaml Plan Editor',
+      'YAML Plan Editor',
       YamlPlanEditorComponent,
     );
      */
