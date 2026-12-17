@@ -1,0 +1,66 @@
+@use 'projects/step-core/styles/core-variables' as var;
+
+step-studio-dependency-dialog {
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  step-form-field .form-field-content > input {
+    min-width: 0;
+  }
+
+  step-alert {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  button.maven step-icon {
+    stroke: none !important;
+    fill: var(--step-text-color, var.$blue-700) !important;
+  }
+
+  button.maven.active {
+    position: absolute;
+    right: 2.4rem;
+    margin-top: -2rem;
+    min-width: 0;
+    width: 3rem;
+    height: 3rem;
+    background: var(--step-accent-color, var.$blue-600);
+
+    step-icon {
+      fill: white !important;
+    }
+  }
+
+  // The snippet editors stay short to keep the dialog compact. The library is optional and gets less room
+  step-rich-editor.package-snippet {
+    min-height: 12rem;
+  }
+
+  step-rich-editor.library-snippet {
+    min-height: 7rem;
+  }
+
+  .hint {
+    margin: 0 0 0.8rem;
+    color: var.$gray-500;
+  }
+
+  .error {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    margin: 0;
+    color: var.$red-650;
+    overflow-wrap: anywhere;
+
+    step-icon {
+      flex-shrink: 0;
+    }
+  }
+}

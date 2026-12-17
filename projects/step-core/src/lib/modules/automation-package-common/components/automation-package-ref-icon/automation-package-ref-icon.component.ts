@@ -7,6 +7,8 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../auth';
 import { AutomationPackagePermission } from '../../types/automation-package-permission.enum';
+import { STUDIO_DEPENDENCIES_ROUTE, STUDIO_DEPENDENCY_NAME_QUERY_PARAM } from '../../types/studio-dependencies-route';
+import { IDE_MODE } from '../../../basics/step-basics.module';
 
 @Component({
   selector: 'step-automation-package-ref-icon',
@@ -18,6 +20,7 @@ export class AutomationPackageRefIconComponent<T extends AutomationPackageChildE
   private _router = inject(Router);
   private _entityAutomationPackageService = inject(EntityAutomationPackageService);
   private _auth = inject(AuthService);
+  private _isIdeMode = inject(IDE_MODE);
 
   readonly entity = input<T | undefined>();
 
@@ -40,6 +43,13 @@ export class AutomationPackageRefIconComponent<T extends AutomationPackageChildE
   protected openPackageList(automationPackage?: AutomationPackage): void {
     const automationPackageName = automationPackage?.attributes?.['name'];
     if (!automationPackageName) {
+      return;
+    }
+    // In Step Studio, the automation packages of the entities are the dependencies of the open package
+    if (this._isIdeMode) {
+      this._router.navigate([STUDIO_DEPENDENCIES_ROUTE], {
+        queryParams: { [STUDIO_DEPENDENCY_NAME_QUERY_PARAM]: automationPackageName },
+      });
       return;
     }
     // The list hides the automation package dependencies unless asked to show them

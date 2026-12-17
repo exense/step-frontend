@@ -68,3 +68,4 @@ export * from './components/automation-package-search/automation-package-search.
 export * from './components/automation-package-ref-icon/automation-package-ref-icon.component';
 export * from './components/automation-package-filter/automation-package-filter.component';
 export * from './types/automation-package-permission.enum';
+export * from './types/studio-dependencies-route';
