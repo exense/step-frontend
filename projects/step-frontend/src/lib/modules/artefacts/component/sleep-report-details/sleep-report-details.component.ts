@@ -36,7 +36,7 @@ export class SleepReportDetailsComponent extends BaseReportDetailsComponent<Repo
         timeValueUnit: unit.value as TimeUnitDictKey,
         itemType: ItemType.CONFIGURATION,
       },
-      { label: 'releaseToken', value: releaseTokens, itemType: ItemType.CONFIGURATION },
+      { label: 'release token', value: releaseTokens, itemType: ItemType.CONFIGURATION },
     ]);
   });
 }

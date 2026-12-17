@@ -1,3 +1,3 @@
 import { InjectionToken } from '@angular/core';
 
-export const EXECUTION_ID = new InjectionToken<() => string>('Execution Id');
+export const EXECUTION_ID = new InjectionToken<() => string>('Execution ID');
