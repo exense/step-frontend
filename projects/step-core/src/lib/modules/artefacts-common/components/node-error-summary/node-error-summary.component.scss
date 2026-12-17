@@ -3,12 +3,12 @@
   min-width: 0;
 }
 
-.test-case-error-list {
+.node-error-list {
   display: grid;
   gap: 1rem;
 }
 
-.test-case-error {
+.node-error {
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr);
   gap: 0.8rem;

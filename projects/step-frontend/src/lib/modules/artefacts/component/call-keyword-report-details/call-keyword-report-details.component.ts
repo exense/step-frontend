@@ -1,11 +1,9 @@
 import { Component, computed, effect, inject, untracked, DOCUMENT } from '@angular/core';
 import {
   APP_HOST,
-  AugmentedControllerService,
   BaseReportDetailsComponent,
   DateFormat,
   Measure,
-  ReportNode,
   TableDataSource,
   TableLocalDataSource,
   TableRemoteDataSourceFactoryService,
@@ -14,7 +12,7 @@ import { KeywordReportNode } from '../../types/keyword.report-node';
 
 import { HttpClient } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, of, switchMap } from 'rxjs';
 import { AltExecutionStateService } from '../../../execution/services/alt-execution-state.service';
 
 interface MetricSample {
@@ -37,7 +35,6 @@ interface MetricSample {
   standalone: false,
 })
 export class CallKeywordReportDetailsComponent extends BaseReportDetailsComponent<KeywordReportNode> {
-  private _controllerService = inject(AugmentedControllerService);
   private _altExecutionState = inject(AltExecutionStateService, { optional: true });
   private _dataSourceFactory = inject(TableRemoteDataSourceFactoryService);
   private _http = inject(HttpClient);
@@ -79,18 +76,6 @@ export class CallKeywordReportDetailsComponent extends BaseReportDetailsComponen
     } catch (e) {}
     return result;
   });
-
-  private failedChildren$ = toObservable(this.node).pipe(
-    switchMap((node) => {
-      if (!node || node.status !== 'FAILED') {
-        return of(undefined);
-      }
-      return this._controllerService.getReportNodesWithErrors(node.id!).pipe(catchError(() => of(undefined)));
-    }),
-    map((children: ReportNode[] | undefined) => children ?? []),
-  );
-
-  protected readonly failedChildren = toSignal(this.failedChildren$, { initialValue: [] });
 
   /**
    * Extract nodeId, to prevent unnecessary dataSource recreation

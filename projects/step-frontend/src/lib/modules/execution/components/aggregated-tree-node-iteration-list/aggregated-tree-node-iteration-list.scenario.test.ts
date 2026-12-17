@@ -15,7 +15,7 @@ import { AltExecutionReportSettingsService } from '../../services/alt-execution-
 import { AltExecutionStateService } from '../../services/alt-execution-state.service';
 import { AggregatedReportViewTreeStateContextService } from '../../services/aggregated-report-view-tree-state.service';
 import { AggregatedTreeNode, AggregatedTreeNodeType } from '../../shared/aggregated-tree-node';
-import { TestCaseErrorsComponent } from '../test-case-errors/test-case-errors.component';
+import { NodeErrorSummaryComponent } from '@exense/step-core';
 import { AggregatedTreeNodeIterationListComponent } from './aggregated-tree-node-iteration-list.component';
 
 describe('Repeated test case error summary', () => {
@@ -36,7 +36,7 @@ describe('Repeated test case error summary', () => {
     const refreshedNode = signal(node);
     const editText = jest.fn(() => of(undefined));
     TestBed.configureTestingModule({
-      imports: [CommonModule, TestCaseErrorsComponent],
+      imports: [CommonModule, NodeErrorSummaryComponent],
       declarations: [AggregatedTreeNodeIterationListComponent, ReportNodeDurationPipe],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
@@ -69,7 +69,7 @@ describe('Repeated test case error summary', () => {
     tick(200);
     fixture.detectChanges();
 
-    const summary = fixture.debugElement.query(By.directive(TestCaseErrorsComponent));
+    const summary = fixture.debugElement.query(By.directive(NodeErrorSummaryComponent));
     expect(summary).not.toBeNull();
     expect(summary.nativeElement.querySelectorAll('.error-message')).toHaveLength(2);
     expect(summary.nativeElement.textContent).toContain('(3x)');
@@ -90,6 +90,7 @@ describe('Repeated test case error summary', () => {
     fixture.componentRef.setInput('node', {
       ...node,
       id: 'another-case',
+      originalArtefact: { _class: 'CallKeyword' },
       countByErrorMessage: {},
       countByChildrenErrorMessage: { 'Sibling-only failure': 200 },
     });
@@ -110,7 +111,7 @@ describe('Repeated test case error summary', () => {
     fixture.detectChanges();
     tick(200);
     fixture.detectChanges();
-    expect(fixture.debugElement.query(By.directive(TestCaseErrorsComponent))).toBeNull();
+    expect(fixture.debugElement.query(By.directive(NodeErrorSummaryComponent))).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Iterations');
     fixture.destroy();
   }));

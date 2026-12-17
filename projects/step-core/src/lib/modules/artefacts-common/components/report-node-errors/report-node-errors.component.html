@@ -1,0 +1,15 @@
+@if (response().errors.length || response().loading || response().failed) {
+  <step-node-error-summary
+    [errors]="errors()"
+    [page]="page()"
+    [hasMore]="hasMore()"
+    [loading]="response().loading"
+    [failed]="response().failed"
+    (pageChange)="page.set($event)"
+  />
+} @else if (errorWithoutMessage()) {
+  <section class="data-container">
+    <div class="container-title">Errors</div>
+    <step-report-details-error [node]="node()" />
+  </section>
+}

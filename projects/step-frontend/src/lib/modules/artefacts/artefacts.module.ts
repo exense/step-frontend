@@ -1,3 +1,4 @@
+import { ReportNodeErrorsComponent } from '@exense/step-core';
 import { inject, NgModule } from '@angular/core';
 import { StepCommonModule } from '../_common/step-common.module';
 import { ArtefactService, DynamicSimpleValue, DynamicValuesUtilsService } from '@exense/step-core';
@@ -192,7 +193,7 @@ import { AssertPerformanceArtefact } from './types/assert-performance.artefact';
     AssertPerformanceReportDetailsComponent,
     ReportDetailsSectionsComponent,
   ],
-  imports: [StepCommonModule, ReportNodesModule],
+  imports: [StepCommonModule, ReportNodesModule, ReportNodeErrorsComponent],
   exports: [
     EchoComponent,
     EchoInlineComponent,

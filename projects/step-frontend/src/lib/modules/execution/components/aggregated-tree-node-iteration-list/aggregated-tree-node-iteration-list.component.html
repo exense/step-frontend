@@ -1,6 +1,6 @@
 <step-alt-report-node-performance [node]="currentAggregatedNode()" [statusFilter]="statusFilter()" />
 @if (errorSummary().length) {
-  <step-test-case-errors
+  <step-node-error-summary
     class="iteration-errors"
     [errors]="visibleErrors()"
     [page]="errorPage()"

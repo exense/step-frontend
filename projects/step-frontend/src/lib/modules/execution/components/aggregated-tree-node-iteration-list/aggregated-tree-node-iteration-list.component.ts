@@ -1,3 +1,4 @@
+import { summarizeNodeErrors } from '@exense/step-core';
 import {
   AfterViewInit,
   Component,
@@ -45,7 +46,7 @@ import { AltExecutionReportSettingsService } from '../../services/alt-execution-
 import { hasAltExecutionReportDetail } from '../../shared/alt-execution-report-details';
 import { AltAggregatedNodeDetailsDirective } from '../../directives/alt-aggregated-node-details.directive';
 import { AggregatedReportViewTreeStateContextService } from '../../services/aggregated-report-view-tree-state.service';
-import { TEST_CASE_ERRORS_PAGE_SIZE, TestCaseError } from '../test-case-errors/test-case-errors.component';
+import { NODE_ERROR_PAGE_SIZE, NodeErrorSummaryItem } from '@exense/step-core';
 
 const PAGE_SIZE = 25;
 const PAGE_SIZE_OPTIONS = [PAGE_SIZE, 50, 100, 250];
@@ -156,34 +157,22 @@ export class AggregatedTreeNodeIterationListComponent implements AfterViewInit, 
     return treeState.findNodeById(node.id) ?? node;
   });
 
-  protected readonly errorSummary = computed<TestCaseError[]>(() => {
+  protected readonly errorSummary = computed<NodeErrorSummaryItem[]>(() => {
     const node = this.currentAggregatedNode();
-    if (node.originalArtefact?._class !== 'TestCase') {
-      return [];
-    }
-    const counts = new Map<string, number>();
-    for (const [message, count] of [
-      ...Object.entries(node.countByErrorMessage ?? {}),
-      ...Object.entries(node.countByChildrenErrorMessage ?? {}),
-    ]) {
-      counts.set(message, (counts.get(message) ?? 0) + count);
-    }
-    return Array.from(counts, ([message, count]) => ({ id: message, message, count }))
-      .filter(({ count }) => count > 0)
-      .sort((a, b) => b.count - a.count || a.message.localeCompare(b.message));
+    return summarizeNodeErrors(node.countByErrorMessage ?? {}, node.countByChildrenErrorMessage ?? {});
   });
 
   protected readonly errorPage = linkedSignal({ source: this.errorSummary, computation: () => 0 });
   protected readonly visibleErrors = computed(() => {
     const errors = this.errorSummary();
     const page = this.errorPage();
-    const start = page * TEST_CASE_ERRORS_PAGE_SIZE;
-    return errors.slice(start, start + TEST_CASE_ERRORS_PAGE_SIZE);
+    const start = page * NODE_ERROR_PAGE_SIZE;
+    return errors.slice(start, start + NODE_ERROR_PAGE_SIZE);
   });
   protected readonly hasMoreErrors = computed(() => {
     const errors = this.errorSummary();
     const page = this.errorPage();
-    return (page + 1) * TEST_CASE_ERRORS_PAGE_SIZE < errors.length;
+    return (page + 1) * NODE_ERROR_PAGE_SIZE < errors.length;
   });
 
   protected readonly statusOptions = computed(() => {

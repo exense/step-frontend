@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   AugmentedControllerService,
+  CustomRegistriesModule,
   DialogsService,
   PlansService,
   PrivateApplicationService,
@@ -15,10 +16,10 @@ import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { ArtefactsModule } from '../../../artefacts/artefacts.module';
 import { AltReportNodeListSortDirective } from '../../directives/alt-report-node-list-sort.directive';
 import { AltExecutionNodesHelperService } from '../../services/alt-execution-nodes-helper.service';
-import { TestCaseErrorsComponent } from '../test-case-errors/test-case-errors.component';
+import { ReportNodeErrorsComponent } from '@exense/step-core';
 import { AltReportNodeDetailsComponent } from './alt-report-node-details.component';
 
-describe('Test case error details', () => {
+describe('Node error details', () => {
   let fixture: ComponentFixture<AltReportNodeDetailsComponent>;
   let getReportNodesWithErrors: jest.Mock;
   let editText: jest.Mock;
@@ -44,7 +45,13 @@ describe('Test case error details', () => {
     getReportNodesWithErrors = jest.fn(() => of([]));
     editText = jest.fn(() => of(undefined));
     TestBed.configureTestingModule({
-      imports: [CommonModule, ArtefactsModule, AltReportNodeListSortDirective, TestCaseErrorsComponent],
+      imports: [
+        CommonModule,
+        CustomRegistriesModule,
+        ArtefactsModule,
+        AltReportNodeListSortDirective,
+        ReportNodeErrorsComponent,
+      ],
       declarations: [AltReportNodeDetailsComponent],
       providers: [
         provideNoopAnimations(),
@@ -66,12 +73,12 @@ describe('Test case error details', () => {
     const message = `Assertion failed\n${'Expected response body to contain the requested value. '.repeat(30)}`;
     selectNode(testCase('failed-case', { error: { msg: message } }));
 
-    const error = fixture.debugElement.query(By.css('.test-case-error'));
+    const error = fixture.debugElement.query(By.css('.node-error'));
     expect(error).not.toBeNull();
     expect(error.nativeElement.textContent).toContain(message);
     error.query(By.css('button')).triggerEventHandler('click');
     expect(editText).toHaveBeenCalledWith(message, expect.objectContaining({ isReadOnly: true, wrapText: true }));
-    expect(fixture.nativeElement.querySelectorAll('.test-case-error')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(1);
 
     getReportNodesWithErrors.mockReturnValueOnce(throwError(() => new Error('Additional details unavailable')));
     selectNode(testCase('technical-case', { status: 'TECHNICAL_ERROR', error: { msg: 'Connection refused' } }));
@@ -79,7 +86,7 @@ describe('Test case error details', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Assertion failed');
 
     selectNode(testCase('passed-case', { status: 'PASSED' }));
-    expect(fixture.nativeElement.querySelector('.test-case-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.node-error')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Connection refused');
   }));
 
@@ -88,8 +95,8 @@ describe('Test case error details', () => {
     const nextErrors = new Subject<ReportNode[]>();
     getReportNodesWithErrors.mockReturnValueOnce(firstErrors).mockReturnValueOnce(nextErrors);
     selectNode(testCase('first-case', { status: 'TECHNICAL_ERROR' }));
-    expect(getReportNodesWithErrors).toHaveBeenCalledWith('first-case', { skip: 0, limit: 6 });
-    expect(fixture.nativeElement.querySelector('.test-case-error')).toBeNull();
+    expect(getReportNodesWithErrors).toHaveBeenCalledWith('first-case', expect.objectContaining({ skip: 0 }));
+    expect(fixture.nativeElement.querySelector('.node-error')).toBeNull();
 
     firstErrors.next([
       { _class: 'Assert', id: 'assert-1', name: 'Check response', error: { msg: 'Value mismatch' } },
@@ -97,14 +104,14 @@ describe('Test case error details', () => {
       { _class: 'CallKeyword', id: 'technical', name: 'Request', error: { msg: 'Connection reset' } },
     ]);
     fixture.detectChanges();
-    const errors = fixture.debugElement.queryAll(By.css('.test-case-error'));
-    expect(errors).toHaveLength(3);
-    expect(errors[0].nativeElement.textContent).toContain('Check response:');
+    const errors = fixture.debugElement.queryAll(By.css('.node-error'));
+    expect(errors).toHaveLength(2);
+    expect(errors[0].nativeElement.textContent).toContain('(2x)');
     expect(errors[0].nativeElement.textContent).toContain('Value mismatch');
-    expect(errors[2].nativeElement.textContent).toContain('Connection reset');
+    expect(errors[1].nativeElement.textContent).toContain('Connection reset');
 
     selectNode(testCase('next-case'));
-    expect(getReportNodesWithErrors).toHaveBeenCalledWith('next-case', { skip: 0, limit: 6 });
+    expect(getReportNodesWithErrors).toHaveBeenCalledWith('next-case', expect.objectContaining({ skip: 0 }));
     expect(fixture.nativeElement.textContent).not.toContain('Value mismatch');
     firstErrors.next([{ _class: 'Assert', id: 'late', error: { msg: 'Stale response' } }]);
     nextErrors.next([{ _class: 'Check', id: 'sibling-check', error: { msg: 'Sibling-only failure' } }]);
@@ -113,62 +120,76 @@ describe('Test case error details', () => {
     expect(fixture.nativeElement.textContent).toContain('Sibling-only failure');
     expect(fixture.nativeElement.textContent).not.toContain('Stale response');
     expect(fixture.nativeElement.textContent).not.toContain('Connection reset');
-    expect(fixture.nativeElement.querySelectorAll('.test-case-error')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(1);
 
     selectNode(testCase('passed-case', { status: 'PASSED' }));
     expect(fixture.nativeElement.textContent).not.toContain('Sibling-only failure');
-    expect(fixture.nativeElement.querySelector('.test-case-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.node-error')).toBeNull();
   }));
 
-  it('pages errors within the selected test case and resets the page when switching nodes', fakeAsync(() => {
+  it('groups all descendant pages before paging distinct messages and preserves direct errors on failure', fakeAsync(() => {
     const descendants = Array.from(
-      { length: 5 },
+      { length: 205 },
       (_, index): ReportNode => ({
         id: `error-${index}`,
         _class: 'Assert',
-        name: 'Repeated assertion',
-        error: { msg: `Failure ${index}` },
+        error: { msg: index < 200 ? 'Repeated failure' : `Failure ${index}` },
       }),
     );
-    getReportNodesWithErrors.mockReturnValueOnce(of(descendants));
-    selectNode(testCase('many-errors', { error: { msg: 'Direct error' } }));
-    expect(getReportNodesWithErrors).toHaveBeenLastCalledWith('many-errors', { skip: 0, limit: 5 });
-    expect(fixture.nativeElement.querySelectorAll('.test-case-error')).toHaveLength(5);
-    expect(fixture.nativeElement.textContent).toContain('Direct error');
-    expect(fixture.nativeElement.textContent).not.toContain('Failure 4');
+    getReportNodesWithErrors.mockImplementation((_id: string, options: { skip: number; limit: number }) =>
+      of(descendants.slice(options.skip, options.skip + options.limit)),
+    );
+    selectNode(testCase('many-errors', { error: { msg: 'Repeated failure' } }));
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(5);
+    expect(fixture.nativeElement.textContent).toContain('(201x)');
+    expect(fixture.nativeElement.textContent).not.toContain('Failure 204');
 
-    const nextPage = new Subject<ReportNode[]>();
-    getReportNodesWithErrors.mockReturnValueOnce(nextPage);
+    const requests = getReportNodesWithErrors.mock.calls.length;
     fixture.debugElement.query(By.css('[aria-label="Next errors"]')).triggerEventHandler('click');
     fixture.detectChanges();
     tick();
     fixture.detectChanges();
-    expect(getReportNodesWithErrors).toHaveBeenLastCalledWith('many-errors', { skip: 4, limit: 6 });
-    expect(fixture.nativeElement.textContent).not.toContain('Failure 0');
-    nextPage.next([descendants[4]]);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.test-case-error')).toHaveLength(1);
-    expect(fixture.nativeElement.textContent).toContain('Failure 4');
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(1);
+    expect(fixture.nativeElement.textContent).toContain('Failure 204');
+    expect(getReportNodesWithErrors).toHaveBeenCalledTimes(requests);
     expect(fixture.nativeElement.querySelector('[aria-label="Next errors"]').disabled).toBe(true);
 
-    getReportNodesWithErrors.mockReturnValueOnce(of(descendants));
-    fixture.debugElement.query(By.css('[aria-label="Previous errors"]')).triggerEventHandler('click');
-    fixture.detectChanges();
-    tick();
-    fixture.detectChanges();
+    getReportNodesWithErrors.mockReturnValue(throwError(() => new Error('Additional errors unavailable')));
+    selectNode(testCase('another-case', { error: { msg: 'Direct error' } }));
     expect(fixture.nativeElement.textContent).toContain('Direct error');
-
-    getReportNodesWithErrors.mockReturnValueOnce(throwError(() => new Error('Page unavailable')));
-    fixture.debugElement.query(By.css('[aria-label="Next errors"]')).triggerEventHandler('click');
-    fixture.detectChanges();
-    tick();
-    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Could not load additional errors.');
-    expect(fixture.nativeElement.querySelector('[aria-label="Previous errors"]').disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('Failure 204');
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(1);
+  }));
 
-    selectNode(testCase('another-case'));
-    expect(getReportNodesWithErrors).toHaveBeenLastCalledWith('another-case', { skip: 0, limit: 6 });
-    expect(fixture.nativeElement.textContent).not.toContain('Failure 4');
-    expect(fixture.nativeElement.textContent).not.toContain('Could not load additional errors.');
+  it('shows grouped technical and descendant errors in a loop and isolates a selected iteration', fakeAsync(() => {
+    const errorsByNode: Record<string, ReportNode[]> = {
+      loop: [
+        { _class: 'Assert', id: 'check-1', error: { msg: 'Value mismatch' } },
+        { _class: 'Assert', id: 'check-2', error: { msg: 'Value mismatch' } },
+        { _class: 'CallKeyword', id: 'technical', error: { msg: 'Connection refused' } },
+      ],
+      'iteration-2': [{ _class: 'Assert', id: 'iteration-check', error: { msg: 'Iteration 2 only' } }],
+      sibling: [{ _class: 'Assert', id: 'sibling-check', error: { msg: 'Sibling only' } }],
+    };
+    getReportNodesWithErrors.mockImplementation((id: string) => of(errorsByNode[id]));
+    selectNode({
+      ...testCase('loop', { status: 'TECHNICAL_ERROR', error: { msg: 'Loop error' } }),
+      resolvedArtefact: { _class: 'For', dataSource: {} } as ReportNode['resolvedArtefact'],
+    });
+    expect(fixture.nativeElement.querySelector('step-for-report-details')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(3);
+    expect(fixture.nativeElement.textContent).toContain('Loop error');
+    expect(fixture.nativeElement.textContent).toContain('Connection refused');
+    expect(fixture.nativeElement.textContent).toContain('(2x)');
+    expect(fixture.nativeElement.textContent).not.toContain('Sibling only');
+
+    selectNode(testCase('iteration-2', { artefactHash: 'shared-iteration-hash' }));
+    expect(getReportNodesWithErrors).toHaveBeenLastCalledWith('iteration-2', expect.objectContaining({ skip: 0 }));
+    expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(1);
+    expect(fixture.nativeElement.textContent).toContain('Iteration 2 only');
+    expect(fixture.nativeElement.textContent).not.toContain('Loop error');
+    expect(fixture.nativeElement.textContent).not.toContain('Value mismatch');
+    expect(fixture.nativeElement.textContent).not.toContain('Sibling only');
   }));
 });
