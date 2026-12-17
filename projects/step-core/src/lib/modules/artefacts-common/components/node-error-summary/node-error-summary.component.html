@@ -3,23 +3,33 @@
   <div class="node-error-list">
     @for (error of errors(); track error.id) {
       <div class="node-error">
-        <step-icon name="alert-triangle" />
-        <button
-          type="button"
-          class="error-message"
-          matTooltip="Click to view full error"
-          (click)="showError(error.message)"
-        >
-          <span stepClampFade [lines]="5">
-            @if (error.name) {
-              <strong>{{ error.name }}: </strong>
-            }
-            {{ error.message }}
-          </span>
+        <div class="error-marker">
           @if (error.count && error.count > 1) {
-            <span class="error-count">({{ error.count }}x)</span>
+            <span class="error-count" [attr.aria-label]="error.count + ' occurrences'">{{ error.count }}x</span>
+          } @else {
+            <step-icon name="alert-triangle" />
           }
-        </button>
+        </div>
+        <ng-template #message>
+          @if (error.name) {
+            <strong>{{ error.name }}: </strong>
+          }
+          {{ error.message }}
+        </ng-template>
+        <step-popover
+          [mode]="PopoverMode.HOVER"
+          [hoverIfTruncated]="preview"
+          [whiteBackground]="true"
+          [constrainToViewport]="true"
+          [hasBackdrop]="false"
+        >
+          <div #preview class="error-message" tabindex="0">
+            <ng-container [ngTemplateOutlet]="message" />
+          </div>
+          <step-popover-content>
+            <div class="error-popover"><ng-container [ngTemplateOutlet]="message" /></div>
+          </step-popover-content>
+        </step-popover>
       </div>
     }
   </div>

@@ -4,8 +4,8 @@ import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
+  NodeErrorSummaryComponent,
   PrivateApplicationService,
-  RichEditorDialogService,
   TableRemoteDataSourceFactoryService,
 } from '@exense/step-core';
 import { EMPTY, of } from 'rxjs';
@@ -15,7 +15,6 @@ import { AltExecutionReportSettingsService } from '../../services/alt-execution-
 import { AltExecutionStateService } from '../../services/alt-execution-state.service';
 import { AggregatedReportViewTreeStateContextService } from '../../services/aggregated-report-view-tree-state.service';
 import { AggregatedTreeNode, AggregatedTreeNodeType } from '../../shared/aggregated-tree-node';
-import { NodeErrorSummaryComponent } from '@exense/step-core';
 import { AggregatedTreeNodeIterationListComponent } from './aggregated-tree-node-iteration-list.component';
 
 describe('Repeated test case error summary', () => {
@@ -34,7 +33,6 @@ describe('Repeated test case error summary', () => {
       countByChildrenErrorMessage: { 'Value mismatch': 2, 'Connection refused': 1 },
     };
     const refreshedNode = signal(node);
-    const editText = jest.fn(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [CommonModule, NodeErrorSummaryComponent],
       declarations: [AggregatedTreeNodeIterationListComponent, ReportNodeDurationPipe],
@@ -42,7 +40,6 @@ describe('Repeated test case error summary', () => {
       providers: [
         provideNoopAnimations(),
         { provide: PrivateApplicationService, useValue: { getAllRepositoriesCanonicalParameters: () => of([]) } },
-        { provide: RichEditorDialogService, useValue: { editText } },
         { provide: AltExecutionNodesHelperService, useValue: { getAggregatedNode: () => EMPTY } },
         { provide: AltExecutionReportSettingsService, useValue: { details: () => signal([]) } },
         {
@@ -72,19 +69,18 @@ describe('Repeated test case error summary', () => {
     const summary = fixture.debugElement.query(By.directive(NodeErrorSummaryComponent));
     expect(summary).not.toBeNull();
     expect(summary.nativeElement.querySelectorAll('.error-message')).toHaveLength(2);
-    expect(summary.nativeElement.textContent).toContain('(3x)');
+    expect(summary.nativeElement.querySelector('.error-count').textContent).toBe('3x');
     const titles = Array.from(fixture.nativeElement.querySelectorAll('.container-title'), (el: Element) =>
       el.textContent?.trim(),
     );
     expect(titles).toEqual(['Errors', 'Iterations']);
-    summary.query(By.css('.error-message')).triggerEventHandler('click');
-    expect(editText).toHaveBeenCalledWith('Value mismatch', expect.objectContaining({ isReadOnly: true }));
+    expect(summary.nativeElement.querySelector('.node-error button')).toBeNull();
 
     refreshedNode.set({ ...node, countByErrorMessage: {}, countByChildrenErrorMessage: { 'Value mismatch': 1 } });
     fixture.detectChanges();
     expect(summary.nativeElement.querySelectorAll('.error-message')).toHaveLength(1);
     expect(summary.nativeElement.textContent).toContain('Value mismatch');
-    expect(summary.nativeElement.textContent).not.toContain('(3x)');
+    expect(summary.nativeElement.querySelector('.error-count')).toBeNull();
     expect(summary.nativeElement.textContent).not.toContain('Connection refused');
 
     fixture.componentRef.setInput('node', {
@@ -97,7 +93,7 @@ describe('Repeated test case error summary', () => {
     fixture.detectChanges();
     tick(200);
     fixture.detectChanges();
-    expect(summary.nativeElement.textContent).toContain('(200x)');
+    expect(summary.nativeElement.querySelector('.error-count').textContent).toBe('200x');
     expect(summary.nativeElement.querySelectorAll('.error-message')).toHaveLength(1);
     expect(summary.nativeElement.textContent).not.toContain('Value mismatch');
 

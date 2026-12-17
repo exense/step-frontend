@@ -10,19 +10,17 @@ import {
   PlansService,
   PrivateApplicationService,
   ReportNode,
-  RichEditorDialogService,
+  ReportNodeErrorsComponent,
 } from '@exense/step-core';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { ArtefactsModule } from '../../../artefacts/artefacts.module';
 import { AltReportNodeListSortDirective } from '../../directives/alt-report-node-list-sort.directive';
 import { AltExecutionNodesHelperService } from '../../services/alt-execution-nodes-helper.service';
-import { ReportNodeErrorsComponent } from '@exense/step-core';
 import { AltReportNodeDetailsComponent } from './alt-report-node-details.component';
 
 describe('Node error details', () => {
   let fixture: ComponentFixture<AltReportNodeDetailsComponent>;
   let getReportNodesWithErrors: jest.Mock;
-  let editText: jest.Mock;
 
   const testCase = (id: string, overrides: Partial<ReportNode> = {}): ReportNode => ({
     id,
@@ -43,7 +41,6 @@ describe('Node error details', () => {
 
   beforeEach(() => {
     getReportNodesWithErrors = jest.fn(() => of([]));
-    editText = jest.fn(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [
         CommonModule,
@@ -60,7 +57,6 @@ describe('Node error details', () => {
         { provide: PlansService, useValue: { getArtefactTypes: () => of(['TestCase']) } },
         { provide: PrivateApplicationService, useValue: { getAllRepositoriesCanonicalParameters: () => of([]) } },
         { provide: DialogsService, useValue: { showErrorMsg: () => of(undefined) } },
-        { provide: RichEditorDialogService, useValue: { editText } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     });
@@ -69,19 +65,35 @@ describe('Node error details', () => {
 
   afterEach(() => fixture.destroy());
 
-  it('shows the selected test case error without a tree and opens the full message', fakeAsync(() => {
+  it('shows the selected test case error without a tree and previews only truncated messages on hover', fakeAsync(() => {
     const message = `Assertion failed\n${'Expected response body to contain the requested value. '.repeat(30)}`;
     selectNode(testCase('failed-case', { error: { msg: message } }));
 
     const error = fixture.debugElement.query(By.css('.node-error'));
     expect(error).not.toBeNull();
     expect(error.nativeElement.textContent).toContain(message);
-    error.query(By.css('button')).triggerEventHandler('click');
-    expect(editText).toHaveBeenCalledWith(message, expect.objectContaining({ isReadOnly: true, wrapText: true }));
+    expect(error.query(By.css('button'))).toBeNull();
+    const preview = error.nativeElement.querySelector('.error-message');
+    const trigger = error.nativeElement.querySelector('.trigger-wrapper');
+    Object.defineProperty(preview, 'clientHeight', { value: 40 });
+    Object.defineProperty(preview, 'scrollHeight', { value: 160 });
+    trigger.click();
+    expect(document.querySelector('.error-popover')).toBeNull();
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    tick(350);
+    fixture.detectChanges();
+    expect(document.querySelector('.error-popover')?.textContent).toContain(message);
+    trigger.dispatchEvent(new MouseEvent('mouseleave'));
+    tick(450);
+    expect(document.querySelector('.error-popover')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(1);
 
     getReportNodesWithErrors.mockReturnValueOnce(throwError(() => new Error('Additional details unavailable')));
     selectNode(testCase('technical-case', { status: 'TECHNICAL_ERROR', error: { msg: 'Connection refused' } }));
+    fixture.nativeElement.querySelector('.node-error .trigger-wrapper').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(350);
+    fixture.detectChanges();
+    expect(document.querySelector('.error-popover')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Connection refused');
     expect(fixture.nativeElement.textContent).not.toContain('Assertion failed');
 
@@ -106,7 +118,8 @@ describe('Node error details', () => {
     fixture.detectChanges();
     const errors = fixture.debugElement.queryAll(By.css('.node-error'));
     expect(errors).toHaveLength(2);
-    expect(errors[0].nativeElement.textContent).toContain('(2x)');
+    expect(errors[0].nativeElement.querySelector('.error-count').textContent).toBe('2x');
+    expect(errors[1].nativeElement.querySelector('.error-count')).toBeNull();
     expect(errors[0].nativeElement.textContent).toContain('Value mismatch');
     expect(errors[1].nativeElement.textContent).toContain('Connection reset');
 
@@ -141,7 +154,7 @@ describe('Node error details', () => {
     );
     selectNode(testCase('many-errors', { error: { msg: 'Repeated failure' } }));
     expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(5);
-    expect(fixture.nativeElement.textContent).toContain('(201x)');
+    expect(fixture.nativeElement.querySelector('.error-count').textContent).toBe('201x');
     expect(fixture.nativeElement.textContent).not.toContain('Failure 204');
 
     const requests = getReportNodesWithErrors.mock.calls.length;
@@ -181,7 +194,7 @@ describe('Node error details', () => {
     expect(fixture.nativeElement.querySelectorAll('.node-error')).toHaveLength(3);
     expect(fixture.nativeElement.textContent).toContain('Loop error');
     expect(fixture.nativeElement.textContent).toContain('Connection refused');
-    expect(fixture.nativeElement.textContent).toContain('(2x)');
+    expect(fixture.nativeElement.querySelector('.error-count').textContent).toBe('2x');
     expect(fixture.nativeElement.textContent).not.toContain('Sibling only');
 
     selectNode(testCase('iteration-2', { artefactHash: 'shared-iteration-hash' }));
