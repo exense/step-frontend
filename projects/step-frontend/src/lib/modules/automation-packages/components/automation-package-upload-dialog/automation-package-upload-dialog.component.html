@@ -76,62 +76,6 @@
           @default {}
         }
         @if (showAdvancedSettings()) {
-          @switch (libraryType()) {
-            @case (UploadType.UPLOAD) {
-              <step-label>Libraries</step-label>
-              <step-form-field alignLabelAddon="near">
-                <step-description>
-                  Select a jar or ZIP file as a dependency for this automation package.
-                </step-description>
-                <step-resource-input
-                  resourceType="automationPackageLibrary"
-                  [disableServerPath]="true"
-                  [withClearButton]="true"
-                  [withChooseExistingResourceButton]="true"
-                  [withUploadFromFileSystem]="isLibraryFileEmpty()"
-                  [searchTypes]="existingLibrariesSearchTypes"
-                  formControlName="libraryFile"
-                >
-                  <step-suffix class="button-suffix">
-                    <button
-                      type="button"
-                      class="maven"
-                      mat-stroked-button
-                      (click)="libraryType.set(UploadType.MAVEN)"
-                      matTooltip="Use maven snippet instead of uploading a file."
-                    >
-                      <step-icon name="maven"></step-icon>
-                    </button>
-                  </step-suffix>
-                </step-resource-input>
-              </step-form-field>
-            }
-            @case (UploadType.MAVEN) {
-              <step-label>Libraries (Maven Snippet)</step-label>
-              <step-form-field alignLabelAddon="near">
-                <step-description>
-                  Select a maven snippet as a dependency for this automation package.
-                </step-description>
-                <step-label-addon>
-                  <button
-                    type="button"
-                    class="active maven"
-                    mat-stroked-button
-                    (click)="libraryType.set(UploadType.UPLOAD)"
-                    matTooltip="Upload a file instead of using maven snippet."
-                  >
-                    <step-icon name="maven"></step-icon>
-                  </button>
-                </step-label-addon>
-                <step-rich-editor
-                  #librarySnippetEditor
-                  [syntaxMode]="AceMode.XML"
-                  formControlName="libraryMavenSnippet"
-                />
-              </step-form-field>
-            }
-            @default {}
-          }
           <step-label>Versioning</step-label>
           <step-form-field alignLabelAddon="near">
             <step-description
@@ -206,6 +150,29 @@
               />
             </step-error>
           </step-form-field>
+          @if (hasDependenciesProjectField) {
+            <step-label>Dependencies</step-label>
+            <step-description>
+              By default dependencies are deployed in the same project, you can optionally choose to deploy them to a
+              global project instead.
+            </step-description>
+            <step-dashlet [itemKey]="DEPENDENCIES_PROJECT_DASHLET" [context]="dependenciesProjectContext" />
+          }
+          <div [class.hidden]="!customPlanAttributesForm.inputs().length">
+            <div class="advanced-section-title">Plans</div>
+            <h5>Custom plan attributes</h5>
+            <step-description>
+              Custom attributes applied to all plans and derived from the plan screenInput
+            </step-description>
+            <step-custom-forms
+              #customPlanAttributesForm
+              [(stModel)]="customPlanAttributes"
+              stScreen="plan"
+              [stExcludeFields]="['attributes.name']"
+            >
+            </step-custom-forms>
+          </div>
+          <div class="advanced-section-title">Keywords</div>
           <div [class.hidden]="!customKeywordAttributesForm.inputs().length">
             <h5>Custom keyword attributes</h5>
             <step-description>
@@ -215,19 +182,6 @@
               #customKeywordAttributesForm
               [(stModel)]="customKeywordAttributes"
               stScreen="keyword"
-              [stExcludeFields]="['attributes.name']"
-            >
-            </step-custom-forms>
-          </div>
-          <div [class.hidden]="!customPlanAttributesForm.inputs().length">
-            <h5>Custom plan attributes</h5>
-            <step-description>
-              Custom attributes applied to all plans and derived from the plan screenInput
-            </step-description>
-            <step-custom-forms
-              #customPlanAttributesForm
-              [(stModel)]="customPlanAttributes"
-              stScreen="plan"
               [stExcludeFields]="['attributes.name']"
             >
             </step-custom-forms>
@@ -270,6 +224,62 @@
                 </div>
               }
             </section>
+          }
+          @switch (libraryType()) {
+            @case (UploadType.UPLOAD) {
+              <step-label>Keywords Library</step-label>
+              <step-form-field alignLabelAddon="near">
+                <step-description>
+                  Select a jar or ZIP file containing the Keyword dependencies of this automation package.
+                </step-description>
+                <step-resource-input
+                  resourceType="automationPackageLibrary"
+                  [disableServerPath]="true"
+                  [withClearButton]="true"
+                  [withChooseExistingResourceButton]="true"
+                  [withUploadFromFileSystem]="isLibraryFileEmpty()"
+                  [searchTypes]="existingLibrariesSearchTypes"
+                  formControlName="libraryFile"
+                >
+                  <step-suffix class="button-suffix">
+                    <button
+                      type="button"
+                      class="maven"
+                      mat-stroked-button
+                      (click)="libraryType.set(UploadType.MAVEN)"
+                      matTooltip="Use maven snippet instead of uploading a file."
+                    >
+                      <step-icon name="maven"></step-icon>
+                    </button>
+                  </step-suffix>
+                </step-resource-input>
+              </step-form-field>
+            }
+            @case (UploadType.MAVEN) {
+              <div class="label-with-action">
+                <step-label>Keywords Library (Maven Snippet)</step-label>
+                <button
+                  type="button"
+                  class="selected maven"
+                  mat-stroked-button
+                  (click)="libraryType.set(UploadType.UPLOAD)"
+                  matTooltip="Upload a file instead of using maven snippet."
+                >
+                  <step-icon name="maven"></step-icon>
+                </button>
+              </div>
+              <step-form-field>
+                <step-description>
+                  Enter the maven snippet of the library containing the Keyword dependencies of this automation package.
+                </step-description>
+                <step-rich-editor
+                  #librarySnippetEditor
+                  [syntaxMode]="AceMode.XML"
+                  formControlName="libraryMavenSnippet"
+                />
+              </step-form-field>
+            }
+            @default {}
           }
         }
       </form>

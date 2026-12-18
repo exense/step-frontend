@@ -49,8 +49,8 @@ const registerEntities = (): void => {
   _entityRegistry.register(AP_ENTITY_ID, AP_LABEL_ENTITY, { icon: AP_ICON });
   _entityRegistry.register(AP_RESOURCE_LIBRARY_ENTITY_ID, AP_RESOURCE_LIBRARY_LABEL_ENTITY, { icon: AP_RESOURCE_ICON });
 
-  // The automation package dependencies get their own icon
-  inject(EntityTypeResolver).registerResolver((entity, entityType) => {
+  // The automation package dependencies get their own icon, unless the project of the entity is shown instead
+  inject(EntityTypeResolver).registerFallbackResolver((entity, entityType) => {
     if (entityType?.type === AP_ENTITY_ID && (entity as AutomationPackage).dependencyInfo) {
       return { icon: AP_DEPENDENCY_ICON, tooltip: 'Automation package dependency' };
     }

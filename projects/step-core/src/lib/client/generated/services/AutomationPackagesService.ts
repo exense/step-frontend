@@ -133,6 +133,7 @@ export class AutomationPackagesService {
     functionsAttributes?: string;
     tokenSelectionCriteria?: string;
     executeFunctionsLocally?: boolean;
+    dependenciesProjectName?: string;
     asyncDeployment?: boolean;
   }): Observable<AsyncTaskStatusAutomationPackageUpdateResult | AutomationPackageUpdateResult> {
     return this.httpRequest.request({
@@ -163,6 +164,7 @@ export class AutomationPackagesService {
     functionsAttributes?: string;
     tokenSelectionCriteria?: string;
     executeFunctionsLocally?: boolean;
+    dependenciesProjectName?: string;
   }): Observable<AutomationPackageUpdateResult> {
     return this.httpRequest.request({
       method: 'POST',
@@ -230,6 +232,7 @@ export class AutomationPackagesService {
       functionsAttributes?: string;
       tokenSelectionCriteria?: string;
       executeFunctionsLocally?: boolean;
+      dependenciesProjectName?: string;
     },
   ): Observable<AutomationPackageUpdateResult> {
     return this.httpRequest.request({

@@ -13,9 +13,6 @@ export const $StudioDependency = {
     libraryReference: {
       type: 'string',
     },
-    project: {
-      type: 'string',
-    },
     displayReference: {
       type: 'string',
     },

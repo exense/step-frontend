@@ -16,4 +16,5 @@ export type RemoteDeploymentRequest = {
   keywordsAttributes?: Record<string, string>;
   tokenSelectionCriteria?: Record<string, string>;
   executeKeywordsOnController?: boolean;
+  dependenciesProjectName?: string;
 };

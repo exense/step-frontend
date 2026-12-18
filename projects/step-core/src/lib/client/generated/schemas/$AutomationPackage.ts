@@ -83,6 +83,9 @@ export const $AutomationPackage = {
         type: 'string',
       },
     },
+    dependenciesProjectName: {
+      type: 'string',
+    },
     dependencyInfo: {
       type: 'AutomationPackageDependencyInfo',
     },

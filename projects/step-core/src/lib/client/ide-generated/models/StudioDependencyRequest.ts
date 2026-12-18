@@ -5,5 +5,4 @@
 export type StudioDependencyRequest = {
   packageReference?: string;
   libraryReference?: string;
-  project?: string;
 };

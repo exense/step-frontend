@@ -34,6 +34,7 @@ export { Assert } from './svg/assert';
 export { AssertMetric } from './svg/assert-metric';
 export { AtSign } from './svg/at-sign';
 export { Automation } from './svg/automation';
+export { AutomationPackageDependency } from './svg/automation-package-dependency';
 export { Award } from './svg/award';
 export { Azure } from './svg/azure';
 export { BarChart } from './svg/bar-chart';

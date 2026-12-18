@@ -39,7 +39,7 @@ export const IDE_MENU_ITEMS: MenuEntry[] = [
   ideMenuItem({
     id: STUDIO_DEPENDENCIES_ROUTE,
     title: 'Dependencies',
-    icon: 'package',
+    icon: 'automation-package-dependency',
     weight: 50,
     parentId: 'automation-root',
   }),

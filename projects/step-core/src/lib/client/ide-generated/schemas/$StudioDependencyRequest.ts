@@ -9,8 +9,5 @@ export const $StudioDependencyRequest = {
     libraryReference: {
       type: 'string',
     },
-    project: {
-      type: 'string',
-    },
   },
 } as const;

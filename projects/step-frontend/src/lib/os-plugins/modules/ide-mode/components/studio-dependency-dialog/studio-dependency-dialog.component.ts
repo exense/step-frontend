@@ -76,6 +76,8 @@ export class StudioDependencyDialogComponent {
     this.isEdit ? modeOf(this._data.dependency?.packageReference) : ReferenceMode.MAVEN_SNIPPET,
   );
   protected readonly libraryMode = signal(modeOf(this._data?.dependency?.libraryReference));
+  // The library is optional, so it is shown with the advanced settings, which are open when there is one
+  protected readonly showAdvancedSettings = signal(!!this._data?.dependency?.libraryReference);
 
   protected readonly form = this._fb.group({
     packageReference: [valueFor(ReferenceMode.REFERENCE, this.packageMode(), this._data?.dependency?.packageReference)],
@@ -86,7 +88,6 @@ export class StudioDependencyDialogComponent {
     librarySnippet: [
       valueFor(ReferenceMode.MAVEN_SNIPPET, this.libraryMode(), this._data?.dependency?.libraryReference),
     ],
-    project: [this._data?.dependency?.project ?? ''],
   });
 
   private readonly submitted = signal(false);
@@ -114,11 +115,10 @@ export class StudioDependencyDialogComponent {
     if (!packageReference) {
       return;
     }
-    const { libraryReference, librarySnippet, project } = this.form.getRawValue();
+    const { libraryReference, librarySnippet } = this.form.getRawValue();
     const request: StudioDependencyRequest = {
       packageReference,
       libraryReference: (this.libraryMode() === ReferenceMode.MAVEN_SNIPPET ? librarySnippet : libraryReference).trim(),
-      project: project.trim(),
     };
     const index = this._data?.dependency?.index;
     this.saving.set(true);

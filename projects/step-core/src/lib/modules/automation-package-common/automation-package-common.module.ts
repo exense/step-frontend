@@ -69,3 +69,4 @@ export * from './components/automation-package-ref-icon/automation-package-ref-i
 export * from './components/automation-package-filter/automation-package-filter.component';
 export * from './types/automation-package-permission.enum';
 export * from './types/studio-dependencies-route';
+export * from './types/automation-package-dependencies-project';

@@ -32,8 +32,9 @@ import {
 } from '../studio-dependency-dialog/studio-dependency-dialog.component';
 import { AutomationPackageEntitiesDialogComponent } from '../../../../../modules/automation-packages/components/automation-package-entities-dialog/automation-package-entities-dialog.component';
 
-const DEPLOYED = 'Deployed';
-const FAILED = 'Failed';
+// Available: the entities of the dependency can be used in the Studio
+const AVAILABLE = 'Available';
+const ERROR = 'Error';
 
 /**
  * The dependencies declared by the package open in Step Studio, with the result of their deployment. They can be
@@ -63,19 +64,14 @@ export class StudioDependenciesComponent {
 
   private readonly dataSourceConfig = TableLocalDataSource.configBuilder<StudioDependency>()
     .addSearchStringPredicate('name', (dependency) => this.name(dependency))
-    .addSearchStringRegexPredicate('project', (dependency) => dependency.project ?? '')
     .addSearchStringRegexPredicate('status', (dependency) => this.status(dependency))
     .addSortStringPredicate('name', (dependency) => this.name(dependency))
-    .addSortStringPredicate('project', (dependency) => dependency.project)
     .addSortStringPredicate('status', (dependency) => this.status(dependency))
     .build();
 
-  protected readonly statuses = [DEPLOYED, FAILED];
+  protected readonly statuses = [AVAILABLE, ERROR];
   protected readonly dependencies = signal<StudioDependency[]>([]);
   protected readonly dataSource = computed(() => new TableLocalDataSource(this.dependencies(), this.dataSourceConfig));
-  protected readonly projects = computed(() => [
-    ...new Set(this.dependencies().flatMap((dependency) => (dependency.project ? [dependency.project] : []))),
-  ]);
   protected readonly hasPackage = computed(() => !!this._ideState.currentPackage());
 
   private readonly table = viewChild('table', { read: TableComponent<StudioDependency> });
@@ -149,7 +145,7 @@ export class StudioDependenciesComponent {
   }
 
   private status(dependency: StudioDependency): string {
-    return dependency.error ? FAILED : DEPLOYED;
+    return dependency.error ? ERROR : AVAILABLE;
   }
 
   private openDialog(data: StudioDependencyDialogData): void {

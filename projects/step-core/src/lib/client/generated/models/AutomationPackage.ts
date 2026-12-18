@@ -25,6 +25,7 @@ export type AutomationPackage = {
   tokenSelectionCriteria?: Record<string, string>;
   executeFunctionsLocally?: boolean;
   automationPackageDependencyIds?: Array<string>;
+  dependenciesProjectName?: string;
   dependencyInfo?: AutomationPackageDependencyInfo;
   id?: string;
 };

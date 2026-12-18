@@ -19,10 +19,12 @@ export const provideResourceApId = <T extends CustomFields>(getEntity: () => Sig
 
     return computed(() => {
       const entity = entitySignal();
-      if (_ideMode) {
+      const automationPackageId = entity?.customFields?.['automationPackageId'];
+      // In Step Studio, the entities belong to the open automation package, except the ones of its dependencies
+      if (_ideMode && entity?.customFields?.['automationPackageDependency'] !== true) {
         return LOCAL;
       }
-      return entity?.customFields?.['automationPackageId'];
+      return automationPackageId;
     });
   },
 });

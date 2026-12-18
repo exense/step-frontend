@@ -39,6 +39,7 @@ export interface AutomationPackageParams {
   functionsAttributes?: Partial<Keyword>;
   tokenSelectionCriteria?: any;
   executeFunctionsLocally?: boolean;
+  dependenciesProjectName?: string;
 }
 
 export interface AutomationPackageResourceParams {
@@ -243,6 +244,7 @@ export class AugmentedAutomationPackagesService
     functionsAttributes,
     tokenSelectionCriteria,
     executeFunctionsLocally,
+    dependenciesProjectName,
   }: AutomationPackageParams): ReturnType<typeof uploadWithProgress> {
     const method = !!id ? 'PUT' : 'POST';
     let url = 'rest/automation-packages';
@@ -275,6 +277,9 @@ export class AugmentedAutomationPackagesService
     }
     if (executeFunctionsLocally) {
       body.set('executeFunctionsLocally', JSON.stringify(executeFunctionsLocally));
+    }
+    if (dependenciesProjectName) {
+      body.set('dependenciesProjectName', dependenciesProjectName);
     }
 
     if (versionName) {

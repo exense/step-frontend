@@ -23,7 +23,7 @@
     <ng-container matColumnDef="entityIcon">
       <th mat-header-cell *matHeaderCellDef class="entity-icon-cell">&nbsp;</th>
       <td mat-cell *matCellDef="let dependency" class="entity-icon-cell">
-        <step-icon name="package" matTooltip="Dependency" />
+        <step-icon name="automation-package-dependency" matTooltip="Dependency" />
       </td>
     </ng-container>
     <ng-container matColumnDef="name" stepSearchCol>
@@ -43,11 +43,6 @@
       <th mat-header-cell *matHeaderCellDef>Library</th>
       <td mat-cell *matCellDef="let dependency" class="reference">{{ dependency.libraryReference }}</td>
     </ng-container>
-    <ng-container matColumnDef="project" stepSearchCol #searchProject="SearchCol">
-      <step-array-filter *stepSearchCellDef [items]="projects()" (filterChange)="searchProject.search($event, true)" />
-      <th mat-header-cell *matHeaderCellDef mat-sort-header>Target project</th>
-      <td mat-cell *matCellDef="let dependency">{{ dependency.project }}</td>
-    </ng-container>
     <ng-container matColumnDef="status" stepSearchCol #searchStatus="SearchCol">
       <step-array-filter *stepSearchCellDef [items]="statuses" (filterChange)="searchStatus.search($event, true)" />
       <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
@@ -58,7 +53,7 @@
             {{ dependency.error }}
           </span>
         } @else {
-          <span class="status-deployed"><step-icon name="check-circle" />Deployed</span>
+          <span class="status-available"><step-icon name="check-circle" />Available</span>
         }
       </td>
     </ng-container>
@@ -70,7 +65,7 @@
             type="button"
             mat-icon-button
             [matTooltip]="
-              dependency.automationPackageId ? 'Show the entities of the dependency' : 'The dependency is not deployed'
+              dependency.automationPackageId ? 'Show the entities of the dependency' : 'The dependency is not available'
             "
             [disabledInteractive]="!dependency.automationPackageId"
             [disabled]="!dependency.automationPackageId"

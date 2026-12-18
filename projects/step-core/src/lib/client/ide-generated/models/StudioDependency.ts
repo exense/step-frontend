@@ -6,7 +6,6 @@ export type StudioDependency = {
   index?: number;
   packageReference?: string;
   libraryReference?: string;
-  project?: string;
   displayReference?: string;
   automationPackageId?: string;
   name?: string;

@@ -1,5 +1,11 @@
-import { Component, computed, inject, model, OnInit, signal, ViewEncapsulation } from '@angular/core';
-import { AutomationPackage, AutomationPackageEntityTableRegistryService, StepCoreModule, Tab } from '@exense/step-core';
+import { Component, computed, effect, inject, model, OnInit, signal, ViewEncapsulation } from '@angular/core';
+import {
+  AutomationPackage,
+  AutomationPackageEntityTableRegistryService,
+  IDE_MODE,
+  StepCoreModule,
+  Tab,
+} from '@exense/step-core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AutomationPackageEntityKey } from '../../types/automation-package-entity-key.enum';
@@ -31,6 +37,15 @@ const MAIN_TABS_ORDER = [
   AutomationPackageEntityKey.SCHEDULES,
 ];
 
+/**
+ * The entities an automation package dependency can bring
+ */
+const DEPENDENCY_ENTITIES: string[] = [
+  AutomationPackageEntityKey.PLANS,
+  AutomationPackageEntityKey.PARAMETERS,
+  AutomationPackageEntityKey.KEYWORDS,
+];
+
 @Component({
   selector: 'step-automation-package-entities-dialog',
   imports: [StepCoreModule, AutomationPackageEntityTableComponent, AutomationPackageRelationListComponent],
@@ -42,19 +57,37 @@ const MAIN_TABS_ORDER = [
 export class AutomationPackageEntitiesDialogComponent implements OnInit {
   private _entityTablesRegistry = inject(AutomationPackageEntityTableRegistryService);
   protected readonly _scope = inject(AutomationPackageEntitiesScopeService);
+  private _isIdeMode = inject(IDE_MODE);
 
   private readonly entityTabs = this.createEntityTabs();
 
   protected readonly tabs = computed(() => {
     const automationPackage = this._scope.automationPackage();
-    const tabs = [...this.entityTabs];
+    const isDependency = !!automationPackage?.dependencyInfo;
+    const tabs = isDependency
+      ? this.entityTabs.filter((tab) => DEPENDENCY_ENTITIES.includes(tab.id))
+      : [...this.entityTabs];
     if (automationPackage?.automationPackageDependencyIds?.length) {
       tabs.push({ id: AutomationPackageRelation.DEPENDENCIES, label: 'Dependencies' });
     }
-    if (automationPackage?.dependencyInfo) {
+    // In Step Studio, a dependency is only used by the open automation package
+    if (isDependency && !this._isIdeMode) {
       tabs.push({ id: AutomationPackageRelation.CONSUMERS, label: 'Used by' });
     }
     return tabs;
+  });
+
+  // A dependency has fewer tabs: a tab it does not have, e.g. the one it was opened from, falls back to the first one
+  private effectTabsChange = effect(() => {
+    const tabs = this.tabs();
+    const selectedTab = this.selectedTab();
+    const automationPackage = this._scope.automationPackage();
+    const automationPackageId = this._scope.automationPackageId();
+    // The tabs are the ones of the previous automation package until the requested one is loaded
+    const isLoaded = !!automationPackage && automationPackage.id === automationPackageId;
+    if (isLoaded && selectedTab && !tabs.some((tab) => tab.id === selectedTab)) {
+      this.selectedTab.set(tabs[0]?.id);
+    }
   });
 
   protected readonly title = computed(() => {

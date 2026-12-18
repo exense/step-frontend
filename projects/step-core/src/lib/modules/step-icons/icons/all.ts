@@ -34,6 +34,7 @@ import { Assert } from './svg/assert';
 import { AssertMetric } from './svg/assert-metric';
 import { AtSign } from './svg/at-sign';
 import { Automation } from './svg/automation';
+import { AutomationPackageDependency } from './svg/automation-package-dependency';
 import { Award } from './svg/award';
 import { Azure } from './svg/azure';
 import { BarChart } from './svg/bar-chart';
@@ -387,6 +388,7 @@ export const allIcons = {
   AssertMetric,
   AtSign,
   Automation,
+  AutomationPackageDependency,
   Award,
   Azure,
   BarChart,
