@@ -2,6 +2,10 @@
 @use 'projects/step-core/styles/core-variables' as var;
 
 step-aggregated-tree-node-iteration-list {
+  .iteration-errors {
+    margin-bottom: 4rem;
+  }
+
   step-table {
     --mat-table-row-item-container-height: 3rem;
     flex: 1;

@@ -37,11 +37,12 @@ export class AugmentedControllerService extends ControllerService implements Htt
     });
   }
 
-  getReportNodesWithErrors(id: string): Observable<ReportNode[]> {
+  getReportNodesWithErrors(id: string, options?: { skip?: number; limit?: number }): Observable<ReportNode[]> {
     return this.httpRequest.request({
       method: 'GET',
       url: '/controller/reportnode/{id}/descendants-with-errors',
       path: { id },
+      query: options,
     });
   }
 

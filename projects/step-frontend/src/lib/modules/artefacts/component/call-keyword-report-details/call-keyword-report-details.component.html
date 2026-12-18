@@ -29,26 +29,7 @@
     </button>
   </section>
 }
-@if (failedChildren(); as failedChildren) {
-  @if (failedChildren.length) {
-    <section class="data-container">
-      <div class="container-title">Errors</div>
-      <div>
-        @for (child of failedChildren; track child.id) {
-          <step-report-node-error [node]="child" />
-        }
-      </div>
-    </section>
-  }
-  @if (!failedChildren.length && node()?.error) {
-    <section class="data-container">
-      <div class="container-title">Errors</div>
-      <div>
-        <step-report-details-error [node]="node()" />
-      </div>
-    </section>
-  }
-}
+<step-report-node-errors [node]="node()" />
 @if (node()?.attachments; as attachments) {
   @if (attachments.length) {
     <section class="data-container">

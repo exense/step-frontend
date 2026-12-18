@@ -55,3 +55,7 @@ export const ARTEFACTS_COMMON_EXPORTS = [
   PanelFieldConfiguredPipe,
   PanelTokenSelectorsConfiguredPipe,
 ];
+
+export * from './components/node-error-summary/node-error-summary.component';
+export * from './components/report-node-errors/report-node-errors.component';
+export * from './injectables/node-error-summary.service';

@@ -1,3 +1,4 @@
+import { summarizeNodeErrors } from '@exense/step-core';
 import {
   AfterViewInit,
   Component,
@@ -6,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   Renderer2,
   signal,
@@ -44,6 +46,7 @@ import { AltExecutionReportSettingsService } from '../../services/alt-execution-
 import { hasAltExecutionReportDetail } from '../../shared/alt-execution-report-details';
 import { AltAggregatedNodeDetailsDirective } from '../../directives/alt-aggregated-node-details.directive';
 import { AggregatedReportViewTreeStateContextService } from '../../services/aggregated-report-view-tree-state.service';
+import { NODE_ERROR_PAGE_SIZE, NodeErrorSummaryItem } from '@exense/step-core';
 
 const PAGE_SIZE = 25;
 const PAGE_SIZE_OPTIONS = [PAGE_SIZE, 50, 100, 250];
@@ -152,6 +155,24 @@ export class AggregatedTreeNodeIterationListComponent implements AfterViewInit, 
     const node = this.aggregatedNode();
     const treeState = this._treeStateContext.getState();
     return treeState.findNodeById(node.id) ?? node;
+  });
+
+  protected readonly errorSummary = computed<NodeErrorSummaryItem[]>(() => {
+    const node = this.currentAggregatedNode();
+    return summarizeNodeErrors(node.countByErrorMessage ?? {}, node.countByChildrenErrorMessage ?? {});
+  });
+
+  protected readonly errorPage = linkedSignal({ source: this.errorSummary, computation: () => 0 });
+  protected readonly visibleErrors = computed(() => {
+    const errors = this.errorSummary();
+    const page = this.errorPage();
+    const start = page * NODE_ERROR_PAGE_SIZE;
+    return errors.slice(start, start + NODE_ERROR_PAGE_SIZE);
+  });
+  protected readonly hasMoreErrors = computed(() => {
+    const errors = this.errorSummary();
+    const page = this.errorPage();
+    return (page + 1) * NODE_ERROR_PAGE_SIZE < errors.length;
   });
 
   protected readonly statusOptions = computed(() => {

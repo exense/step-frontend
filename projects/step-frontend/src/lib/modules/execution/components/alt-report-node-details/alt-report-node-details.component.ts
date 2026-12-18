@@ -1,16 +1,6 @@
-import { Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
-import {
-  ArtefactService,
-  AugmentedControllerService,
-  CLICK_STRATEGY,
-  ClickStrategyType,
-  ReportNode,
-} from '@exense/step-core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ArtefactService, CLICK_STRATEGY, ClickStrategyType, ReportNode } from '@exense/step-core';
 import { AggregatedReportViewTreeStateService } from '../../services/aggregated-report-view-tree-state.service';
-import { KeyValue } from '@angular/common';
-import { AltExecutionTreePartialComponent } from '../alt-execution-tree-partial/alt-execution-tree-partial.component';
 import { AltReportNodeDetailsDirective } from '../../directives/alt-report-node-details.directive';
 import { OpenIterationsEvent } from '../../services/alt-execution-dialogs.service';
 import { DrilldownPartialTreeStateDirective } from '../../directives/drilldown-partial-tree-state.directive';
@@ -19,6 +9,7 @@ import { DrilldownPartialTreeStateDirective } from '../../directives/drilldown-p
   selector: 'step-alt-report-node-details',
   templateUrl: './alt-report-node-details.component.html',
   styleUrl: './alt-report-node-details.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: CLICK_STRATEGY,
@@ -35,14 +26,11 @@ import { DrilldownPartialTreeStateDirective } from '../../directives/drilldown-p
   ],
 })
 export class AltReportNodeDetailsComponent {
-  private _controllerService = inject(AugmentedControllerService);
   private _artefactService = inject(ArtefactService);
   private _treeState = inject(AggregatedReportViewTreeStateService);
   private _nodeDetailsDirective = inject(AltReportNodeDetailsDirective);
 
   readonly showArtefact = input(false);
-
-  private readonly partialTree = viewChild('partialTree', { read: AltExecutionTreePartialComponent });
 
   protected readonly reportNode = computed(() => {
     const reportNode = this._nodeDetailsDirective.reportNode();
@@ -52,26 +40,6 @@ export class AltReportNodeDetailsComponent {
   readonly openIterations = output<OpenIterationsEvent>();
   readonly openDetails = output<ReportNode>();
   readonly openPartialTree = output<ReportNode>();
-
-  private children$ = toObservable(this.reportNode).pipe(
-    switchMap((node) => {
-      if (node.status !== 'FAILED') {
-        return of(undefined);
-      }
-      const artefactClass = node.resolvedArtefact?._class;
-      const meta = artefactClass ? this._artefactService.getArtefactType(artefactClass) : undefined;
-      if (meta?.reportDetailsComponent) {
-        return of(undefined);
-      }
-      return this._controllerService.getReportNodesWithErrors(node.id!).pipe(catchError(() => of(undefined)));
-    }),
-    map((children: ReportNode[] | undefined) => children ?? []),
-  );
-
-  protected searchFor($event: string): void {
-    const tree = untracked(() => this.partialTree());
-    tree?.focusAndSearch?.($event);
-  }
 
   private readonly aggregatedNode = computed(() => {
     const reportNode = this.reportNode();
@@ -85,34 +53,7 @@ export class AltReportNodeDetailsComponent {
     return treeNode;
   });
 
-  protected readonly children = toSignal(this.children$, { initialValue: [] });
   protected readonly artefactClass = computed(() => this.reportNode().resolvedArtefact?._class);
-
-  /**
-   * todo: As tree has been moved to a separate component, rootCauseErrors will never work
-   * Later the new REST endpoint should appear, to retrieve it
-   * **/
-  protected readonly rootCauseErrors = computed(() => {
-    const treeNode = this.aggregatedNode();
-    const artefactClass = this.artefactClass();
-    if (!treeNode || (artefactClass !== 'TestCase' && artefactClass !== 'TestSet')) {
-      return undefined;
-    }
-
-    const result: KeyValue<string, number>[] = [];
-
-    if (treeNode.countByErrorMessage) {
-      const items = Object.entries(treeNode.countByErrorMessage).map(([key, value]) => ({ key, value }));
-      result.push(...items);
-    }
-
-    if (treeNode.countByChildrenErrorMessage) {
-      const items = Object.entries(treeNode.countByChildrenErrorMessage).map(([key, value]) => ({ key, value }));
-      result.push(...items);
-    }
-
-    return !result.length ? undefined : result;
-  });
 
   protected readonly isTestCase = computed(() => {
     const artefactClass = this.artefactClass();

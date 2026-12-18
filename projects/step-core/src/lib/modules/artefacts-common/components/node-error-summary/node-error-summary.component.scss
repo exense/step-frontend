@@ -1,0 +1,69 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.node-error-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 1rem 0.8rem;
+}
+
+.node-error {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+.error-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2rem;
+  color: var(--status-FAILED);
+}
+
+.error-count {
+  border: 0.1rem solid currentColor;
+  border-radius: 1rem;
+  padding: 0 0.3rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.6rem;
+  white-space: nowrap;
+}
+
+.error-message,
+.error-popover {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  user-select: text;
+}
+
+.error-message {
+  line-height: 2rem;
+}
+
+@media (hover: hover) {
+  .error-message:not(:focus-visible) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+.error-popover {
+  max-width: 40rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.error-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

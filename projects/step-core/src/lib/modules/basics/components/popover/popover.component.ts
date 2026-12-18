@@ -66,6 +66,7 @@ export class PopoverComponent implements PopoverService, AfterViewInit, OnDestro
   readonly smallFont = input(true);
   readonly constrainToViewport = input(false);
   readonly mode = input<PopoverMode>(PopoverMode.BOTH);
+  readonly hoverIfTruncated = input<HTMLElement>();
   readonly toggledEvent = output<boolean>();
   protected readonly PopoverMode = PopoverMode;
 
@@ -247,6 +248,10 @@ export class PopoverComponent implements PopoverService, AfterViewInit, OnDestro
 
   protected handleTriggerMouseEnter(): void {
     if (this.mode() === PopoverMode.CLICK || this.mode() === PopoverMode.MANUAL || this.toggled) return;
+    const preview = this.hoverIfTruncated();
+    if (preview && preview.scrollHeight <= preview.clientHeight + 1 && preview.scrollWidth <= preview.clientWidth + 1) {
+      return;
+    }
     this.isMouseOverTrigger = true;
     this.tooltipTimeout = setTimeout(() => this.openPopover(), 300);
   }

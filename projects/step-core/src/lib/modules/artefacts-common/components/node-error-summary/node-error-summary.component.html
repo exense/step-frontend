@@ -1,0 +1,68 @@
+<div class="data-container">
+  <div class="container-title">Errors</div>
+  <div class="node-error-list">
+    @for (error of errors(); track error.id) {
+      <div class="node-error">
+        <div class="error-marker">
+          @if (error.count && error.count > 1) {
+            <span class="error-count" [attr.aria-label]="error.count + ' occurrences'">{{ error.count }}x</span>
+          } @else {
+            <step-icon name="alert-triangle" />
+          }
+        </div>
+        <ng-template #message>
+          @if (error.name) {
+            <strong>{{ error.name }}: </strong>
+          }
+          {{ error.message }}
+        </ng-template>
+        <step-popover
+          [mode]="PopoverMode.HOVER"
+          [hoverIfTruncated]="preview"
+          [whiteBackground]="true"
+          [constrainToViewport]="true"
+          [hasBackdrop]="false"
+        >
+          <div #preview class="error-message" tabindex="0">
+            <ng-container [ngTemplateOutlet]="message" />
+          </div>
+          <step-popover-content>
+            <div class="error-popover"><ng-container [ngTemplateOutlet]="message" /></div>
+          </step-popover-content>
+        </step-popover>
+      </div>
+    }
+  </div>
+  @if (loading()) {
+    <span class="muted" role="status">Loading errors…</span>
+  } @else if (failed()) {
+    <span class="muted" role="status">Could not load additional errors.</span>
+  }
+  @if (hasMore() || page() > 0) {
+    <div class="error-pagination">
+      @if (!loading() && !failed()) {
+        <span>Errors {{ rangeStart() }}–{{ rangeEnd() }}</span>
+      }
+      <button
+        type="button"
+        mat-icon-button
+        aria-label="Previous errors"
+        matTooltip="Previous errors"
+        [disabled]="page() === 0 || loading()"
+        (click)="pageChange.emit(page() - 1)"
+      >
+        <step-icon name="chevron-left" />
+      </button>
+      <button
+        type="button"
+        mat-icon-button
+        aria-label="Next errors"
+        matTooltip="Next errors"
+        [disabled]="!hasMore() || loading()"
+        (click)="pageChange.emit(page() + 1)"
+      >
+        <step-icon name="chevron-right" />
+      </button>
+    </div>
+  }
+</div>
