@@ -36,7 +36,6 @@ export interface DrillDownReportNodePartialTreeStackItemConfig {
 export interface DrillDownAggregatedReportNodeStackItemConfig {
   type: DrillDownStackItemType.AGGREGATED_REPORT_NODE;
   nodeId: string;
-  partialTreeRootNodeId?: string;
   searchStatuses?: Status[];
 }
 
@@ -63,6 +62,7 @@ export interface DrillDownReportNodePartialTreeStackItem extends DrillDownReport
 export interface DrillDownAggregatedReportNodeStackItem extends DrillDownAggregatedReportNodeStackItemConfig {
   id: string;
   data: AggregatedTreeNode;
+  partialTreeRootNodeId?: string;
 }
 
 export type DrillDownStackItem =

@@ -14,7 +14,7 @@ export class HttpErrorLoggerService {
     this.isEnabled = false;
   }
 
-  log(message: string, error: Error): void {
+  log(message: string, error: unknown): void {
     if (!this.isEnabled) {
       return;
     }

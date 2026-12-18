@@ -1,3 +1,4 @@
+import { DashletRequest } from '../../modules/_common/types/dashlet-request';
 import {
   ChangeDetectorRef,
   Component,
@@ -10,7 +11,6 @@ import {
   OnInit,
   output,
   Output,
-  signal,
   SimpleChanges,
   ViewEncapsulation,
 } from '@angular/core';
@@ -37,7 +37,7 @@ import {
 } from '@exense/step-core';
 import { TsComparePercentagePipe } from './ts-compare-percentage.pipe';
 import { TableColumnType } from '../../modules/_common/types/table-column-type';
-import { BehaviorSubject, finalize, forkJoin, map, Observable, of, Subject, switchMap, take, tap } from 'rxjs';
+import { BehaviorSubject, forkJoin, map, Observable, of, Subject, switchMap, take, tap } from 'rxjs';
 import { ChartDashlet } from '../../modules/_common/types/chart-dashlet';
 import { MatDialog } from '@angular/material/dialog';
 import { TableDashletSettingsComponent } from '../table-dashlet-settings/table-dashlet-settings.component';
@@ -114,7 +114,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
   @Output() shiftRight = new EventEmitter();
   readonly emptyStateChange = output<boolean>();
 
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly compareRequest = new DashletRequest();
 
   private _timeSeriesService = inject(TimeSeriesService);
   private _matDialog = inject(MatDialog);
@@ -148,33 +148,36 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     }
     this.prepareState();
     this.tableDataSource = new TableLocalDataSource(this.tableData$, this.getDatasourceConfig());
-    this.fetchBaseData()
-      .pipe(
-        switchMap(() => this.updateTableData()),
-        finalize(() => this.isLoading.set(false)),
-      )
-      .subscribe();
+    this.refresh().subscribe();
   }
 
   // eslint-disable-next-line step-lint/component-public-fields
   override refresh(blur?: boolean): Observable<any> {
-    this.isLoading.set(true);
-    return this.fetchBaseData().pipe(
-      switchMap(() => this.updateTableData()),
-      finalize(() => this.isLoading.set(false)),
+    const details = this.requestDetails();
+    return this.dataRequest.run(details, () =>
+      this.fetchBaseData().pipe(
+        switchMap(() => {
+          details.operation = 'Build table and resolve legend';
+          return this.updateTableData();
+        }),
+      ),
     );
   }
 
   // eslint-disable-next-line step-lint/component-public-fields
   refreshCompareData(): Observable<any> {
-    this.isLoading.set(true);
-    return this.fetchData(true).pipe(
-      tap((response) => {
-        this.compareBuckets = response.buckets;
-        this.truncated = response.truncated;
-      }),
-      switchMap(() => this.updateTableData()),
-      finalize(() => this.isLoading.set(false)),
+    const details = this.requestDetails(this.compareContext!);
+    return this.compareRequest.run(details, () =>
+      this.fetchData(true).pipe(
+        tap((response) => {
+          this.compareBuckets = response.buckets;
+          this.truncated = response.truncated;
+        }),
+        switchMap(() => {
+          details.operation = 'Build comparison table and resolve legend';
+          return this.updateTableData();
+        }),
+      ),
     );
   }
 
@@ -259,9 +262,8 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     this.compareBuckets = this.baseBuckets;
     this.compareRequestOql = this.baseRequestOql;
     this.updateVisibleColumns();
-    this.isLoading.set(true);
-    this.updateTableData()
-      .pipe(finalize(() => this.isLoading.set(false)))
+    this.compareRequest
+      .run({ ...this.requestDetails(), operation: 'Update comparison table' }, () => this.updateTableData())
       .subscribe();
   }
 
@@ -271,9 +273,8 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
     this.compareContext = undefined;
     this.compareBuckets = [];
     this.updateVisibleColumns();
-    this.isLoading.set(true);
-    this.updateTableData()
-      .pipe(finalize(() => this.isLoading.set(false)))
+    this.compareRequest
+      .run({ ...this.requestDetails(), operation: 'Update comparison table' }, () => this.updateTableData())
       .subscribe();
   }
 
@@ -645,7 +646,7 @@ export class TableDashletComponent extends ChartDashlet implements OnInit, OnCha
   }
   // eslint-disable-next-line step-lint/component-public-fields
   override getContext(): TimeSeriesContext {
-    throw new Error('Method not implemented.');
+    return this.context();
   }
 
   // eslint-disable-next-line step-lint/component-public-fields

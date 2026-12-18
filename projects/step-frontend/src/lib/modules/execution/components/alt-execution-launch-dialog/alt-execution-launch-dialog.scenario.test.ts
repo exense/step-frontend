@@ -11,6 +11,7 @@ import {
   provideTestStepApi,
   RepositoryObjectReference,
   ScreenDataMetaService,
+  ScreenInput,
   StepCoreModule,
 } from '@exense/step-core';
 import { of } from 'rxjs';
@@ -83,11 +84,11 @@ describe('Execution launch dialog loading', () => {
     http.verify();
   }));
 
-  function render(): void {
+  function render(screenInputs: ScreenInput[] = []): void {
     for (let i = 0; i < 4; i++) {
       application.tick();
       tick(500);
-      http.match((request) => request.url.includes('/screens/')).forEach((request) => request.flush([]));
+      http.match((request) => request.url.includes('/screens/')).forEach((request) => request.flush(screenInputs));
       http
         .match((request) => request.url.endsWith('/app/repositories/parameters'))
         .forEach((request) => request.flush([]));
@@ -212,4 +213,108 @@ describe('Execution launch dialog loading', () => {
     start.flush('execution');
     flushMicrotasks();
   }));
+
+  it.each(['field', 'option', 'none'] as const)(
+    'keeps relaunch parameters editable with %s activation rules and waits for the latest values',
+    fakeAsync((activation: 'field' | 'option' | 'none') => {
+      const inputs: ScreenInput[] = [
+        { id: 'version', input: { id: 'VERSION', label: 'Version', type: 'TEXT' } },
+        {
+          id: 'target',
+          input: {
+            id: 'TARGET',
+            label: 'Target',
+            type: 'DROPDOWN',
+            activationExpression: activation === 'field' ? { script: 'VERSION != "hidden"' } : undefined,
+            options: [
+              { value: 'default' },
+              {
+                value: 'conditional',
+                activationExpression: activation === 'option' ? { script: 'VERSION != "hidden"' } : undefined,
+              },
+            ],
+          },
+        },
+      ];
+      const ref = dialogs.open(AltExecutionLaunchDialogComponent, {
+        data: {
+          title: 'Relaunch Execution',
+          repoRef: { repositoryID: 'local', repositoryParameters: { planid: 'plan' } },
+          parameters: { VERSION: '3.31.1', TARGET: 'default' },
+          relaunchExecutionId: 'previous',
+        },
+      });
+      render(inputs);
+      http
+        .expectOne((request) => request.url.endsWith('/controller/repository/artefact/info'))
+        .flush({ name: 'Typing regression', type: 'TestCase' });
+      http.expectOne((request) => request.url.endsWith('/controller/repository/report')).flush({ runs: [] });
+      http.expectOne((request) => request.url.includes('/executions/previous/reportnodes?')).flush([]);
+      application.tick();
+      flushMicrotasks();
+      application.tick();
+      if (activation !== 'none') {
+        expect(document.querySelector('step-custom-forms')?.closest('[inert]')).not.toBeNull();
+      }
+      render(inputs);
+
+      const version = document.querySelector<HTMLInputElement>('step-custom-forms input')!;
+      const execute = document.querySelector<HTMLButtonElement>('step-execution-actions button.mat-primary')!;
+      version.focus();
+      for (const character of '-next') {
+        version.value += character;
+        version.dispatchEvent(new Event('input', { bubbles: true }));
+        application.tick();
+        expect(version.closest('[inert]')).toBeNull();
+        expect(document.activeElement).toBe(version);
+        expect(execute.disabled).toBe(true);
+        tick(100);
+      }
+      expect(version.value).toBe('3.31.1-next');
+      ref.componentInstance.execute(false);
+      http.expectNone((request) => request.url.endsWith('/executions/start'));
+      tick(400);
+      application.tick();
+
+      if (activation !== 'none') {
+        const evaluation = http.expectOne((request) => request.url.endsWith('/screen-inputs'));
+        expect(JSON.parse(evaluation.request.body).VERSION).toBe('3.31.1-next');
+        expect(version.closest('[inert]')).toBeNull();
+        expect(execute.disabled).toBe(true);
+        version.value += '-latest';
+        version.dispatchEvent(new Event('input', { bubbles: true }));
+        application.tick();
+        evaluation.flush(inputs);
+        flushMicrotasks();
+        application.tick();
+        expect(version.value).toBe('3.31.1-next-latest');
+        expect(execute.disabled).toBe(true);
+        execute.click();
+        http.expectNone((request) => request.url.endsWith('/executions/start'));
+        tick(500);
+        application.tick();
+        const latestEvaluation = http.expectOne((request) => request.url.endsWith('/screen-inputs'));
+        expect(JSON.parse(latestEvaluation.request.body).VERSION).toBe('3.31.1-next-latest');
+        const active =
+          activation === 'field'
+            ? inputs.slice(0, 1)
+            : [inputs[0], { ...inputs[1], input: { ...inputs[1].input, options: [{ value: 'default' }] } }];
+        latestEvaluation.flush(active);
+        render(active);
+        expect(document.querySelector('step-custom-forms input')).toBe(version);
+        expect(document.activeElement).toBe(version);
+        expect(document.querySelector('step-custom-forms step-select') === null).toBe(activation === 'field');
+        execute.click();
+        render(active);
+      }
+
+      const start = http.expectOne((request) => request.url.endsWith('/executions/start'));
+      expect(start.request.body.customParameters).toEqual({
+        VERSION: activation === 'none' ? '3.31.1-next' : '3.31.1-next-latest',
+        ...(activation === 'field' ? {} : { TARGET: 'default' }),
+      });
+      start.flush('execution');
+      flushMicrotasks();
+    }),
+  );
 });
