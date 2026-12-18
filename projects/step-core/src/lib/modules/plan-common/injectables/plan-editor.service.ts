@@ -30,12 +30,23 @@ export class PlanEditorService implements PlanEditorStrategy, OnDestroy {
 
   readonly isReadonly = computed(() => {
     const context = this.planContextInternal();
-    return context?.entity.customFields?.['readOnly'] === true;
+    const customFields = context?.entity.customFields;
+    // Also the entities of an automation package dependency: they are managed through the packages declaring them
+    return customFields?.['readOnly'] === true || customFields?.['automationPackageDependency'] === true;
   });
 
   readonly plan = computed(() => {
     const planContext = this.planContextInternal();
     return planContext?.plan ?? ({} as Plan);
+  });
+
+  /**
+   * The automation package of the edited plan or composite keyword, if any. Plans and keywords are looked up in it
+   * and in its dependencies first, as during an execution.
+   */
+  readonly automationPackageId = computed(() => {
+    const context = this.planContextInternal();
+    return context?.entity.customFields?.['automationPackageId'] as string | undefined;
   });
 
   readonly strategyChanged$ = this.strategyChangedInternal$.asObservable();

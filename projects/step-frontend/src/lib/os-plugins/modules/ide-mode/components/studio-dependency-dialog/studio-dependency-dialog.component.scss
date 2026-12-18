@@ -1,0 +1,75 @@
+@use 'projects/step-core/styles/core-variables' as var;
+
+step-studio-dependency-dialog {
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  step-form-field .form-field-content > input {
+    min-width: 0;
+  }
+
+  step-alert {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  // The settings button is on the right of the title, as in the upload dialog of automation packages
+  h1.mat-mdc-dialog-title .header-title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: -3rem;
+  }
+
+  h1.mat-mdc-dialog-title .header-title > div {
+    margin-left: auto;
+  }
+
+  step-icon.active {
+    stroke: var(--step-accent-color, var.$dark-blue);
+  }
+
+  button.maven step-icon {
+    stroke: none !important;
+    fill: var(--step-text-color, var.$blue-700) !important;
+  }
+
+  // The active Maven snippet button, in the label row of the field
+  button.maven.selected {
+    min-width: 0;
+    width: 3rem;
+    height: 3rem;
+    background: var(--step-accent-color, var.$blue-600);
+
+    step-icon {
+      fill: white !important;
+    }
+  }
+
+  // The snippet editors stay short to keep the dialog compact. The library is optional and gets less room
+  step-rich-editor.package-snippet {
+    min-height: 12rem;
+  }
+
+  step-rich-editor.library-snippet {
+    min-height: 7rem;
+  }
+
+  .error {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    margin: 0;
+    color: var.$red-650;
+    overflow-wrap: anywhere;
+
+    step-icon {
+      flex-shrink: 0;
+    }
+  }
+}

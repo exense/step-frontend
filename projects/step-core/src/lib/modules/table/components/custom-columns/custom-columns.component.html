@@ -20,17 +20,24 @@
       }
     </th>
     <td mat-cell *matCellDef="let element">
-      @if (col.input! | customCellComponents; as customCellKeys) {
-        <div class="custom-cell-container">
-          @for (cellKey of customCellKeys; track cellKey) {
-            <step-custom-cell [itemKey]="cellKey" [context]="element | getObjectField: entitySubPath" />
-          }
+      <ng-template #cellContent>
+        @if (col.input! | customCellComponents; as customCellKeys) {
+          <div class="custom-cell-container">
+            @for (cellKey of customCellKeys; track cellKey) {
+              <step-custom-cell [itemKey]="cellKey" [context]="element | getObjectField: entitySubPath" />
+            }
+          </div>
+        } @else {
+          {{ $any(element | getObjectField: entitySubPath) | getObjectField: col.input!.id! }}
+        }
+      </ng-template>
+      @if (cellSuffix && cellSuffix.column() === col.input!.id!) {
+        <div class="cell-with-suffix">
+          <ng-container *ngTemplateOutlet="cellContent" />
+          <ng-container *ngTemplateOutlet="cellSuffix.template(); context: { $implicit: element }" />
         </div>
       } @else {
-        {{ $any(element | getObjectField: entitySubPath) | getObjectField: col.input!.id! }}
-      }
-      @if (cellSuffix && cellSuffix.column() === col.input!.id!) {
-        <ng-container *ngTemplateOutlet="cellSuffix.template(); context: { $implicit: element }" />
+        <ng-container *ngTemplateOutlet="cellContent" />
       }
     </td>
   </ng-container>

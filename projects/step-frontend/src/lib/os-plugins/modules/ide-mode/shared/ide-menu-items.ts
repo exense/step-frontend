@@ -1,4 +1,4 @@
-import { MenuEntry } from '@exense/step-core';
+import { MenuEntry, STUDIO_DEPENDENCIES_ROUTE } from '@exense/step-core';
 
 const ideMenuItem = (item: Omit<MenuEntry, 'isVisibleFunction' | 'isEnabledFunction'>): MenuEntry => ({
   ...item,
@@ -34,6 +34,13 @@ export const IDE_MENU_ITEMS: MenuEntry[] = [
     title: 'Schedules',
     icon: 'clock',
     weight: 40,
+    parentId: 'automation-root',
+  }),
+  ideMenuItem({
+    id: STUDIO_DEPENDENCIES_ROUTE,
+    title: 'Dependencies',
+    icon: 'automation-package-dependency',
+    weight: 50,
     parentId: 'automation-root',
   }),
   ideMenuItem({ id: 'execute-root', title: 'Reporting', icon: 'file-check-03', weight: 20 }),

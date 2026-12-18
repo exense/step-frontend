@@ -140,6 +140,17 @@ export class IdeStateService implements IdeStateStrategy {
       .subscribe((result) => this.onPackageOpened(result));
   }
 
+  /**
+   * Reads the open package again, e.g. after its dependencies changed: its warnings and the data shown are refreshed.
+   * Unlike {@link reload}, the current page stays
+   */
+  refresh(): void {
+    this._studioApi
+      .getCurrentAp()
+      .pipe(map((result) => (!result?.directory ? undefined : result)))
+      .subscribe((currentAp) => this.setPackage(currentAp));
+  }
+
   reload(): void {
     const directory = this.currentPackage()?.directory;
     if (directory && !this.inProgress()) {
@@ -152,7 +163,7 @@ export class IdeStateService implements IdeStateStrategy {
     if (!automationPackage) {
       return;
     }
-    this._accessHistory.addToHistory(automationPackage);
+    this._accessHistory.refresh();
     if (!this.isHomeRoute()) {
       void this._router.navigateByUrl(this._defaultPage(true));
     }

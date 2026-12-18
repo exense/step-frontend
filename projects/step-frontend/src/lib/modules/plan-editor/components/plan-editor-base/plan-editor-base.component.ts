@@ -292,6 +292,7 @@ export class PlanEditorBaseComponent
 
     const artefact = this._treeState.getSelectedNodes()[0]?.originalArtefact;
     const bindings = this._planEditorService.targetExecutionParameters();
+    const automationPackageId = this._planEditorService.automationPackageId();
     if (artefact?._class === 'CallPlan') {
       const planId = this._planEditorService.planContext()?.id;
       if (!planId || !artefact.id || !this._planReferencePolicy.canNavigateToReferencedPlan(artefact)) {
@@ -299,7 +300,7 @@ export class PlanEditorBaseComponent
       }
 
       this._planApi
-        .lookupCallPlanWithBindings({ callPlan: artefact, bindings })
+        .lookupCallPlanWithBindings({ callPlan: artefact, bindings, automationPackageId })
         .pipe(
           catchError(() => EMPTY),
           switchMap((plan) =>
@@ -311,7 +312,7 @@ export class PlanEditorBaseComponent
         .subscribe();
     } else if (artefact?._class === 'CallKeyword') {
       this._keywordCallsApi
-        .lookupCallFunctionWithBindings({ callFunction: artefact, bindings })
+        .lookupCallFunctionWithBindings({ callFunction: artefact, bindings, automationPackageId })
         .pipe(
           catchError(() => EMPTY),
           switchMap((keyword) =>

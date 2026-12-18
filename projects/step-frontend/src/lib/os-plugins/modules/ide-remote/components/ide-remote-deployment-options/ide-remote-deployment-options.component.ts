@@ -30,6 +30,7 @@ export class IdeRemoteDeploymentOptionsComponent {
     add('Force refresh of snapshots', request.forceRefreshOfSnapshots);
     add('Deployment timeout', request.deploymentTimeout);
     add('Execute keywords on controller', request.executeKeywordsOnController);
+    add('Dependencies project', request.dependenciesProjectName);
     return options;
   });
   protected readonly attributeGroups = computed(() => {

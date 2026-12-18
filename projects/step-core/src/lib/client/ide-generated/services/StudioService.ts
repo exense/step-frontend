@@ -10,6 +10,8 @@ import type { RemoteDefaults } from '../models/RemoteDefaults';
 import type { RemoteDeploymentRequest } from '../models/RemoteDeploymentRequest';
 import type { RemoteExecution } from '../models/RemoteExecution';
 import type { RemoteExecutionRequest } from '../models/RemoteExecutionRequest';
+import type { StudioDependency } from '../models/StudioDependency';
+import type { StudioDependencyRequest } from '../models/StudioDependencyRequest';
 
 import { BaseHttpRequest } from '../../generated/core/BaseHttpRequest';
 
@@ -64,6 +66,74 @@ export class StudioService {
     return this.httpRequest.request({
       method: 'GET',
       url: '/local/studio/ap/current',
+    });
+  }
+
+  /**
+   * @returns Array<StudioDependency> the dependencies declared by the open package, with the result of their deployment
+   * @throws ApiError
+   */
+  public getDependencies(): Observable<Array<StudioDependency>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/local/studio/ap/dependencies',
+    });
+  }
+
+  /**
+   * Adds a dependency to the open package, and deploys the dependencies again
+   * @returns Array<StudioDependency> the dependencies of the open package
+   * @throws ApiError
+   */
+  public addDependency(requestBody?: StudioDependencyRequest): Observable<Array<StudioDependency>> {
+    return this.httpRequest.request({
+      method: 'POST',
+      url: '/local/studio/ap/dependencies',
+      body: requestBody,
+      mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * Replaces a dependency of the open package, and deploys the dependencies again
+   * @returns Array<StudioDependency> the dependencies of the open package
+   * @throws ApiError
+   */
+  public replaceDependency(index: number, requestBody?: StudioDependencyRequest): Observable<Array<StudioDependency>> {
+    return this.httpRequest.request({
+      method: 'PUT',
+      url: '/local/studio/ap/dependencies/{index}',
+      path: {
+        index: index,
+      },
+      body: requestBody,
+      mediaType: 'application/json',
+    });
+  }
+
+  /**
+   * Removes a dependency from the open package, and deploys the dependencies again
+   * @returns Array<StudioDependency> the dependencies of the open package
+   * @throws ApiError
+   */
+  public removeDependency(index: number): Observable<Array<StudioDependency>> {
+    return this.httpRequest.request({
+      method: 'DELETE',
+      url: '/local/studio/ap/dependencies/{index}',
+      path: {
+        index: index,
+      },
+    });
+  }
+
+  /**
+   * @returns Array<AutomationPackageDescriptor> the automation packages opened recently, the last one first
+   * @throws ApiError
+   */
+  public getRecentAps(): Observable<Array<AutomationPackageDescriptor>> {
+    return this.httpRequest.request({
+      method: 'GET',
+      url: '/local/studio/ap/recent',
     });
   }
 

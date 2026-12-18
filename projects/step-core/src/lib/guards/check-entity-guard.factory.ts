@@ -83,6 +83,35 @@ export const checkEntityGuardFactory =
         }
 
         const entity = entityOrUrl;
+        const entityLabel = (
+          _entityRegistry.getEntities().find((entity) => entity.type === config.entityType)?.label ?? config.entityType
+        ).toLowerCase();
+
+        const showWarning = (message: string, action?: { url: string; label: string }): void => {
+          if (_projectScopeWarning) {
+            _projectScopeWarning.show({
+              icon: 'alert-triangle',
+              message,
+              action,
+            });
+          } else {
+            const messageHtml = action
+              ? `${escapeHtml(message)} <a href="${escapeHtml(action.url)}">${escapeHtml(action.label)}</a>`
+              : escapeHtml(message);
+            _multipleProjects.showProjectMessage({
+              icon: 'alert-triangle',
+              message: messageHtml,
+            });
+          }
+        };
+
+        // The automation package dependencies are managed through the automation packages declaring them
+        if (
+          (entity as { customFields?: Record<string, unknown> }).customFields?.['automationPackageDependency'] === true
+        ) {
+          showWarning(`This ${entityLabel} belongs to an automation package dependency and is read-only.`);
+          return true;
+        }
 
         if (_auth.hasRight('admin-no-multitenancy')) {
           return true;
@@ -104,9 +133,6 @@ export const checkEntityGuardFactory =
           );
         }
         const writableEntityText = config.entityType !== 'execution' ? ' and is read-only' : '';
-        const entityLabel = (
-          _entityRegistry.getEntities().find((entity) => entity.type === config.entityType)?.label ?? config.entityType
-        ).toLowerCase();
         const message = `This ${entityLabel} doesn't belong to the currently selected project${writableEntityText}.`;
         const action = openUrl
           ? {
@@ -115,21 +141,7 @@ export const checkEntityGuardFactory =
             }
           : undefined;
 
-        if (_projectScopeWarning) {
-          _projectScopeWarning.show({
-            icon: 'alert-triangle',
-            message,
-            action,
-          });
-        } else {
-          const messageHtml = action
-            ? `${escapeHtml(message)} <a href="${escapeHtml(action.url)}">${escapeHtml(action.label)}</a>`
-            : escapeHtml(message);
-          _multipleProjects.showProjectMessage({
-            icon: 'alert-triangle',
-            message: messageHtml,
-          });
-        }
+        showWarning(message, action);
 
         return true;
       }),

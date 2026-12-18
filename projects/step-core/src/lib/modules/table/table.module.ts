@@ -39,6 +39,7 @@ import { ActivityColDirective } from './directives/activity-col.directive';
 import { HeaderCellContainerComponent } from './components/header-cell-container/header-cell-container.component';
 import { ColumnSettingsSaveDashletComponent } from './components/column-settings-save-dashlet/column-settings-save-dashlet.component';
 import { ActionColDirective } from './directives/action-col.directive';
+import { TrailingColDirective } from './directives/trailing-col.directive';
 import { CustomCellColInputPipe } from './pipe/custom-cell-col-input.pipe';
 import { CustomCellApplySubPathPipe } from './pipe/custom-cell-apply-sub-path.pipe';
 import { SettingsInsideActionColDirective } from './directives/settings-inside-action-col.directive';
@@ -96,6 +97,7 @@ import { ExtractHighlightedItemPipe } from './pipe/extract-highlighted-item.pipe
     ColumnSettingsComponent,
     ActivityColDirective,
     ActionColDirective,
+    TrailingColDirective,
     HeaderCellContainerComponent,
     ColumnSettingsSaveDashletComponent,
     CustomCellColInputPipe,
@@ -124,6 +126,7 @@ import { ExtractHighlightedItemPipe } from './pipe/extract-highlighted-item.pipe
     PaginatorComponent,
     ActivityColDirective,
     ActionColDirective,
+    TrailingColDirective,
     HeaderCellContainerComponent,
     ColumnSettingsSaveDashletComponent,
     SettingsInsideActionColDirective,
@@ -180,6 +183,7 @@ export * from './directives/custom-cell-suffix.directive';
 export * from './directives/column.directive';
 export * from './directives/activity-col.directive';
 export * from './directives/action-col.directive';
+export * from './directives/trailing-col.directive';
 export * from './shared/search-value';
 export * from './shared/table-remote-data-source';
 export * from './shared/table-local-data-source';

@@ -1,0 +1,43 @@
+@use 'projects/step-core/styles/core-variables' as var;
+@use 'projects/step-core/styles/core-mixins' as core;
+
+:host {
+  @include core.table-container;
+}
+
+.header {
+  @include core.table-header;
+  align-items: center;
+}
+
+.header-btn {
+  border-radius: 2rem;
+}
+
+.empty {
+  padding: 1.6rem;
+  color: var.$gray-500;
+}
+
+.entity-icon-cell {
+  width: 0;
+}
+
+.reference {
+  overflow-wrap: anywhere;
+}
+
+.status-available,
+.status-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  step-icon {
+    flex-shrink: 0;
+  }
+}
+
+.status-error {
+  color: var.$red-650;
+}

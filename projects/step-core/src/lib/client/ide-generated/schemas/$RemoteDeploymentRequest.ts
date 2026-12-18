@@ -46,5 +46,8 @@ export const $RemoteDeploymentRequest = {
     executeKeywordsOnController: {
       type: 'boolean',
     },
+    dependenciesProjectName: {
+      type: 'string',
+    },
   },
 } as const;

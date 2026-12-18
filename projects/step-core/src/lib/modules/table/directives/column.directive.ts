@@ -6,6 +6,7 @@ import { CustomColumnsBaseComponent } from '../components/custom-columns/custom-
 import { ActivityColDirective } from './activity-col.directive';
 import { ColumnInfo } from '../types/column-info';
 import { ActionColDirective } from './action-col.directive';
+import { TrailingColDirective } from './trailing-col.directive';
 
 @Directive({
   selector:
@@ -19,6 +20,7 @@ export class ColumnDirective {
   private _searchColumn = inject(SearchColDirective, { self: true, optional: true });
   private _colLabel = inject(ActivityColDirective, { self: true, optional: true });
   private _actionCol = inject(ActionColDirective, { self: true, optional: true });
+  private _trailingCol = inject(TrailingColDirective, { self: true, optional: true });
 
   get isCustom(): boolean {
     return !!this._customColumns;
@@ -28,18 +30,24 @@ export class ColumnDirective {
     return !!this._actionCol;
   }
 
+  get isTrailingColumn(): boolean {
+    return !!this._trailingCol;
+  }
+
   get ready$(): Observable<unknown> {
     return !this.isCustom ? of(true) : this._customColumns?.columnsReady$!;
   }
 
   get columnDefinitions(): MatColumnDef[] {
-    return !this.isCustom ? [this._matColumnDef!].filter((x) => !!x) : this._customColumns!.colDef?.map((x) => x) ?? [];
+    return !this.isCustom
+      ? [this._matColumnDef!].filter((x) => !!x)
+      : (this._customColumns!.colDef?.map((x) => x) ?? []);
   }
 
   get searchColumnDefinitions(): SearchColDirective[] {
     const searchCols = !this.isCustom
       ? [this._searchColumn!].filter((x) => !!x)
-      : this._customColumns!.searchColDef?.map((x) => x) ?? [];
+      : (this._customColumns!.searchColDef?.map((x) => x) ?? []);
 
     return searchCols.filter((col) => !col.isSearchDisabled);
   }

@@ -57,6 +57,21 @@ export class ScriptEditorComponent implements AfterViewInit, CanLeaveComponent {
     return convertScriptLanguageToAce(lang) ?? AceMode.JAVASCRIPT;
   });
 
+  /**
+   * The reason why the keyword is read-only, e.g. for a keyword of an automation package dependency. Undefined if it
+   * is editable
+   */
+  protected readonly readOnlyReason = computed(() => {
+    const customFields = this.keyword()?.customFields;
+    if (customFields?.['readOnly'] === true) {
+      return (customFields['readOnlyReason'] as string | undefined) || 'This keyword is read-only.';
+    } else if (customFields?.['automationPackageDependency'] === true) {
+      return 'This keyword belongs to an automation package dependency and is read-only.';
+    } else {
+      return undefined;
+    }
+  });
+
   protected readonly keywordScript = model('');
   protected readonly hasChanges = computed(() => {
     const initialScript = this.initialScript();
@@ -128,6 +143,10 @@ export class ScriptEditorComponent implements AfterViewInit, CanLeaveComponent {
     const script = this.keywordScript();
     if (!keywordId) {
       return of(false);
+    }
+    // A read-only keyword is executed as it is
+    if (this.readOnlyReason()) {
+      return of(true);
     }
     return this._keywordEditorApi.saveFunctionScript(keywordId, script).pipe(
       tap(() => {

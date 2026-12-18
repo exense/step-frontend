@@ -2,6 +2,21 @@ step-automation-package-entities-dialog {
   .dialog-content {
     max-height: unset;
   }
+  .entities-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+
+    .breadcrumb-separator {
+      width: 1.6rem;
+      height: 1.6rem;
+    }
+
+    .breadcrumb-current {
+      font-weight: 500;
+    }
+  }
   .tab-content {
     overflow-y: auto;
     min-height: 20.5rem;

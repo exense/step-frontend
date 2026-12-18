@@ -13,9 +13,15 @@ export class PlanAlertsComponent {
 
   protected readonly _planAlerts = inject(ViewRegistryService).getDashlets('plan/alerts');
 
-  protected readonly readOnlyFields = computed(() => {
+  protected readonly readOnlyReason = computed(() => {
     const planContext = this.planContext();
     const fields = planContext?.entity.customFields;
-    return fields?.['readOnly'] === true ? fields : undefined;
+    if (fields?.['readOnly'] === true) {
+      return (fields['readOnlyReason'] as string | undefined) || 'This plan is read-only.';
+    } else if (fields?.['automationPackageDependency'] === true) {
+      return 'This plan belongs to an automation package dependency and is read-only.';
+    } else {
+      return undefined;
+    }
   });
 }

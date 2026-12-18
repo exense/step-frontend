@@ -10,6 +10,7 @@ import { BulkSelectionType } from '../../types/bulk-selection-type.enum';
 @Injectable()
 export class EntitySelectionStateImpl<KEY, ENTITY> implements EntitySelectionStateUpdatable<KEY, ENTITY>, OnDestroy {
   private selectionKeyProperty!: string;
+  private isSelectableEntity?: (entity: ENTITY) => boolean;
 
   private selectedKeysInternal = signal<KEY[]>([]);
   private selectionTypeInternal = signal<BulkSelectionType>(BulkSelectionType.NONE);
@@ -23,8 +24,13 @@ export class EntitySelectionStateImpl<KEY, ENTITY> implements EntitySelectionSta
 
   readonly selectionType = this.selectionTypeInternal.asReadonly();
 
-  setup(selectionKeyProperty: string): void {
+  setup(selectionKeyProperty: string, isSelectable?: (entity: ENTITY) => boolean): void {
     this.selectionKeyProperty = selectionKeyProperty;
+    this.isSelectableEntity = isSelectable;
+  }
+
+  isSelectable(item: ENTITY): boolean {
+    return this.isSelectableEntity?.(item) ?? true;
   }
 
   ngOnDestroy(): void {
@@ -54,7 +60,10 @@ export class EntitySelectionStateImpl<KEY, ENTITY> implements EntitySelectionSta
     ) {
       const entityParams = params as UpdateSelectionParamsEntities<ENTITY>;
       const { entities, selectionType, mode } = entityParams;
-      const keys = entities!.map((entity) => this.getSelectionKey(entity));
+      // Selecting all or the visible entities skips the ones that cannot be selected
+      const keys = entities!
+        .filter((entity) => this.isSelectable(entity))
+        .map((entity) => this.getSelectionKey(entity));
       this.updateSelection({ keys, selectionType, mode });
       return;
     }

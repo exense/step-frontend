@@ -2,6 +2,7 @@
 /* tslint:disable */
 /* eslint-disable */
 
+import type { AutomationPackageDependencyInfo } from './AutomationPackageDependencyInfo';
 import type { Expression } from './Expression';
 
 export type AutomationPackage = {
@@ -23,5 +24,8 @@ export type AutomationPackage = {
   plansAttributes?: Record<string, string>;
   tokenSelectionCriteria?: Record<string, string>;
   executeFunctionsLocally?: boolean;
+  automationPackageDependencyIds?: Array<string>;
+  dependenciesProjectName?: string;
+  dependencyInfo?: AutomationPackageDependencyInfo;
   id?: string;
 };

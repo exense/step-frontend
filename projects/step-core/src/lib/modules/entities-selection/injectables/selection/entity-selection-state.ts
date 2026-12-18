@@ -19,6 +19,7 @@ export abstract class EntitySelectionState<KEY, ENTITY> {
 
   abstract isSelected(item: ENTITY): boolean;
   abstract isSelectedByKey(key: KEY): boolean;
+  abstract isSelectable(item: ENTITY): boolean;
 }
 
 export abstract class EntitySelectionStateUpdatable<KEY, ENTITY> extends EntitySelectionState<KEY, ENTITY> {

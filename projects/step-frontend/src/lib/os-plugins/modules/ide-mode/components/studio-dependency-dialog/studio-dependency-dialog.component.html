@@ -1,0 +1,148 @@
+<step-modal-window [title]="isEdit ? 'Edit Dependency' : 'Add Dependency'" [disableCloseByEsc]="saving()">
+  <div class="advanced-settings-toggle" step-modal-window-title>
+    <button
+      type="button"
+      tabindex="-1"
+      mat-icon-button
+      matTooltip="Display Advanced Settings"
+      (click)="showAdvancedSettings.set(!showAdvancedSettings())"
+    >
+      <step-icon [class.active]="showAdvancedSettings()" name="settings" />
+    </button>
+  </div>
+  <form step-modal-window-body id="studio-dependency-form" [formGroup]="form" (ngSubmit)="save()">
+    <step-alert [type]="AlertType.INFO">
+      <step-icon name="info" />
+      <span>
+        Local paths of packages and libraries only work locally. Use Maven coordinates to deploy or execute centrally.
+      </span>
+    </step-alert>
+    @if (packageMode() === ReferenceMode.MAVEN_SNIPPET) {
+      <step-form-field [showRequiredMarker]="true">
+        <step-label>Package (Maven Snippet)</step-label>
+        <step-label-addon>
+          <button
+            type="button"
+            class="selected maven"
+            mat-stroked-button
+            matTooltip="Use Maven coordinates or a local path instead of a Maven snippet"
+            (click)="packageMode.set(ReferenceMode.REFERENCE)"
+          >
+            <step-icon name="maven" />
+          </button>
+        </step-label-addon>
+        <step-rich-editor
+          data-step-testid="studio-dependency-package-snippet"
+          class="package-snippet"
+          [syntaxMode]="AceMode.XML"
+          formControlName="packageSnippet"
+        />
+        @if (packageMissing()) {
+          <step-error>A package is required</step-error>
+        }
+      </step-form-field>
+    } @else {
+      <step-form-field [showRequiredMarker]="true">
+        <step-label>Package</step-label>
+        <input
+          data-step-testid="studio-dependency-package"
+          type="text"
+          formControlName="packageReference"
+          placeholder="mvn:groupId:artifactId:version or the absolute path of a local package"
+        />
+        <step-suffix class="button-suffix">
+          <button
+            type="button"
+            mat-stroked-button
+            matTooltip="Browse for a local package"
+            (click)="browsePackage()"
+            [disabled]="saving()"
+          >
+            <step-icon name="folder" />
+          </button>
+          <button
+            type="button"
+            class="maven"
+            mat-stroked-button
+            matTooltip="Use a Maven snippet"
+            (click)="packageMode.set(ReferenceMode.MAVEN_SNIPPET)"
+          >
+            <step-icon name="maven" />
+          </button>
+        </step-suffix>
+        @if (packageMissing()) {
+          <step-error>A package is required</step-error>
+        }
+      </step-form-field>
+    }
+    @if (showAdvancedSettings()) {
+      @if (libraryMode() === ReferenceMode.MAVEN_SNIPPET) {
+        <step-form-field>
+          <step-label>Keywords Library (Maven Snippet, optional)</step-label>
+          <step-description>
+            The libraries used by the keywords of the dependency, for example the JAR files that its Java keywords need.
+          </step-description>
+          <step-label-addon>
+            <button
+              type="button"
+              class="selected maven"
+              mat-stroked-button
+              matTooltip="Use Maven coordinates or a local path instead of a Maven snippet"
+              (click)="libraryMode.set(ReferenceMode.REFERENCE)"
+            >
+              <step-icon name="maven" />
+            </button>
+          </step-label-addon>
+          <step-rich-editor
+            data-step-testid="studio-dependency-library-snippet"
+            class="library-snippet"
+            [syntaxMode]="AceMode.XML"
+            formControlName="librarySnippet"
+          />
+        </step-form-field>
+      } @else {
+        <step-form-field>
+          <step-label>Keywords Library (optional)</step-label>
+          <step-description>
+            The libraries used by the keywords of the dependency, for example the JAR files that its Java keywords need.
+          </step-description>
+          <input
+            data-step-testid="studio-dependency-library"
+            type="text"
+            formControlName="libraryReference"
+            placeholder="mvn:groupId:artifactId:version or the absolute path of a local library"
+          />
+          <step-suffix class="button-suffix">
+            <button
+              type="button"
+              mat-stroked-button
+              matTooltip="Browse for a local library"
+              (click)="browseLibrary()"
+              [disabled]="saving()"
+            >
+              <step-icon name="folder" />
+            </button>
+            <button
+              type="button"
+              class="maven"
+              mat-stroked-button
+              matTooltip="Use a Maven snippet"
+              (click)="libraryMode.set(ReferenceMode.MAVEN_SNIPPET)"
+            >
+              <step-icon name="maven" />
+            </button>
+          </step-suffix>
+        </step-form-field>
+      }
+    }
+    @if (error(); as error) {
+      <p class="error" aria-live="polite"><step-icon name="alert-circle" />{{ error }}</p>
+    }
+  </form>
+  <div step-modal-window-buttons>
+    <button type="button" mat-stroked-button (click)="_dialogRef.close(false)" [disabled]="saving()">Cancel</button>
+    <button type="submit" form="studio-dependency-form" mat-flat-button color="primary" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+  </div>
+</step-modal-window>

@@ -230,11 +230,13 @@
             },
             "ide": {
               "buildTarget": "@exense/step-app:esbuild:development,dev-ide",
-              "proxyConfig": "projects/step-app/proxy.conf.json"
+              "proxyConfig": "projects/step-app/proxy.conf.json",
+              "port": 4202
             },
             "local-ide": {
               "buildTarget": "@exense/step-app:esbuild:development,dev-ide",
-              "proxyConfig": "projects/step-app/proxy-local.conf.json"
+              "proxyConfig": "projects/step-app/proxy-local-ide.conf.json",
+              "port": 4202
             }
           },
           "defaultConfiguration": "development",

@@ -1,6 +1,13 @@
-import { AfterViewInit, Component, EventEmitter, inject } from '@angular/core';
-import { AugmentedAutomationPackagesService, AutomationPackage } from '../../../../client/step-client-module';
+import { AfterViewInit, Component, computed, EventEmitter, inject, signal } from '@angular/core';
+import {
+  AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+  AugmentedAutomationPackagesService,
+  AutomationPackage,
+  AutomationPackageTableParameters,
+  TableParameters,
+} from '../../../../client/step-client-module';
 import { entitySelectionStateProvider, EntitySelectionStateUpdatable } from '../../../entities-selection';
+import { IDE_MODE } from '../../../basics/step-basics.module';
 import {
   tablePersistenceConfigProvider,
   tableColumnsConfigProvider,
@@ -34,6 +41,29 @@ export class AutomationPackageFilterPopoverComponent implements AfterViewInit {
   readonly selected$ = toObservable(this._selectionState.selectedKeys).pipe(map((selected) => Array.from(selected)));
 
   readonly cleared = new EventEmitter<void>();
+
+  /**
+   * The automation package whose dependencies are listed too, for tables showing their entities
+   */
+  readonly dependenciesOf = signal<string | undefined>(undefined);
+
+  // In Step Studio, the automation packages are the dependencies of the open package, which has no id
+  private _isIdeMode = inject(IDE_MODE);
+
+  protected readonly tableParams = computed<TableParameters | undefined>(() => {
+    const automationPackageId = this.dependenciesOf();
+    if (automationPackageId) {
+      return {
+        type: AUTOMATION_PACKAGE_TABLE_PARAMS_TYPE,
+        includeDependencies: false,
+        automationPackageId,
+      } as AutomationPackageTableParameters;
+    } else if (this._isIdeMode) {
+      return AugmentedAutomationPackagesService.INCLUDING_DEPENDENCIES_TABLE_PARAMS;
+    } else {
+      return undefined;
+    }
+  });
 
   private preselectedIds?: string[];
   private isInitialised = false;

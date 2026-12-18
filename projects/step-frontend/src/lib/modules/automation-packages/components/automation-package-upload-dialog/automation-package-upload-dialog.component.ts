@@ -16,6 +16,9 @@ import {
   ScreensService,
   ActivationExpressionWizardDialogComponent,
   AutomationPackagePermission,
+  AUTOMATION_PACKAGE_DEPENDENCIES_PROJECT_DASHLET,
+  AutomationPackageDependenciesProjectContext,
+  DashletRegistryService,
 } from '@exense/step-core';
 import { catchError, map, Observable, of, pipe, switchMap, take, tap } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -112,6 +115,7 @@ export class AutomationPackageUploadDialogComponent implements OnInit {
     versionName: this._fb.control(this.automationPackage.versionName),
     activationExpression: this._fb.control(this.automationPackage.activationExpression?.script),
     executeFunctionsLocally: this._fb.control(this.automationPackage.executeFunctionsLocally ?? false),
+    dependenciesProjectName: this._fb.control(this.automationPackage.dependenciesProjectName),
     routing: this._fb.array(
       (this.routingCriteria ?? []).map((c) =>
         this._fb.group({
@@ -121,6 +125,15 @@ export class AutomationPackageUploadDialogComponent implements OnInit {
       ),
     ),
   });
+  protected readonly DEPENDENCIES_PROJECT_DASHLET = AUTOMATION_PACKAGE_DEPENDENCIES_PROJECT_DASHLET;
+  // Step Enterprise only: Step has no projects otherwise
+  protected readonly hasDependenciesProjectField = !!inject(DashletRegistryService).getItemInfo(
+    AUTOMATION_PACKAGE_DEPENDENCIES_PROJECT_DASHLET,
+  );
+  protected readonly dependenciesProjectContext: AutomationPackageDependenciesProjectContext = {
+    control: this.form.controls.dependenciesProjectName,
+  };
+
   private readonly apFileName = toSignal(this.form.controls.apFile.valueChanges, {
     initialValue: this.form.controls.apFile.value,
   });
@@ -186,6 +199,7 @@ export class AutomationPackageUploadDialogComponent implements OnInit {
       apMavenSnippet,
       libraryMavenSnippet,
       executeFunctionsLocally,
+      dependenciesProjectName,
       routing,
       libraryFile,
       apFile,
@@ -207,6 +221,7 @@ export class AutomationPackageUploadDialogComponent implements OnInit {
       plansAttributes: this.customPlanAttributes,
       tokenSelectionCriteria,
       executeFunctionsLocally,
+      dependenciesProjectName: dependenciesProjectName?.trim() || undefined,
     };
 
     if (apType === UploadType.UPLOAD) {
@@ -299,6 +314,7 @@ export class AutomationPackageUploadDialogComponent implements OnInit {
       this.automationPackage.versionName ||
       this.automationPackage.activationExpression?.script ||
       this.automationPackage.automationPackageLibraryResource ||
+      this.automationPackage.dependenciesProjectName ||
       (this.automationPackage.plansAttributes && Object.keys(this.automationPackage.plansAttributes).length > 0) ||
       (this.automationPackage.functionsAttributes &&
         Object.keys(this.automationPackage.functionsAttributes).length > 0) ||

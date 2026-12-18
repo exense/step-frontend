@@ -34,6 +34,28 @@ button.active {
   }
 }
 
+// A label above a field, with a button on its right. The button does not make the row higher than the other labels
+.label-with-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  button {
+    margin: -0.5rem 0;
+  }
+}
+
+// The active Maven snippet button, on the right of the label of the field
+button.selected {
+  min-width: 0;
+  width: 3rem;
+  height: 3rem;
+  background: var(--step-accent-color, var.$blue-600);
+  step-icon {
+    fill: white !important;
+  }
+}
+
 step-icon.active {
   stroke: var(--step-accent-color, var.$dark-blue);
 }
@@ -55,6 +77,16 @@ step-label {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.advanced-section-title {
+  margin-top: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var.$gray-200;
+  color: var(--step-text-color, var.$blue-700);
+  font-weight: 600;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
 }
 
 .advanced-settings-toggle {

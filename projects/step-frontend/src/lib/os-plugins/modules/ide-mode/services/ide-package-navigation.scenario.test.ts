@@ -55,6 +55,7 @@ describe('IDE package navigation', () => {
   let router: Router;
   const api = {
     getCurrentAp: jest.fn(() => of(packageAvailable ? packageDescriptor : undefined)),
+    getRecentAps: jest.fn(() => of([])),
     closeAp: jest.fn(() =>
       defer(() => {
         closeUrl = router.url;

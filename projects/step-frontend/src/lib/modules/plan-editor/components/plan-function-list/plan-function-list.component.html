@@ -70,9 +70,8 @@
       matColumnDef="automationPackage"
       stepSearchCol
       stepActivityCol="Automation Package"
-      [isHiddenByDefault]="true"
     >
-      <step-automation-package-filter *stepSearchCellDef stepFilterConnect />
+      <step-automation-package-filter *stepSearchCellDef stepFilterConnect [dependenciesOf]="automationPackageId()" />
       <th class="automation-package-cell" mat-header-cell *matHeaderCellDef>
         <step-drag-column-caption>&nbsp;</step-drag-column-caption>
       </th>
