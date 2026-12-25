@@ -31,6 +31,8 @@ export class SplitAreaComponent implements AfterViewInit, OnDestroy {
   readonly sizeType = input<SplitAreaSizeType>('pixel');
   readonly initialSize = input<string>();
   readonly sizeInput = input<number | undefined>(undefined, { alias: 'size' });
+  readonly minWidth = input<number>();
+  readonly maxWidth = input<number>();
   readonly isFixedInput = input(false, { alias: 'isFixedInput' });
 
   private readonly size = linkedSignal(() => this.sizeInput());
